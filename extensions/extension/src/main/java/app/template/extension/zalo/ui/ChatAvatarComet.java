@@ -4,9 +4,8 @@ import android.animation.ValueAnimator;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.ColorFilter;
-import android.graphics.PixelFormat;
-import android.graphics.drawable.Drawable;
+import java.lang.ref.WeakReference;
+import java.util.WeakHashMap;
 import android.graphics.SweepGradient;
 import android.os.SystemClock;
 import android.view.View;
@@ -42,33 +41,21 @@ public final class ChatAvatarComet {
         }
     }
 
-    public static void attachListAvatar(View view, int id) {
-        view.setId(id);
-        ListAvatarRing ring = new ListAvatarRing(view);
-        view.getOverlay().add(ring);
-        view.addOnLayoutChangeListener((target, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
-            ring.setBounds(0, 0, right - left, bottom - top));
+    private static final WeakHashMap<Object, WeakReference<View>> LIST_AVATARS = new WeakHashMap<>();
+
+    public static void markListAvatar(View row, Object avatar) {
+        LIST_AVATARS.put(avatar, new WeakReference<>(row));
     }
 
-    private static final class ListAvatarRing extends Drawable {
-        private final View avatar;
-        private final Runnable nextFrame = this::invalidateSelf;
-
-        ListAvatarRing(View avatar) {
-            this.avatar = avatar;
+    public static void drawListAvatar(Object avatar, Canvas canvas, int width, int height) {
+        WeakReference<View> reference = LIST_AVATARS.get(avatar);
+        View row = reference == null ? null : reference.get();
+        if (row == null) return;
+        float x = width / 2f;
+        float y = height / 2f;
+        if (drawRing(row, canvas, x, y, Math.min(x, y), LIST_ENABLED) && row.isAttachedToWindow()) {
+            row.postInvalidateDelayed(32);
         }
-
-        @Override public void draw(Canvas canvas) {
-            float x = getBounds().exactCenterX();
-            float y = getBounds().exactCenterY();
-            if (drawRing(avatar, canvas, x, y, Math.min(x, y), LIST_ENABLED) && avatar.isAttachedToWindow()) {
-                scheduleSelf(nextFrame, SystemClock.uptimeMillis() + 32);
-            }
-        }
-
-        @Override public void setAlpha(int alpha) {}
-        @Override public void setColorFilter(ColorFilter filter) {}
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     private static boolean drawRing(View view, Canvas canvas, float centerX, float centerY, float halfSize, String enableKey) {

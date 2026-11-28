@@ -1,6 +1,7 @@
 package app.template.patches.zalo
 
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
@@ -41,29 +42,35 @@ internal fun installChatAvatarComet() {
         check(original.registerCount == 1 && original.registerC == 2)
         draw.replaceInstruction(restore, "invoke-static {v1, v2}, $hook")
     }
-    for ((type, avatarId) in listOf("Ldy5;" to "avatar_view", "Lrx5;" to "img_avt")) {
-        val factory = context.mutableClassDefBy(type)
-        for (name in listOf("a", "b")) {
-            val create = factory.methods.single { it.name == name && it.parameterTypes.size == 3 }
-            val code = create.implementation!!.instructions.toList()
-            val sites = code.indices.filter { index ->
-                index > 0 &&
-                    (code[index] as? ReferenceInstruction)?.reference?.toString() ==
-                        "Landroid/view/View;->setId(I)V" &&
-                    (code[index - 1] as? ReferenceInstruction)?.reference?.toString() ==
-                        "Lglk;->$avatarId:I"
-            }
-            val marker = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->attachListAvatar(Landroid/view/View;I)V"
-            if (sites.isEmpty()) {
-                check(code.count { (it as? ReferenceInstruction)?.reference?.toString() == marker } == 2)
-                continue
-            }
-            check(sites.size == 2)
-            for (site in sites) {
-                val call = code[site] as FiveRegisterInstruction
-                create.replaceInstruction(site, "invoke-static {v${call.registerC}, v${call.registerD}}, $marker")
-            }
+    val normalRow = context.mutableClassDefBy("Lcom/zing/zalo/ui/moduleview/message/NormalMsgModuleView;")
+    val create = normalRow.methods.single { it.name == "V" && it.returnType == "Lfog;" }
+    val marker = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->markListAvatar(Landroid/view/View;Ljava/lang/Object;)V"
+    val createCode = create.implementation!!.instructions.toList()
+    if (createCode.none { (it as? ReferenceInstruction)?.reference?.toString() == marker }) {
+        val setAvatar = createCode.indices.single {
+            (createCode[it] as? ReferenceInstruction)?.reference?.toString() ==
+                "Lcom/zing/zalo/ui/moduleview/message/TabMsgCommonItemModuleView;->setMAvatar(Lpu0;)V"
         }
+        val call = createCode[setAvatar] as FiveRegisterInstruction
+        check(call.registerCount == 2)
+        create.addInstructions(setAvatar + 1, "invoke-static {v${call.registerC}, v${call.registerD}}, $marker")
+    }
+
+    val module = context.mutableClassDefBy("Lpu0;")
+    val drawAvatar = module.methods.single { it.name == "t" && it.parameterTypes == listOf("Landroid/graphics/Canvas;") }
+    val drawList = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->drawListAvatar(Ljava/lang/Object;Landroid/graphics/Canvas;II)V"
+    val drawCode = drawAvatar.implementation!!.instructions.toList()
+    if (drawCode.none { (it as? ReferenceInstruction)?.reference?.toString() == drawList }) {
+        val drawChildren = drawCode.indices.single {
+            (drawCode[it] as? ReferenceInstruction)?.reference?.toString() ==
+                "La3c;->t(Landroid/graphics/Canvas;)V"
+        }
+        check(drawAvatar.implementation!!.registerCount == 9)
+        drawAvatar.addInstructions(drawChildren + 1, """
+            iget v0, p0, Lfog;->l:I
+            iget v1, p0, Lfog;->m:I
+            invoke-static {p0, p1, v0, v1}, $drawList
+        """.trimIndent())
     }
     attachNezumiSettings("attachAvatarComet")
 }
