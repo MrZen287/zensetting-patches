@@ -9,6 +9,10 @@ import android.view.View;
 public final class NezumiSettings {
     private NezumiSettings() { }
 
+    public static void attachGlassTabBar(View root, View anchor) {
+        NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_GLASS_TAB_BAR);
+    }
+
     public static void attachProSetting(View root, View anchor) {
         NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_ZELDRIS);
     }

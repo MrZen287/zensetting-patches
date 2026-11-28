@@ -70,6 +70,7 @@ public final class NezumiSettingsPage {
     static final int FEATURE_CALL_BACKGROUND = 1 << 17;
 
     static final int FEATURE_ZELDRIS = 1 << 18;
+    static final int FEATURE_GLASS_TAB_BAR = 1 << 19;
 
     static void attach(View root, View anchor, int feature) {
         if (root == null || anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
@@ -143,6 +144,12 @@ public final class NezumiSettingsPage {
             else rebuildTabs.run();
         });
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+        if ((features & FEATURE_GLASS_TAB_BAR) != 0) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Giao diện" : "Appearance", darkMode);
+            ZaloUi.toggleRow(list, context, vietnamese ? "Thanh tab kính" : "Glass tab bar", "setting",
+                app.template.extension.zalo.ui.GlassTabBar.enabled(context), darkMode,
+                (button, checked) -> app.template.extension.zalo.ui.GlassTabBar.setEnabled(context, checked));
+        }
         if ((features & FEATURE_ZELDRIS) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
             app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list);

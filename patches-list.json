@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.8.0-zen.9",
+  "version": "1.8.0-zen.10",
   "patches": [
     {
       "name": "AMOLED dark theme",
@@ -1016,6 +1016,32 @@
     {
       "name": "Hide other caller hangup toast",
       "description": "Hides the toast shown when the other caller hangs up.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.zing.zalo",
+          "name": "Zalo",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#0068FF",
+          "signatures": null,
+          "targets": [
+            {
+              "version": "26.11.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Light glass navigation bar",
+      "description": "Adds a light glass bottom navigation bar, enabled by default with a Pro Setting toggle.",
       "default": true,
       "category": null,
       "compatiblePackages": [
