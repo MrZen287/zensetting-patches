@@ -41,7 +41,8 @@ public final class CallRecordingUi {
             View existingCluster = cluster(activity, root);
             if (existingCluster instanceof ViewGroup) purge(activity, (ViewGroup) existingCluster);
             final int generation = ++installGeneration;
-            if (!NezumiPrefs.bool(activity, NezumiPrefs.CALL_RECORDING, true)) return;
+            boolean showButton = NezumiPrefs.bool(activity, NezumiPrefs.CALL_RECORDING, true);
+            if (!showButton && !NezumiPrefs.bool(activity, NezumiPrefs.AUTO_CALL_RECORDING, false)) return;
 
             FrameLayout.LayoutParams reference = (FrameLayout.LayoutParams) minimize.getLayoutParams();
             int size = reference.width > 0 ? reference.width : dp(activity, 36);
@@ -85,7 +86,8 @@ public final class CallRecordingUi {
                 try {
                     boolean recording = CallRecorder.isRecording();
                     icon.setActive(recording);
-                    int visibility = minimize.getVisibility() == View.VISIBLE ? View.VISIBLE : View.INVISIBLE;
+                    int visibility = !showButton ? View.GONE
+                        : minimize.getVisibility() == View.VISIBLE ? View.VISIBLE : View.INVISIBLE;
                     button.setVisibility(visibility);
                     button.setEnabled(visibility == View.VISIBLE);
                     label.setVisibility(recording ? View.VISIBLE : View.GONE);

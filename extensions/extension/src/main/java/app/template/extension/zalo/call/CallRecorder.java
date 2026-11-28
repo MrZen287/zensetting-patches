@@ -14,6 +14,7 @@ import java.util.Locale;
 
 import app.template.extension.zalo.buglog.NezumiLog;
 import app.template.extension.zalo.buglog.Patch;
+import app.template.extension.zalo.settings.NezumiPrefs;
 import app.template.extension.zalo.shared.ZaloEnv;
 
 /**
@@ -49,20 +50,59 @@ public final class CallRecorder {
     private static String peerName;
     private static boolean outgoing;
     private static boolean nextOutgoing;
+    private static boolean autoStarted;
+    private static Runnable autoCheck;
 
     // Hooks from vsv.onMakeCall / onIncomingCall (direction of the call that is starting).
-    public static void onMakeCall() { nextOutgoing = true; }
+    public static synchronized void onMakeCall() { resetAutoCheck(true); }
 
-    public static void onIncomingCall() { nextOutgoing = false; }
+    public static synchronized void onIncomingCall() { resetAutoCheck(false); }
+
+    private static void resetAutoCheck(boolean isOutgoing) {
+        cancelAutoCheck();
+        nextOutgoing = isOutgoing;
+        autoStarted = false;
+    }
+
+    private static void cancelAutoCheck() {
+        if (autoCheck != null) MAIN.removeCallbacks(autoCheck);
+        autoCheck = null;
+    }
 
     /** Hook at the start of vsv.onCallState(int). 6 = call ended. */
     public static void onCallState(int state) {
-        if (state == 6) stop();
+        if (state == 6) onCallEnded();
+        else scheduleAutoCheck();
     }
 
     /** Safety net from CallService.onDestroy. */
-    public static void onCallEnded() {
+    public static synchronized void onCallEnded() {
+        cancelAutoCheck();
+        autoStarted = true;
         stop();
+    }
+
+    private static synchronized void scheduleAutoCheck() {
+        if (autoStarted || autoCheck != null) return;
+        Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
+        if (app == null || !NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, false)) return;
+        autoCheck = new Runnable() {
+            private int remaining = 6;
+
+            @Override public void run() {
+                synchronized (CallRecorder.class) {
+                    if (autoCheck != this) return;
+                    if (!autoStarted && NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, false)
+                            && confirmConnected() && peerHandle() != null) {
+                        autoStarted = true;
+                        start(app);
+                    }
+                    if (!autoStarted && --remaining > 0) MAIN.postDelayed(this, 250);
+                    else autoCheck = null;
+                }
+            }
+        };
+        MAIN.post(autoCheck);
     }
 
     public static synchronized boolean isRecording() {
@@ -106,6 +146,7 @@ public final class CallRecorder {
             wavFile = file;
             startedAt = System.currentTimeMillis();
             recording = true;
+            autoStarted = true;
             NezumiLog.i(Patch.CALL_RECORDING, TAG, "start " + file);
         } catch (Throwable failure) {
             NezumiLog.e(Patch.CALL_RECORDING, TAG, "start failed", failure);
@@ -184,6 +225,15 @@ public final class CallRecorder {
         } catch (Throwable failure) {
             NezumiLog.w(Patch.CALL_RECORDING, TAG, "connected check failed, assuming connected", failure);
             return true;
+        }
+    }
+
+    private static boolean confirmConnected() {
+        try {
+            Object model = callModel();
+            return model != null && Boolean.TRUE.equals(model.getClass().getMethod(CALL_MODEL_CONNECTED).invoke(model));
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            return false;
         }
     }
 

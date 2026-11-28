@@ -84,7 +84,7 @@ public final class NezumiSettingsPage {
         int titleId = context.getResources().getIdentifier("list_title", "id", context.getPackageName());
         View title = titleId == 0 ? null : anchor.findViewById(titleId);
         TextView nativeTitle = title instanceof TextView ? (TextView) title : null;
-        View entry = ZaloUi.row(context, "Nezumi's Settings", ZaloUi.gearIcon(context), true, darkMode, nativeTitle, 49);
+        View entry = ZaloUi.row(context, "Zensetting", ZaloUi.gearIcon(context), true, darkMode, nativeTitle, 49);
         Drawable background = anchor.getBackground();
         if (background != null && background.getConstantState() != null) {
             entry.setBackground(background.getConstantState().newDrawable(context.getResources()).mutate());
@@ -131,7 +131,7 @@ public final class NezumiSettingsPage {
         SharedPreferences prefs = NezumiPrefs.of(context);
         if ((features & FEATURE_CUSTOM_FONT) != 0) CustomFont.trackForRestart(context);
         Map<String, Object> restartSnapshot = RestartPrompt.snapshot();
-        Dialog page = ZaloUi.page(context, "Nezumi's Settings", darkMode);
+        Dialog page = ZaloUi.page(context, "Zensetting", darkMode);
         boolean[] discoveryChanged = { false };
         page.setOnDismissListener(dialog -> {
             Runnable rebuildTabs = () -> {
@@ -301,6 +301,10 @@ public final class NezumiSettingsPage {
             ZaloUi.toggleRow(list, context, vietnamese ? "Hiện nút ghi âm" : "Show record button", "call",
                 prefs.getBoolean(NezumiPrefs.CALL_RECORDING, true), darkMode,
                 (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.CALL_RECORDING, checked).apply());
+            ZaloUi.toggleRow(list, context,
+                vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
+                prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, false), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
             View folder = ZaloUi.row(context, vietnamese ? "Mở thư mục bản ghi" : "Open recordings folder",
                 ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
             folder.setOnClickListener(view -> CallRecorder.openFolder(context));
