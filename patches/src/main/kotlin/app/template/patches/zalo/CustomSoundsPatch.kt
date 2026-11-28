@@ -32,6 +32,7 @@ private val soundProviderPatch = resourcePatch {
 }
 
 private object NotificationChannelBuilderFingerprint : Fingerprint(
+    definingClass = "Ln56;",
     returnType = "Landroid/app/Notification\$Builder;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;"),
