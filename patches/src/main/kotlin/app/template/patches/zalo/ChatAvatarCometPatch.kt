@@ -41,5 +41,29 @@ internal fun installChatAvatarComet() {
         check(original.registerCount == 1 && original.registerC == 2)
         draw.replaceInstruction(restore, "invoke-static {v1, v2}, $hook")
     }
+    for ((type, avatarId) in listOf("Ldy5;" to "avatar_view", "Lrx5;" to "img_avt")) {
+        val factory = context.mutableClassDefBy(type)
+        for (name in listOf("a", "b")) {
+            val create = factory.methods.single { it.name == name && it.parameterTypes.size == 3 }
+            val code = create.implementation!!.instructions.toList()
+            val sites = code.indices.filter { index ->
+                index > 0 &&
+                    (code[index] as? ReferenceInstruction)?.reference?.toString() ==
+                        "Landroid/view/View;->setId(I)V" &&
+                    (code[index - 1] as? ReferenceInstruction)?.reference?.toString() ==
+                        "Lglk;->$avatarId:I"
+            }
+            val marker = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->attachListAvatar(Landroid/view/View;I)V"
+            if (sites.isEmpty()) {
+                check(code.count { (it as? ReferenceInstruction)?.reference?.toString() == marker } == 2)
+                continue
+            }
+            check(sites.size == 2)
+            for (site in sites) {
+                val call = code[site] as FiveRegisterInstruction
+                create.replaceInstruction(site, "invoke-static {v${call.registerC}, v${call.registerD}}, $marker")
+            }
+        }
+    }
     attachNezumiSettings("attachAvatarComet")
 }

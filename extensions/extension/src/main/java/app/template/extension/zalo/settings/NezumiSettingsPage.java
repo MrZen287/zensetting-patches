@@ -308,9 +308,13 @@ public final class NezumiSettingsPage {
         }
         if ((features & FEATURE_AVATAR_COMET) != 0) {
             ZaloUi.toggleRow(list, context,
-                vietnamese ? "Viền sao băng avatar" : "Avatar comet border", "chat",
-                prefs.getBoolean(ChatAvatarComet.ENABLED, false), darkMode,
+                vietnamese ? "Viền sao băng trong cuộc trò chuyện" : "Avatar comet in chats", "chat",
+                prefs.getBoolean(ChatAvatarComet.ENABLED, true), darkMode,
                 (button, checked) -> prefs.edit().putBoolean(ChatAvatarComet.ENABLED, checked).apply());
+            ZaloUi.toggleRow(list, context,
+                vietnamese ? "Viền sao băng ở danh sách hội thoại" : "Avatar comet in chat list", "chat",
+                prefs.getBoolean(ChatAvatarComet.LIST_ENABLED, true), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ChatAvatarComet.LIST_ENABLED, checked).apply());
             String label = vietnamese ? "Màu viền avatar" : "Avatar border color";
             String[] colors = vietnamese
                 ? new String[] {"Bạc ánh xanh", "Xanh lam", "Champagne"}
