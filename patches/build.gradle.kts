@@ -2,12 +2,12 @@ group = "app.nezumi.patches"
 
 patches {
     about {
-        name = "Nezumi Patches"
-        description = "Community patches for Zalo, compatible with Morphe"
-        source = "https://github.com/Nezumi-2711/morphe-patches"
-        author = "Nezumi-2711"
-        contact = "https://github.com/Nezumi-2711/morphe-patches/issues"
-        website = "https://github.com/Nezumi-2711/morphe-patches"
+        name = "Zensetting Patches"
+        description = "Zalo patches for Morphe, based on Nezumi Patches"
+        source = "https://github.com/MrZen287/zensetting-patches"
+        author = "MrZen287 and Nezumi contributors"
+        contact = "https://github.com/MrZen287/zensetting-patches/issues"
+        website = "https://github.com/MrZen287/zensetting-patches"
         license = "GPLv3"
     }
 }

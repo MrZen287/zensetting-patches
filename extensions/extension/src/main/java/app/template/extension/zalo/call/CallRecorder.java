@@ -213,7 +213,7 @@ public final class CallRecorder {
         method.invoke(null, pointer, start, path);
     }
 
-    private static Object callModel() throws Exception {
+    private static Object callModel() throws ReflectiveOperationException {
         Object callback = Class.forName(CALL_CALLBACK).getMethod("d").invoke(null);
         return callback == null ? null : callback.getClass().getMethod("c").invoke(callback);
     }
