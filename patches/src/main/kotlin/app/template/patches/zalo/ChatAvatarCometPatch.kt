@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
@@ -20,17 +21,22 @@ val chatAvatarCometPatch = bytecodePatch(
         targets = listOf(AppTarget(version = "26.11.01")),
     ))
     extendWith("extensions/extension.mpe")
-    execute {
-        val avatar = mutableClassDefBy("Lcom/zing/zalo/ui/widget/GroupAvatarView;")
-        val draw = avatar.methods.single {
-            it.name == "onDraw" && it.parameterTypes == listOf("Landroid/graphics/Canvas;")
-        }
-        val restore = draw.implementation!!.instructions.withIndex().single { (_, insn) ->
-            (insn as? ReferenceInstruction)?.reference?.toString() ==
-                "Landroid/graphics/Canvas;->restore()V"
-        }.index
-        draw.replaceInstruction(restore,
-            "invoke-static {p0, p1}, Lapp/template/extension/zalo/ui/ChatAvatarComet;->restoreAndDraw(Landroid/view/View;Landroid/graphics/Canvas;)V")
-        attachNezumiSettings("attachAvatarComet")
+    execute { installChatAvatarComet() }
+}
+
+context(context: BytecodePatchContext)
+internal fun installChatAvatarComet() {
+    val avatar = context.mutableClassDefBy("Lcom/zing/zalo/ui/widget/GroupAvatarView;")
+    val draw = avatar.methods.single {
+        it.name == "onDraw" && it.parameterTypes == listOf("Landroid/graphics/Canvas;")
     }
+    val hook = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->restoreAndDraw(Landroid/view/View;Landroid/graphics/Canvas;)V"
+    val references = draw.implementation!!.instructions.map {
+        (it as? ReferenceInstruction)?.reference?.toString()
+    }
+    if (hook !in references) {
+        val restore = references.indices.single { references[it] == "Landroid/graphics/Canvas;->restore()V" }
+        draw.replaceInstruction(restore, "invoke-static {p0, p1}, $hook")
+    }
+    attachNezumiSettings("attachAvatarComet")
 }

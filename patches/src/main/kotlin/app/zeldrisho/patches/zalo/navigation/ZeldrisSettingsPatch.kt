@@ -5,6 +5,7 @@ import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import app.morphe.patcher.patch.bytecodePatch
 import app.template.patches.zalo.attachNezumiSettings
+import app.template.patches.zalo.installChatAvatarComet
 import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO_261002_AND_EXPERIMENTAL
 
 /** Registers the Zeldris controls in the shared Pro Setting screen. */
@@ -14,6 +15,7 @@ internal val zeldrisSettingsPatch = bytecodePatch {
 
     execute {
         attachNezumiSettings("attachProSetting")
+        if (packageMetadata.versionName == "26.11.01") installChatAvatarComet()
     }
 }
 
