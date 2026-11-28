@@ -74,10 +74,12 @@ public final class RecordingLibrary {
         final Uri uri;
         final String title;
         final long added;
-        Recording(Uri uri, String title, long added) {
+        final long duration;
+        Recording(Uri uri, String title, long added, long duration) {
             this.uri = uri;
             this.title = title;
             this.added = added;
+            this.duration = duration;
         }
     }
 
@@ -85,18 +87,24 @@ public final class RecordingLibrary {
         Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
         List<Recording> rows = new ArrayList<>();
         try (Cursor cursor = context.getContentResolver().query(collection,
-                new String[] {"_id", "_display_name", "date_added"},
+                new String[] {"_id", "_display_name", "date_added", "duration"},
                 "relative_path = ? AND _display_name LIKE ? AND is_pending = 0",
                 new String[] {RecordingSaver.RELATIVE_PATH + "/", key + "%"}, "date_added DESC")) {
             if (cursor != null) while (cursor.moveToNext()) {
                 String name = cursor.getString(1);
                 if (name != null && name.startsWith(key)) {
                     rows.add(new Recording(ContentUris.withAppendedId(collection, cursor.getLong(0)),
-                        name.substring(key.length()), cursor.getLong(2)));
+                        name.substring(key.length()), cursor.getLong(2), cursor.getLong(3)));
                 }
             }
         }
         return rows;
+    }
+
+    private static String durationText(long millis) {
+        if (millis <= 0) return "—";
+        long seconds = millis / 1000;
+        return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
     private static int dp(Context context, int size) {
@@ -130,7 +138,7 @@ public final class RecordingLibrary {
                 list.addView(card, cardParams);
                 android.widget.TextView details = new android.widget.TextView(activity);
                 String date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm", row.added * 1000).toString();
-                details.setText(date + "\n" + row.title.replaceFirst("(?i)\\.(m4a|wav)$", ""));
+                details.setText(date + " - " + durationText(row.duration) + "\n" + row.title.replaceFirst("(?i)\\.(m4a|wav)$", ""));
                 details.setTextColor(text);
                 details.setTextSize(14);
                 details.setMaxLines(2);

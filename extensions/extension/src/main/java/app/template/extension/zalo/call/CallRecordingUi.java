@@ -28,7 +28,6 @@ import app.template.extension.zalo.shared.ZaloEnv;
 public final class CallRecordingUi {
     private CallRecordingUi() { }
 
-    private static final String[] WAVES = {"▂▅▇▃▆▅▂", "▃▇▅▆▃▇▂", "▂▃▆▂▇▃▅", "▅▆▂▇▅▂▃"};
     private static final String TAG_BUTTON = "nezumi-rec-button";
     private static final String TAG_LABEL = "nezumi-rec-label";
 
@@ -66,7 +65,7 @@ public final class CallRecordingUi {
             fallbackButton.rightMargin = edge;
             fallbackButton.setMarginEnd(edge);
 
-            TextView label = new TextView(activity);
+            TextView label = new RecordingCurve(activity);
             label.setTag(TAG_LABEL);
             label.setTextColor(0xFF49AAFF);
             label.setContentDescription("Đang ghi âm");
@@ -91,10 +90,7 @@ public final class CallRecordingUi {
                     button.setVisibility(View.GONE);
                     label.setVisibility(recording ? View.VISIBLE : View.GONE);
                     placeLabel(activity, label);
-                    if (recording) {
-                        int frame = (int) (CallRecorder.elapsedMs() / 180 % WAVES.length);
-                        label.setText(WAVES[frame]);
-                    }
+                    if (recording) label.invalidate();
                 } catch (RuntimeException failure) {
                     NezumiLog.w(Patch.CALL_RECORDING, "CallRecordingUi", "ui tick failed", failure);
                 }
