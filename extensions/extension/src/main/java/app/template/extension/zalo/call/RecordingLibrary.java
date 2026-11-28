@@ -73,9 +73,11 @@ public final class RecordingLibrary {
     private static final class Recording {
         final Uri uri;
         final String title;
-        Recording(Uri uri, String title) {
+        final long added;
+        Recording(Uri uri, String title, long added) {
             this.uri = uri;
             this.title = title;
+            this.added = added;
         }
     }
 
@@ -83,40 +85,83 @@ public final class RecordingLibrary {
         Uri collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
         List<Recording> rows = new ArrayList<>();
         try (Cursor cursor = context.getContentResolver().query(collection,
-                new String[] {"_id", "_display_name"},
+                new String[] {"_id", "_display_name", "date_added"},
                 "relative_path = ? AND _display_name LIKE ? AND is_pending = 0",
                 new String[] {RecordingSaver.RELATIVE_PATH + "/", key + "%"}, "date_added DESC")) {
             if (cursor != null) while (cursor.moveToNext()) {
                 String name = cursor.getString(1);
                 if (name != null && name.startsWith(key)) {
                     rows.add(new Recording(ContentUris.withAppendedId(collection, cursor.getLong(0)),
-                        name.substring(key.length())));
+                        name.substring(key.length()), cursor.getLong(2)));
                 }
             }
         }
         return rows;
     }
 
+    private static int dp(Context context, int size) {
+        return Math.round(size * context.getResources().getDisplayMetrics().density);
+    }
+
     private static void open(Activity activity, String key) {
         try {
             List<Recording> rows = query(activity, key);
-            AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                .setTitle("Bản ghi cuộc gọi").setNegativeButton("Đóng", null);
-            if (rows.isEmpty()) {
-                builder.setMessage("Chưa có bản ghi mới cho hội thoại này. Bản ghi cũ có trong thư mục ZaloRecordings.");
-            } else {
-                String[] titles = new String[rows.size()];
-                for (int i = 0; i < rows.size(); i++) titles[i] = rows.get(i).title;
-                builder.setItems(titles, (dialog, i) -> play(activity, key, rows.get(i)))
-                    .setNeutralButton("Xóa tất cả", (dialog, which) -> confirmDelete(activity, key, rows));
+            boolean dark = (activity.getResources().getConfiguration().uiMode & 0x30) == 0x20;
+            int text = dark ? 0xFFE8EFFA : 0xFF14243C;
+            int muted = dark ? 0xFFAABAD1 : 0xFF526782;
+            int cardColor = dark ? 0xFF273448 : 0xFFF1F6FE;
+            android.app.Dialog page = app.template.extension.zalo.ui.ZaloUi.page(activity, "Bản ghi cuộc gọi", dark);
+            android.widget.LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+            android.widget.TextView count = new android.widget.TextView(activity);
+            count.setText(rows.isEmpty() ? "Chưa có bản ghi mới cho hội thoại này" : rows.size() + " bản ghi");
+            count.setTextColor(muted);
+            count.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 12));
+            list.addView(count);
+            for (Recording row : rows) {
+                android.widget.LinearLayout card = new android.widget.LinearLayout(activity);
+                card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                card.setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 8), dp(activity, 7));
+                android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+                background.setColor(cardColor);
+                background.setCornerRadius(dp(activity, 12));
+                card.setBackground(background);
+                android.widget.LinearLayout.LayoutParams cardParams = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                cardParams.setMargins(dp(activity, 12), 0, dp(activity, 12), dp(activity, 8));
+                list.addView(card, cardParams);
+                android.widget.TextView details = new android.widget.TextView(activity);
+                String date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm", row.added * 1000).toString();
+                details.setText(date + "\n" + row.title.replaceFirst("(?i)\\.(m4a|wav)$", ""));
+                details.setTextColor(text);
+                details.setTextSize(14);
+                details.setMaxLines(2);
+                details.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                card.addView(details, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+                android.widget.Button playButton = new android.widget.Button(activity, null, android.R.attr.borderlessButtonStyle);
+                playButton.setText("▶");
+                playButton.setContentDescription("Nghe bản ghi " + date);
+                playButton.setOnClickListener(view -> { page.dismiss(); play(activity, key, row); });
+                card.addView(playButton, new android.widget.LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 46)));
+                android.widget.Button delete = new android.widget.Button(activity, null, android.R.attr.borderlessButtonStyle);
+                delete.setText("Xóa");
+                delete.setAllCaps(false);
+                delete.setTextColor(dark ? 0xFFFFA8AD : 0xFFAA2532);
+                delete.setOnClickListener(view -> { page.dismiss(); confirmDelete(activity, key, java.util.Collections.singletonList(row)); });
+                card.addView(delete, new android.widget.LinearLayout.LayoutParams(dp(activity, 60), dp(activity, 46)));
             }
-            builder.show();
+            if (!rows.isEmpty()) {
+                android.widget.Button all = new android.widget.Button(activity, null, android.R.attr.borderlessButtonStyle);
+                all.setText("Xóa tất cả");
+                all.setAllCaps(false);
+                all.setTextColor(dark ? 0xFFFFA8AD : 0xFFAA2532);
+                all.setOnClickListener(view -> { page.dismiss(); confirmDelete(activity, key, rows); });
+                list.addView(all);
+            }
+            page.show();
         } catch (RuntimeException failure) {
             Toast.makeText(activity, "Không mở được bản ghi cuộc gọi", Toast.LENGTH_SHORT).show();
             NezumiLog.w(Patch.CALL_RECORDING, TAG, "Cannot list recordings", failure);
         }
     }
-
     private static void play(Activity activity, String key, Recording recording) {
         MediaPlayer player = new MediaPlayer();
         try {

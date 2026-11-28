@@ -69,6 +69,8 @@ public final class NezumiSettingsPage {
 
     static final int FEATURE_CALL_BACKGROUND = 1 << 17;
 
+    static final int FEATURE_ZELDRIS = 1 << 18;
+
     static void attach(View root, View anchor, int feature) {
         if (root == null || anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) anchor.getParent();
@@ -84,7 +86,7 @@ public final class NezumiSettingsPage {
         int titleId = context.getResources().getIdentifier("list_title", "id", context.getPackageName());
         View title = titleId == 0 ? null : anchor.findViewById(titleId);
         TextView nativeTitle = title instanceof TextView ? (TextView) title : null;
-        View entry = ZaloUi.row(context, "Zensetting", ZaloUi.gearIcon(context), true, darkMode, nativeTitle, 49);
+        View entry = ZaloUi.row(context, "Pro Setting", ZaloUi.gearIcon(context), true, darkMode, nativeTitle, 49);
         Drawable background = anchor.getBackground();
         if (background != null && background.getConstantState() != null) {
             entry.setBackground(background.getConstantState().newDrawable(context.getResources()).mutate());
@@ -131,7 +133,7 @@ public final class NezumiSettingsPage {
         SharedPreferences prefs = NezumiPrefs.of(context);
         if ((features & FEATURE_CUSTOM_FONT) != 0) CustomFont.trackForRestart(context);
         Map<String, Object> restartSnapshot = RestartPrompt.snapshot();
-        Dialog page = ZaloUi.page(context, "Zensetting", darkMode);
+        Dialog page = ZaloUi.page(context, "Pro Setting", darkMode);
         boolean[] discoveryChanged = { false };
         page.setOnDismissListener(dialog -> {
             Runnable rebuildTabs = () -> {
@@ -141,6 +143,10 @@ public final class NezumiSettingsPage {
             else rebuildTabs.run();
         });
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+        if ((features & FEATURE_ZELDRIS) != 0) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
+            app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list);
+        }
         if (RestartPrompt.anyPending()) {
             list.addView(ZaloUi.banner(context,
                 vietnamese ? "Một số thay đổi cần khởi động lại Zalo để áp dụng." : "Some changes need a Zalo restart to apply.",
@@ -304,6 +310,25 @@ public final class NezumiSettingsPage {
                 (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
             View folder = ZaloUi.row(context, vietnamese ? "Mở thư mục bản ghi" : "Open recordings folder",
                 ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
+            View filename = ZaloUi.row(context, vietnamese ? "Mẫu tên file" : "Filename template",
+                ZaloUi.zdsIcon(context, "edit", darkMode), true, darkMode, null);
+            filename.setOnClickListener(view -> {
+                android.widget.EditText input = new android.widget.EditText(context);
+                input.setSingleLine(true);
+                input.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
+                input.setText(prefs.getString("recording_filename_template", "{name}_{direction}_{date}"));
+                new android.app.AlertDialog.Builder(context)
+                    .setTitle(vietnamese ? "Mẫu tên file ghi âm" : "Recording filename template")
+                    .setMessage("{name} · " + (vietnamese ? "tên liên hệ" : "contact name") + "\n{direction} · in/out\n{date} · yyyyMMdd_HHmmss")
+                    .setView(input)
+                    .setNegativeButton(vietnamese ? "Hủy" : "Cancel", null)
+                    .setNeutralButton(vietnamese ? "Mặc định" : "Reset",
+                        (dialog, which) -> prefs.edit().remove("recording_filename_template").apply())
+                    .setPositiveButton(vietnamese ? "Lưu" : "Save", (dialog, which) ->
+                        prefs.edit().putString("recording_filename_template", input.getText().toString().trim()).apply())
+                    .show();
+            });
+            list.addView(filename);
             folder.setOnClickListener(view -> CallRecorder.openFolder(context));
             list.addView(folder);
         }

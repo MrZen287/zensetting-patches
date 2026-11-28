@@ -9,6 +9,10 @@ import android.view.View;
 public final class NezumiSettings {
     private NezumiSettings() { }
 
+    public static void attachProSetting(View root, View anchor) {
+        NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_ZELDRIS);
+    }
+
     public static void attachReaction(View root, View anchor) {
         NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_REACTION);
     }

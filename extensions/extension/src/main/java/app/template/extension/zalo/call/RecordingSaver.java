@@ -70,7 +70,7 @@ final class RecordingSaver {
             wav.delete();
             return;
         }
-        String base = RecordingLibrary.prefix(peerId) + fileBase(peerName, outgoing, when);
+        String base = RecordingLibrary.prefix(peerId) + fileBase(context, peerName, outgoing, when);
         if (info != null) {
             try {
                 String name = base + ".m4a";
@@ -93,15 +93,17 @@ final class RecordingSaver {
         }
     }
 
-    private static String fileBase(String peerName, boolean outgoing, long when) {
-        String name = peerName == null ? "" : peerName.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ")
-            .replaceAll("\\s+", "_").replaceAll("^[._]+|[._]+$", "");
-        if (name.length() > 40) name = name.substring(0, 40);
-        if (name.isEmpty()) name = "call";
-        return name + "_" + (outgoing ? "out" : "in") + "_"
-            + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(when));
+    private static String fileBase(Context context, String peerName, boolean outgoing, long when) {
+        String template = app.template.extension.zalo.settings.NezumiPrefs.of(context)
+            .getString("recording_filename_template", "{name}_{direction}_{date}");
+        String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(when));
+        String value = template.replace("{name}", peerName == null || peerName.isEmpty() ? "call" : peerName)
+            .replace("{direction}", outgoing ? "out" : "in").replace("{date}", stamp);
+        value = value.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim().replaceAll("^[. ]+|[. ]+$", "");
+        if (value.isEmpty()) value = "call_" + stamp;
+        if (value.length() > 110) value = value.substring(0, 110);
+        return value;
     }
-
     // ---- WAV parsing ----
 
     private static Wav parse(File file) throws IOException {
