@@ -239,7 +239,7 @@ public final class NezumiSettingsPage {
             });
         }
         if ((features & FEATURE_BUSINESS_BOX) != 0) {
-            ZaloUi.toggleRow(list, context, businessBoxLabel, "business_suite", prefs.getBoolean(NezumiPrefs.HIDE_BUSINESS_BOX, false),
+            ZaloUi.toggleRow(list, context, businessBoxLabel, "business_suite", prefs.getBoolean(NezumiPrefs.HIDE_BUSINESS_BOX, true),
                 darkMode, (button, checked) -> {
                 prefs.edit().putBoolean(NezumiPrefs.HIDE_BUSINESS_BOX, checked).apply();
                 MessagesTab.refreshList(Patch.HIDE_BUSINESS_BOX_IN_MESSAGES);
@@ -298,12 +298,9 @@ public final class NezumiSettingsPage {
             ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
         }
         if ((features & FEATURE_CALL_RECORDING) != 0) {
-            ZaloUi.toggleRow(list, context, vietnamese ? "Hiện nút ghi âm" : "Show record button", "call",
-                prefs.getBoolean(NezumiPrefs.CALL_RECORDING, true), darkMode,
-                (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.CALL_RECORDING, checked).apply());
             ZaloUi.toggleRow(list, context,
                 vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
-                prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, false), darkMode,
+                prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,
                 (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
             View folder = ZaloUi.row(context, vietnamese ? "Mở thư mục bản ghi" : "Open recordings folder",
                 ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);

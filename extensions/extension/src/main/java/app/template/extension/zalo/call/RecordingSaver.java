@@ -43,7 +43,7 @@ final class RecordingSaver {
         long dataLength;
     }
 
-    static void save(File wav, String peerName, boolean outgoing, long when, long minDurationMs) {
+    static void save(File wav, String peerName, String peerId, boolean outgoing, long when, long minDurationMs) {
         Context context = ZaloEnv.appContext(Patch.CALL_RECORDING);
         if (context == null || wav == null || !wav.isFile()) {
             NezumiLog.w(Patch.CALL_RECORDING, TAG, "nothing to save");
@@ -70,14 +70,13 @@ final class RecordingSaver {
             wav.delete();
             return;
         }
-        String base = fileBase(peerName, outgoing, when);
+        String base = RecordingLibrary.prefix(peerId) + fileBase(peerName, outgoing, when);
         if (info != null) {
             try {
                 String name = base + ".m4a";
                 saveEncoded(context, wav, info, name);
                 //noinspection ResultOfMethodCallIgnored
                 wav.delete();
-                CallRecorder.toast("Đã lưu: " + name);
                 return;
             } catch (Throwable failure) {
                 NezumiLog.e(Patch.CALL_RECORDING, TAG, "m4a encode failed, falling back to wav", failure);
@@ -88,7 +87,6 @@ final class RecordingSaver {
             saveWavCopy(context, wav, name);
             //noinspection ResultOfMethodCallIgnored
             wav.delete();
-            CallRecorder.toast("Không chuyển được m4a, đã lưu WAV: " + name);
         } catch (Throwable failure) {
             NezumiLog.e(Patch.CALL_RECORDING, TAG, "wav copy failed", failure);
             CallRecorder.toast("Lưu bản ghi thất bại (giữ tại " + wav.getAbsolutePath() + ")");

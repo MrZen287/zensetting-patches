@@ -13,11 +13,11 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
-import java.util.Locale;
+
 
 import app.template.extension.zalo.buglog.NezumiLog;
 import app.template.extension.zalo.buglog.Patch;
-import app.template.extension.zalo.settings.NezumiPrefs;
+
 import app.template.extension.zalo.shared.ZaloEnv;
 
 /**
@@ -28,6 +28,7 @@ import app.template.extension.zalo.shared.ZaloEnv;
 public final class CallRecordingUi {
     private CallRecordingUi() { }
 
+    private static final String[] WAVES = {"▂▅▇▃▆▅▂", "▃▇▅▆▃▇▂", "▂▃▆▂▇▃▅", "▅▆▂▇▅▂▃"};
     private static final String TAG_BUTTON = "nezumi-rec-button";
     private static final String TAG_LABEL = "nezumi-rec-label";
 
@@ -41,8 +42,6 @@ public final class CallRecordingUi {
             View existingCluster = cluster(activity, root);
             if (existingCluster instanceof ViewGroup) purge(activity, (ViewGroup) existingCluster);
             final int generation = ++installGeneration;
-            boolean showButton = NezumiPrefs.bool(activity, NezumiPrefs.CALL_RECORDING, true);
-            if (!showButton && !NezumiPrefs.bool(activity, NezumiPrefs.AUTO_CALL_RECORDING, false)) return;
 
             FrameLayout.LayoutParams reference = (FrameLayout.LayoutParams) minimize.getLayoutParams();
             int size = reference.width > 0 ? reference.width : dp(activity, 36);
@@ -51,6 +50,8 @@ public final class CallRecordingUi {
             RecordIconDrawable icon = new RecordIconDrawable();
             ImageView button = new ImageView(activity);
             button.setTag(TAG_BUTTON);
+            button.setVisibility(View.GONE);
+            button.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             button.setImageDrawable(icon);
             int pad = dp(activity, 7);
             button.setPadding(pad, pad, pad, pad);
@@ -67,7 +68,8 @@ public final class CallRecordingUi {
 
             TextView label = new TextView(activity);
             label.setTag(TAG_LABEL);
-            label.setTextColor(0xFFFF3B30);
+            label.setTextColor(0xFF49AAFF);
+            label.setContentDescription("Đang ghi âm");
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             label.setTypeface(label.getTypeface(), android.graphics.Typeface.BOLD);
             label.setGravity(Gravity.CENTER);
@@ -86,20 +88,17 @@ public final class CallRecordingUi {
                 try {
                     boolean recording = CallRecorder.isRecording();
                     icon.setActive(recording);
-                    int visibility = !showButton ? View.GONE
-                        : minimize.getVisibility() == View.VISIBLE ? View.VISIBLE : View.INVISIBLE;
-                    button.setVisibility(visibility);
-                    button.setEnabled(visibility == View.VISIBLE);
+                    button.setVisibility(View.GONE);
                     label.setVisibility(recording ? View.VISIBLE : View.GONE);
                     placeLabel(activity, label);
                     if (recording) {
-                        long seconds = CallRecorder.elapsedMs() / 1000;
-                        label.setText(String.format(Locale.US, "● REC %02d:%02d", seconds / 60, seconds % 60));
+                        int frame = (int) (CallRecorder.elapsedMs() / 180 % WAVES.length);
+                        label.setText(WAVES[frame]);
                     }
                 } catch (RuntimeException failure) {
                     NezumiLog.w(Patch.CALL_RECORDING, "CallRecordingUi", "ui tick failed", failure);
                 }
-                if (button.isAttachedToWindow()) button.postDelayed(tick[0], 500);
+                if (button.isAttachedToWindow()) button.postDelayed(tick[0], recordingDelay());
             };
             button.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View view) {
@@ -111,16 +110,13 @@ public final class CallRecordingUi {
                     view.removeCallbacks(tick[0]);
                 }
             });
-            button.setOnClickListener(view -> {
-                CallRecorder.toggle(activity);
-                button.removeCallbacks(tick[0]);
-                tick[0].run();
-            });
             tick[0].run();
         } catch (Throwable failure) {
             NezumiLog.e(Patch.CALL_RECORDING, "CallRecordingUi", "attach failed", failure);
         }
     }
+
+    private static int recordingDelay() { return CallRecorder.isRecording() ? 180 : 500; }
 
     private static int installGeneration;
 

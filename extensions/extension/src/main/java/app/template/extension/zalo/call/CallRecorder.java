@@ -48,6 +48,7 @@ public final class CallRecorder {
     private static long startedAt;
     private static File wavFile;
     private static String peerName;
+    private static String peerId;
     private static boolean outgoing;
     private static boolean nextOutgoing;
     private static boolean autoStarted;
@@ -85,14 +86,14 @@ public final class CallRecorder {
     private static synchronized void scheduleAutoCheck() {
         if (autoStarted || autoCheck != null) return;
         Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
-        if (app == null || !NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, false)) return;
+        if (app == null || !NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, true)) return;
         autoCheck = new Runnable() {
             private int remaining = 6;
 
             @Override public void run() {
                 synchronized (CallRecorder.class) {
                     if (autoCheck != this) return;
-                    if (!autoStarted && NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, false)
+                    if (!autoStarted && NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, true)
                             && confirmConnected() && peerHandle() != null) {
                         autoStarted = true;
                         start(app);
@@ -141,6 +142,7 @@ public final class CallRecorder {
             String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
             File file = new File(dir, "rec_" + stamp + ".wav");
             peerName = callerName(app);
+            peerId = callerId();
             outgoing = nextOutgoing;
             nativeRecord(peer, true, file.getAbsolutePath());
             wavFile = file;
@@ -157,6 +159,7 @@ public final class CallRecorder {
     private static void stop() {
         File file;
         String name;
+        String id;
         boolean out;
         long duration;
         synchronized (CallRecorder.class) {
@@ -164,6 +167,7 @@ public final class CallRecorder {
             recording = false;
             file = wavFile;
             name = peerName;
+            id = peerId;
             out = outgoing;
             duration = System.currentTimeMillis() - startedAt;
             wavFile = null;
@@ -183,7 +187,7 @@ public final class CallRecorder {
         Thread worker = new Thread(() -> {
             try {
                 Thread.sleep(400); // let the native writer flush
-                RecordingSaver.save(wav, who, isOut, when, MIN_DURATION_MS);
+                RecordingSaver.save(wav, who, id, isOut, when, MIN_DURATION_MS);
             } catch (Throwable failure) {
                 NezumiLog.e(Patch.CALL_RECORDING, TAG, "save failed", failure);
                 toast("Lưu bản ghi thất bại");
@@ -234,6 +238,20 @@ public final class CallRecorder {
             return model != null && Boolean.TRUE.equals(model.getClass().getMethod(CALL_MODEL_CONNECTED).invoke(model));
         } catch (ReflectiveOperationException | RuntimeException failure) {
             return false;
+        }
+    }
+
+    private static String callerId() {
+        try {
+            Object model = callModel();
+            if (model == null) return "";
+            Field field = model.getClass().getDeclaredField("n");
+            field.setAccessible(true);
+            long id = field.getLong(model);
+            return id > 0 ? Long.toString(id) : "";
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            NezumiLog.w(Patch.CALL_RECORDING, TAG, "Caller ID unavailable", failure);
+            return "";
         }
     }
 

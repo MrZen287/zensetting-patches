@@ -66,7 +66,7 @@ private object CallServiceDestroyFingerprint : Fingerprint(
 @Suppress("unused")
 val callRecordingPatch = bytecodePatch(
     name = "Call recording",
-    description = "Adds a record button to the Zalo 1-1 in-call screen. Recordings are saved as m4a in Music/ZaloRecordings.",
+    description = "Automatically records 1-to-1 calls and adds a per-contact recording library to the chat toolbar.",
     default = true,
 ) {
     compatibleWith(Compatibility(
@@ -134,6 +134,13 @@ val callRecordingPatch = bytecodePatch(
         """.trimIndent())
 
         registerHooks(PatchId.CALL_RECORDING, makeCall, incoming, callState, CallServiceDestroyFingerprint.method, minimize)
+        check(ChatDrawerButtonFingerprint.matchAll(1..1).size == 1)
+        val toolbar = ChatDrawerButtonFingerprint.method
+        val exits = toolbar.implementation!!.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }
+        check(exits.isNotEmpty())
+        exits.asReversed().forEach { (index, _) ->
+            toolbar.addInstructions(index, "invoke-static/range {p0 .. p0}, Lapp/template/extension/zalo/call/RecordingLibrary;->attach(Ljava/lang/Object;)V")
+        }
         attachNezumiSettings("attachCallRecording")
     }
 }

@@ -15,7 +15,7 @@ public final class MessagesTab {
     }
 
     public static boolean isBusinessBoxHidden(Context context) {
-        return NezumiPrefs.bool(context, NezumiPrefs.HIDE_BUSINESS_BOX, false);
+        return NezumiPrefs.bool(context, NezumiPrefs.HIDE_BUSINESS_BOX, true);
     }
 
     public static boolean isMessageAdsHidden(Context context) {

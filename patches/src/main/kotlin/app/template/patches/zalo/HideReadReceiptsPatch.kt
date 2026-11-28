@@ -27,7 +27,7 @@ private object SeenAckFingerprint : Fingerprint(
     ),
 )
 
-private object ChatDrawerButtonFingerprint : Fingerprint(
+internal object ChatDrawerButtonFingerprint : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/chat/ChatView;",
     returnType = "V",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
