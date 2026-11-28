@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.app.Notification;
 import android.content.Context;
 import android.content.SharedPreferences;
+import app.template.extension.zalo.ui.ChatAvatarComet;
 import android.graphics.drawable.Drawable;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -70,7 +71,7 @@ public final class NezumiSettingsPage {
     static final int FEATURE_CALL_BACKGROUND = 1 << 17;
 
     static final int FEATURE_ZELDRIS = 1 << 18;
-    static final int FEATURE_GLASS_TAB_BAR = 1 << 19;
+    static final int FEATURE_AVATAR_COMET = 1 << 19;
 
     static void attach(View root, View anchor, int feature) {
         if (root == null || anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
@@ -144,12 +145,7 @@ public final class NezumiSettingsPage {
             else rebuildTabs.run();
         });
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
-        if ((features & FEATURE_GLASS_TAB_BAR) != 0) {
-            ZaloUi.addGroup(list, context, vietnamese ? "Giao diện" : "Appearance", darkMode);
-            ZaloUi.toggleRow(list, context, vietnamese ? "Thanh tab kính" : "Glass tab bar", "setting",
-                app.template.extension.zalo.ui.GlassTabBar.enabled(context), darkMode,
-                (button, checked) -> app.template.extension.zalo.ui.GlassTabBar.setEnabled(context, checked));
-        }
+
         if ((features & FEATURE_ZELDRIS) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
             app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list);
@@ -309,6 +305,27 @@ public final class NezumiSettingsPage {
         }
         if ((features & (FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND)) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
+        }
+        if ((features & FEATURE_AVATAR_COMET) != 0) {
+            ZaloUi.toggleRow(list, context,
+                vietnamese ? "Viền sao băng avatar" : "Avatar comet border", "chat",
+                prefs.getBoolean(ChatAvatarComet.ENABLED, false), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ChatAvatarComet.ENABLED, checked).apply());
+            String label = vietnamese ? "Màu viền avatar" : "Avatar border color";
+            String[] colors = vietnamese
+                ? new String[] {"Bạc ánh xanh", "Xanh lam", "Champagne"}
+                : new String[] {"Blue silver", "Blue", "Champagne"};
+            View color = ZaloUi.row(context, label, ZaloUi.zdsIcon(context, "edit", darkMode),
+                true, darkMode, null);
+            color.setOnClickListener(view -> new android.app.AlertDialog.Builder(context)
+                .setTitle(label)
+                .setSingleChoiceItems(colors, prefs.getInt(ChatAvatarComet.COLOR, 0), (dialog, which) -> {
+                    prefs.edit().putInt(ChatAvatarComet.COLOR, which).apply();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(vietnamese ? "Đóng" : "Close", null)
+                .show());
+            list.addView(color);
         }
         if ((features & FEATURE_CALL_RECORDING) != 0) {
             ZaloUi.toggleRow(list, context,

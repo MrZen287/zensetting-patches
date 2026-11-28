@@ -9,10 +9,6 @@ import android.view.View;
 public final class NezumiSettings {
     private NezumiSettings() { }
 
-    public static void attachGlassTabBar(View root, View anchor) {
-        NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_GLASS_TAB_BAR);
-    }
-
     public static void attachProSetting(View root, View anchor) {
         NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_ZELDRIS);
     }
@@ -75,6 +71,10 @@ public final class NezumiSettings {
 
     public static void attachCustomSounds(View root, View anchor) {
         NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_CUSTOM_SOUNDS);
+    }
+
+    public static void attachAvatarComet(View root, View anchor) {
+        NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_AVATAR_COMET);
     }
 
     public static void attachCallRecording(View root, View anchor) {

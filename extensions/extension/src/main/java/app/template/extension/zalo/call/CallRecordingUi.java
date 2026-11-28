@@ -1,74 +1,62 @@
 package app.template.extension.zalo.call;
 
-import android.app.Activity;
+import android.graphics.ColorFilter;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
-import android.widget.FrameLayout;
-import app.template.extension.zalo.buglog.NezumiLog;
-import app.template.extension.zalo.buglog.Patch;
-import app.template.extension.zalo.shared.ZaloEnv;
+import android.widget.ImageView;
 
-/** Positions the recording curve underneath Zalo's active call timer. */
+/** Updates the native call watermark only while an audio recording is active. */
 public final class CallRecordingUi {
-    private static final String TAG = "zensetting-recording-curve";
     private CallRecordingUi() {}
 
-    public static void attach(View minimize) {
-        try {
-            if (minimize == null || !(minimize.getParent() instanceof FrameLayout)) return;
-            FrameLayout root = (FrameLayout) minimize.getParent();
-            Activity activity = ZaloEnv.activityOf(minimize.getContext());
-            if (activity == null) return;
-            View previous = root.findViewWithTag(TAG);
-            if (previous instanceof RecordingCurve) return;
+    public static void attach(View view) {
+        if (!(view instanceof ImageView)) return;
+        ImageView logo = (ImageView) view;
+        GradientDrawable glow = new GradientDrawable();
+        glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glow.setColors(new int[] {0x40FF3548, 0x00FF3548});
+        Runnable tick = new Runnable() {
+            private boolean active;
+            private ColorFilter original;
 
-            float density = root.getResources().getDisplayMetrics().density;
-            int width = Math.round(104 * density);
-            int height = Math.round(28 * density);
-            int gap = Math.round(3 * density);
-            RecordingCurve curve = new RecordingCurve(activity);
-            curve.setTag(TAG);
-            curve.setContentDescription("Đang ghi âm");
-            curve.setVisibility(View.INVISIBLE);
-            root.addView(curve, new FrameLayout.LayoutParams(width, height));
+            private void restore() {
+                if (!active) return;
+                logo.getOverlay().remove(glow);
+                logo.setColorFilter(original);
+                active = false;
+            }
 
-            int[] rootPosition = new int[2];
-            int[] timerPosition = new int[2];
-            Runnable tick = new Runnable() {
-                @Override public void run() {
-                    if (curve.getParent() != root || !curve.isAttachedToWindow()) return;
-                    if (CallRecorder.isRecording()) {
-                        View timer = findTimer(activity, "call_vidElapsedTime");
-                        if (timer == null || !timer.isShown()) timer = findTimer(activity, "call_audio_elapsed_time");
-                        if (timer != null && timer.isShown() && timer.getHeight() > 0) {
-                            root.getLocationInWindow(rootPosition);
-                            timer.getLocationInWindow(timerPosition);
-                            float x = timerPosition[0] - rootPosition[0] + (timer.getWidth() - width) / 2f;
-                            float y = timerPosition[1] - rootPosition[1] + timer.getHeight() + gap;
-                            curve.setTranslationX(Math.max(0, Math.min(x, root.getWidth() - width)));
-                            curve.setTranslationY(y);
-                            curve.setVisibility(View.VISIBLE);
-                            curve.invalidate();
-                        } else {
-                            curve.setVisibility(View.INVISIBLE);
-                        }
-                    } else {
-                        curve.setVisibility(View.INVISIBLE);
-                    }
-                    curve.postDelayed(this, 150);
+            @Override public void run() {
+                if (!logo.isAttachedToWindow()) {
+                    restore();
+                    return;
                 }
-            };
-            curve.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(View view) { view.post(tick); }
-                @Override public void onViewDetachedFromWindow(View view) { view.removeCallbacks(tick); }
-            });
-            if (curve.isAttachedToWindow()) curve.post(tick);
-        } catch (RuntimeException | LinkageError failure) {
-            NezumiLog.w(Patch.CALL_RECORDING, TAG, "Could not attach call indicator", failure);
-        }
-    }
-
-    private static View findTimer(Activity activity, String name) {
-        int id = activity.getResources().getIdentifier(name, "id", activity.getPackageName());
-        return id == 0 ? null : activity.findViewById(id);
+                if (logo.isShown() && logo.getWidth() > 0 && CallRecorder.isRecording()) {
+                    if (!active) {
+                        original = logo.getColorFilter();
+                        logo.getOverlay().add(glow);
+                        active = true;
+                    }
+                    float phase = CallRecorder.elapsedMs() % 1400 / 1400f;
+                    float pulse = (1 - (float) Math.cos(phase * 2 * Math.PI)) / 2;
+                    int tint = android.graphics.Color.rgb(255, 48 + Math.round((1-pulse)*100), 62 + Math.round((1-pulse)*92));
+                    logo.setColorFilter(tint);
+                    glow.setBounds(0, 0, logo.getWidth(), logo.getHeight());
+                    glow.setGradientRadius(Math.max(1, logo.getWidth() / 2f));
+                    glow.setAlpha(100 + Math.round(110 * pulse));
+                } else {
+                    restore();
+                }
+                logo.postDelayed(this, active ? 70 : 220);
+            }
+        };
+        logo.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { v.post(tick); }
+            @Override public void onViewDetachedFromWindow(View v) {
+                v.removeCallbacks(tick);
+                tick.run();
+            }
+        });
+        if (logo.isAttachedToWindow()) logo.post(tick);
     }
 }

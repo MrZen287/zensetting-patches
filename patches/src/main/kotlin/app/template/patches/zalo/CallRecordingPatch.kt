@@ -18,19 +18,13 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 private const val IN_CALL_ACTIVITY = "Lzm/voip/ui/incall/ZmInCallActivity;"
 private const val CALL_CALLBACK_BASE = "Lcom/vng/zing/vn/zrtc/CallCallback;"
 
-// ZmInCallActivity.j0(): builds the top-left minimise button (id call_minimizeBtn, chevron icon)
-// and adds it to the root FrameLayout. The record button is attached right after that addView.
-private object InCallMinimizeButtonFingerprint : Fingerprint(
+private object InCallLogoFingerprint : Fingerprint(
     definingClass = IN_CALL_ACTIVITY,
+    name = "onCreate",
+    parameters = listOf("Landroid/os/Bundle;"),
     returnType = "V",
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    parameters = listOf(),
-    filters = listOf(
-        fieldAccess(opcode = Opcode.SGET, name = "call_minimizeBtn"),
-        fieldAccess(opcode = Opcode.SGET, name = "zds_ic_chevron_left_line_24"),
-    ),
+    filters = listOf(fieldAccess(opcode = Opcode.SGET, name = "call_waterMaskZalo")),
 )
-
 // ZaloVoipCallback (extends CallCallback) overrides; names are JNI callbacks so they are not obfuscated.
 private object CallStateFingerprint : Fingerprint(
     name = "onCallState",
@@ -82,7 +76,7 @@ val callRecordingPatch = bytecodePatch(
 
     execute {
         registerApplied(PatchId.CALL_RECORDING)
-        check(InCallMinimizeButtonFingerprint.matchAll(1..1).size == 1)
+        check(InCallLogoFingerprint.matchAll(1..1).size == 1)
         check(CallStateFingerprint.matchAll(1..1).size == 1)
         check(MakeCallFingerprint.matchAll(1..1).size == 1)
         check(IncomingCallFingerprint.matchAll(1..1).size == 1)
@@ -115,25 +109,23 @@ val callRecordingPatch = bytecodePatch(
         // Safety net if the end callback was missed.
         CallServiceDestroyFingerprint.method.addInstructions(0, "invoke-static {}, $CALL_RECORDER->onCallEnded()V")
 
-        // In-call button: right after `this.F.addView(this.R2)` at the end of j0().
-        val minimize = InCallMinimizeButtonFingerprint.method
-        val instructions = minimize.implementation!!.instructions.toList()
-        val addViewIndex = instructions.indexOfLast {
-            val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
-            ref != null && ref.name == "addView" && ref.parameterTypes.map { type -> type.toString() } ==
-                listOf("Landroid/view/View;")
+        val screen = InCallLogoFingerprint.method
+        val instructions = screen.implementation!!.instructions.toList()
+        val logos = instructions.indices.filter { index ->
+            instructions[index].opcode == Opcode.SGET &&
+                (instructions[index] as? ReferenceInstruction)?.reference?.toString() ==
+                    "Lvkk;->watermark_zalo:I"
         }
-        check(addViewIndex >= 0)
-        check(instructions[addViewIndex + 1].opcode == Opcode.RETURN_VOID)
-        val addView = minimize.getInstruction<FiveRegisterInstruction>(addViewIndex)
-        check(addView.registerCount == 2 && addView.registerD < 16)
-        // p0 is clobbered by the R2 load in 26.11.01 (iget-object v4, v4, R2), so only the view is passed;
-        // the extension unwraps the Activity from its context.
-        minimize.addInstructions(addViewIndex + 1, """
-            invoke-static {v${addView.registerD}}, $CALL_RECORDING_UI->attach(Landroid/view/View;)V
-        """.trimIndent())
+        check(logos.size == 2)
+        logos.asReversed().forEach { index ->
+            val setImage = instructions[index + 1] as FiveRegisterInstruction
+            check((setImage as ReferenceInstruction).reference.toString().endsWith("->setImageResource(I)V"))
+            val image = setImage.registerC
+            screen.addInstructions(index + 2,
+                "invoke-static/range {v$image .. v$image}, $CALL_RECORDING_UI->attach(Landroid/view/View;)V")
+        }
 
-        registerHooks(PatchId.CALL_RECORDING, makeCall, incoming, callState, CallServiceDestroyFingerprint.method, minimize)
+        registerHooks(PatchId.CALL_RECORDING, makeCall, incoming, callState, CallServiceDestroyFingerprint.method, screen)
         check(ChatDrawerButtonFingerprint.matchAll(1..1).size == 1)
         val toolbar = ChatDrawerButtonFingerprint.method
         val exits = toolbar.implementation!!.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_VOID }

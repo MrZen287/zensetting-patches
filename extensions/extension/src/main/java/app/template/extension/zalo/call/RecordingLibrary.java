@@ -12,6 +12,11 @@ import android.os.Build;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import app.template.extension.zalo.buglog.NezumiLog;
 import app.template.extension.zalo.buglog.Patch;
@@ -125,45 +130,92 @@ public final class RecordingLibrary {
             count.setTextColor(muted);
             count.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 12));
             list.addView(count);
-            for (Recording row : rows) {
-                android.widget.LinearLayout card = new android.widget.LinearLayout(activity);
+            int red = dark ? 0xFFFFA8AD : 0xFFAA2532;
+            LinearLayout actions = new LinearLayout(activity);
+            actions.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+            actions.setPadding(dp(activity, 12), 0, dp(activity, 12), 0);
+            Button selectAll = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+            selectAll.setAllCaps(false);
+            selectAll.setText("Chọn tất cả");
+            actions.addView(selectAll);
+            ImageButton trash = new ImageButton(activity, null, android.R.attr.borderlessButtonStyle);
+            int trashIcon = activity.getResources().getIdentifier("zds_ic_delete_line_24", "drawable",
+                activity.getPackageName());
+            trash.setImageResource(trashIcon != 0 ? trashIcon : android.R.drawable.ic_menu_delete);
+            trash.setColorFilter(red);
+            trash.setContentDescription("Xóa bản ghi đã chọn");
+            trash.setVisibility(View.GONE);
+            actions.addView(trash, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
+            if (!rows.isEmpty()) list.addView(actions, 1);
+
+            List<CheckBox> choices = new ArrayList<>();
+            java.util.Set<Recording> selected = new java.util.LinkedHashSet<>();
+            for (int index = 0; index < rows.size(); index++) {
+                Recording row = rows.get(index);
+                LinearLayout card = new LinearLayout(activity);
                 card.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                card.setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 8), dp(activity, 7));
+                card.setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 4), dp(activity, 7));
                 android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
                 background.setColor(cardColor);
                 background.setCornerRadius(dp(activity, 12));
                 card.setBackground(background);
-                android.widget.LinearLayout.LayoutParams cardParams = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
                 cardParams.setMargins(dp(activity, 12), 0, dp(activity, 12), dp(activity, 8));
                 list.addView(card, cardParams);
-                android.widget.TextView details = new android.widget.TextView(activity);
+
+                TextView number = new TextView(activity);
+                number.setText(String.valueOf(index + 1));
+                number.setTextColor(muted);
+                number.setGravity(android.view.Gravity.CENTER);
+                card.addView(number, new LinearLayout.LayoutParams(dp(activity, 38), -2));
+                LinearLayout details = new LinearLayout(activity);
+                details.setOrientation(LinearLayout.VERTICAL);
                 String date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm", row.added * 1000).toString();
-                details.setText(date + " - " + durationText(row.duration) + "\n" + row.title.replaceFirst("(?i)\\.(m4a|wav)$", ""));
-                details.setTextColor(text);
-                details.setTextSize(14);
-                details.setMaxLines(2);
-                details.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                card.addView(details, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
-                android.widget.Button playButton = new android.widget.Button(activity, null, android.R.attr.borderlessButtonStyle);
+                TextView dateView = new TextView(activity);
+                dateView.setText(date);
+                dateView.setTextColor(text);
+                dateView.setTextSize(14);
+                details.addView(dateView);
+                TextView duration = new TextView(activity);
+                duration.setText(durationText(row.duration));
+                duration.setTextColor(red);
+                duration.setTextSize(13);
+                details.addView(duration);
+                card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+
+                Button playButton = new Button(activity, null, android.R.attr.borderlessButtonStyle);
                 playButton.setText("▶");
                 playButton.setContentDescription("Nghe bản ghi " + date);
                 playButton.setOnClickListener(view -> { page.dismiss(); play(activity, key, row); });
-                card.addView(playButton, new android.widget.LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 46)));
-                android.widget.Button delete = new android.widget.Button(activity, null, android.R.attr.borderlessButtonStyle);
-                delete.setText("Xóa");
-                delete.setAllCaps(false);
-                delete.setTextColor(dark ? 0xFFFFA8AD : 0xFFAA2532);
-                delete.setOnClickListener(view -> { page.dismiss(); confirmDelete(activity, key, java.util.Collections.singletonList(row)); });
-                card.addView(delete, new android.widget.LinearLayout.LayoutParams(dp(activity, 60), dp(activity, 46)));
+                card.addView(playButton, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
+                CheckBox choice = new CheckBox(activity);
+                choice.setButtonDrawable(null);
+                choice.setBackground(null);
+                choice.setGravity(android.view.Gravity.CENTER);
+                choice.setText("○");
+                choice.setTextColor(muted);
+                choice.setTextSize(23);
+                choice.setContentDescription("Chọn bản ghi " + (index + 1));
+                choices.add(choice);
+                choice.setOnCheckedChangeListener((button, checked) -> {
+                    if (checked) selected.add(row);
+                    else selected.remove(row);
+                    button.setText(checked ? "●" : "○");
+                    button.setTextColor(checked ? (dark ? 0xFF7EB3FF : 0xFF0068DF) : muted);
+                    trash.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
+                    selectAll.setText(selected.size() == rows.size() ? "Bỏ chọn tất cả" : "Chọn tất cả");
+                });
+                card.addView(choice, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
             }
-            if (!rows.isEmpty()) {
-                android.widget.Button all = new android.widget.Button(activity, null, android.R.attr.borderlessButtonStyle);
-                all.setText("Xóa tất cả");
-                all.setAllCaps(false);
-                all.setTextColor(dark ? 0xFFFFA8AD : 0xFFAA2532);
-                all.setOnClickListener(view -> { page.dismiss(); confirmDelete(activity, key, rows); });
-                list.addView(all);
-            }
+            selectAll.setOnClickListener(view -> {
+                boolean check = selected.size() != rows.size();
+                for (CheckBox choice : choices) choice.setChecked(check);
+            });
+            trash.setOnClickListener(view -> {
+                if (selected.isEmpty()) return;
+                page.dismiss();
+                confirmDelete(activity, key, new ArrayList<>(selected));
+            });
             page.show();
         } catch (RuntimeException failure) {
             Toast.makeText(activity, "Không mở được bản ghi cuộc gọi", Toast.LENGTH_SHORT).show();
