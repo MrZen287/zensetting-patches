@@ -7,6 +7,7 @@ import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 
 @Suppress("unused")
 val chatAvatarCometPatch = bytecodePatch(
@@ -26,17 +27,19 @@ val chatAvatarCometPatch = bytecodePatch(
 
 context(context: BytecodePatchContext)
 internal fun installChatAvatarComet() {
-    val avatar = context.mutableClassDefBy("Lcom/zing/zalo/ui/widget/GroupAvatarView;")
+    val avatar = context.mutableClassDefBy("Lcom/zing/zalo/ui/chat/chatrow/ChatRow;")
     val draw = avatar.methods.single {
         it.name == "onDraw" && it.parameterTypes == listOf("Landroid/graphics/Canvas;")
     }
-    val hook = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->restoreAndDraw(Landroid/view/View;Landroid/graphics/Canvas;)V"
+    val hook = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->drawRowAvatarAndRestore(Landroid/view/View;Landroid/graphics/Canvas;)V"
     val references = draw.implementation!!.instructions.map {
         (it as? ReferenceInstruction)?.reference?.toString()
     }
     if (hook !in references) {
         val restore = references.indices.single { references[it] == "Landroid/graphics/Canvas;->restore()V" }
-        draw.replaceInstruction(restore, "invoke-static {p0, p1}, $hook")
+        val original = draw.implementation!!.instructions.elementAt(restore) as FiveRegisterInstruction
+        check(original.registerCount == 1 && original.registerC == 2)
+        draw.replaceInstruction(restore, "invoke-static {v1, v2}, $hook")
     }
     attachNezumiSettings("attachAvatarComet")
 }
