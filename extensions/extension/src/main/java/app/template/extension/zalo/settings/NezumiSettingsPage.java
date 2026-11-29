@@ -147,6 +147,11 @@ public final class NezumiSettingsPage {
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
 
         if ((features & FEATURE_ZELDRIS) != 0) {
+            android.app.Activity owner = app.template.extension.zalo.shared.ZaloEnv.activityOf(context);
+            if (owner != null) app.template.extension.zalo.ui.LiquidGlass.findNavigation(owner.getWindow().getDecorView());
+            ZaloUi.toggleRow(list, context, "Liquid Glass (thử nghiệm)", "liquid_glass",
+                app.template.extension.zalo.ui.LiquidGlass.enabled(context), darkMode,
+                (button, checked) -> app.template.extension.zalo.ui.LiquidGlass.setEnabled(context, checked));
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
             app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list);
         }

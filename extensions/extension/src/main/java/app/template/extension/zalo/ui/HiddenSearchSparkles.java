@@ -13,6 +13,7 @@ public final class HiddenSearchSparkles {
     private HiddenSearchSparkles() {}
 
     public static void show(ImageView view, int unusedOriginalColor) {
+        updateNavigation(view);
         if (view.getDrawable() instanceof SparkleDrawable) return;
         float density = view.getResources().getDisplayMetrics().density;
         Drawable original = view.getDrawable();
@@ -25,12 +26,17 @@ public final class HiddenSearchSparkles {
     }
 
     public static void clear(ImageView view) {
+        updateNavigation(view);
         if (view.getDrawable() instanceof SparkleDrawable) {
             SparkleDrawable icon = (SparkleDrawable) view.getDrawable();
             icon.unscheduleSelf(icon.redraw);
             view.setImageDrawable(icon.original);
         }
         view.clearColorFilter();
+    }
+
+    private static void updateNavigation(ImageView view) {
+        if (LiquidGlass.enabled(view.getContext())) LiquidGlass.findNavigation(view);
     }
 
     private static final class SparkleDrawable extends Drawable {

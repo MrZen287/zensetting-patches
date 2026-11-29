@@ -137,6 +137,7 @@ public final class RecordingLibrary {
             LinearLayout header = new LinearLayout(activity);
             header.setGravity(android.view.Gravity.CENTER_VERTICAL);
             header.setBackgroundColor(dark ? 0xFF173C65 : 0xFF0063D3);
+            app.template.extension.zalo.ui.LiquidGlass.attach(header, true);
             Button back = new Button(activity, null, android.R.attr.borderlessButtonStyle);
             back.setText("‹");
             back.setTextColor(0xFFFFFFFF);
