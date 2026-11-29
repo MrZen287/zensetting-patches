@@ -42,6 +42,18 @@ public final class NezumiPrefs {
 
     /** Reads a boolean option; a missing context means the option is treated as off. */
     public static boolean bool(Context context, String key, boolean fallback) {
-        return context != null && of(context).getBoolean(key, fallback);
+        switch (key) {
+            case REACTION:
+            case BYPASS_CONVERSATION_PROTECTION:
+            case HIDE_MEDIA_BOX:
+            case HIDE_BUSINESS_BOX:
+            case HIDE_OA_MESSAGES:
+            case MUTE_OA_MESSAGES:
+            case HIDE_MESSAGE_ADS:
+            case HIDE_FEED_ADS:
+                return true;
+            default:
+                return context != null && of(context).getBoolean(key, fallback);
+        }
     }
 }

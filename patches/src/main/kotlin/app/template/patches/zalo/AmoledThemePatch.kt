@@ -192,47 +192,16 @@ private object GroupCallOnCreateFingerprint : Fingerprint(
 )
 
 @Suppress("unused")
-val amoledThemePatch = bytecodePatch(
-    name = "AMOLED dark theme",
-    description = "Use true-black backgrounds in Zalo's dark mode, with slightly lifted popups, sheets and chat bubbles, and a dimmed call screen that can be made true black in Nezumi's Settings.",
-    default = false,
+val callBackgroundPatch = bytecodePatch(
+    name = "Black call screen option",
+    description = "Adds a true-black call background toggle to Pro Setting.",
+    default = true,
 ) {
     compatibleWith(amoledCompatibility)
-    dependsOn(nativeSignaturePatch, amoledThemeResourcePatch)
+    dependsOn(nativeSignaturePatch)
     extendWith("extensions/extension.mpe")
 
     execute {
-        registerApplied(PatchId.AMOLED_DARK_THEME)
-        // updateData(II...): p1 = color, p2 = pressed color. The method has no
-        // spare locals, so remap the parameters in place before they are stored.
-        val update = ZinstantBackgroundUpdateFingerprint.method
-        check(update.parameterTypes.take(2).map { it.toString() } == listOf("I", "I"))
-        update.addInstructions(0, """
-            invoke-static {p1}, $REMAP
-            move-result p1
-            invoke-static {p2}, $REMAP
-            move-result p2
-        """)
-
-        // createFromSerialized: remap the freshly read value before it is stored.
-        // Later stores to the same fields only normalize a sentinel and are left alone.
-        val zarcel = ZinstantBackgroundZarcelFingerprint.method
-        val instructions = zarcel.implementation!!.instructions.toList()
-        val stores = instructions.indices.filter { index ->
-            val field = (instructions[index] as? ReferenceInstruction)?.reference as? FieldReference
-            index > 0 && instructions[index - 1].opcode == Opcode.MOVE_RESULT &&
-                instructions[index].opcode == Opcode.IPUT && field != null &&
-                field.definingClass == ZOM_BACKGROUND && field.name in ZINSTANT_COLOR_FIELDS
-        }
-        check(stores.size == 2) { "Expected two Zinstant background color stores, found ${stores.size}" }
-        stores.asReversed().forEach { index ->
-            val register = (instructions[index] as OneRegisterInstruction).registerA
-            zarcel.addInstructions(index, """
-                invoke-static {v$register}, $REMAP
-                move-result v$register
-            """)
-        }
-
         // Call screens: insert a dark scrim above the background layers, below video and controls.
         ZmInCallOnCreateFingerprint.let {
             val addView = it.instructionMatches[1]
@@ -251,8 +220,6 @@ val amoledThemePatch = bytecodePatch(
                 "invoke-static {v$root}, $AMOLED_THEME->dimCallBackground(Landroid/view/ViewGroup;)V")
             registerHooks(PatchId.AMOLED_DARK_THEME, it.method)
         }
-
-        registerHooks(PatchId.AMOLED_DARK_THEME, update, zarcel)
 
         attachNezumiSettings("attachCallBackground")
     }

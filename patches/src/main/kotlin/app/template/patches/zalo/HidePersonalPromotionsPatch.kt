@@ -13,6 +13,11 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private const val TAB_ME = "Lcom/zing/zalo/ui/maintab/me/TabMeView;"
 
+private object PersonalViewFingerprint : Fingerprint(
+    name = "n5", definingClass = TAB_ME, returnType = "Landroid/view/View;",
+    parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
+)
+
 private object PersonalRowsFingerprint : Fingerprint(
     name = "P6",
     definingClass = TAB_ME,
@@ -35,7 +40,18 @@ val hidePersonalPromotionsPatch = bytecodePatch(
         targets = listOf(AppTarget(version = "26.11.01")),
     ))
 
+    extendWith("extensions/extension.mpe")
     execute {
+        val viewMethod = PersonalViewFingerprint.matchAll(1..1).single().method
+        val returns = viewMethod.implementation!!.instructions.toList()
+        val exitIndices = returns.indices.filter { returns[it].opcode == Opcode.RETURN_OBJECT }
+        check(exitIndices.isNotEmpty())
+        for (viewReturn in exitIndices.asReversed()) {
+            val viewRegister = (returns[viewReturn] as OneRegisterInstruction).registerA
+            viewMethod.replaceInstruction(viewReturn,
+                "invoke-static/range {v$viewRegister .. v$viewRegister}, Lapp/template/extension/zalo/settings/NezumiSettingsPage;->attachPersonal(Landroid/view/View;)V")
+            viewMethod.addInstructionsWithLabels(viewReturn + 1, "return-object v$viewRegister")
+        }
         check(PersonalRowsFingerprint.matchAll(1..1).size == 1)
         val method = PersonalRowsFingerprint.method
         val implementation = checkNotNull(method.implementation)

@@ -69,14 +69,6 @@ public final class ZeldrisSettingsContent {
           parent.addView(contacts);
         }
       }
-      if (hasStrangerNotificationSettings()) {
-        View stranger = temporary.findViewById(notifications);
-        if (stranger == null) return parent;
-        configure(stranger, vi ? "Cho phép thông báo người lạ" : "Allow stranger notifications",
-            "stranger_notifications", "zds_ic_stranger_line_24", false, preferences, vi);
-        ((ViewGroup) stranger.getParent()).removeView(stranger);
-        parent.addView(stranger);
-      }
       if (hasBackupIntervalSettings()) {
         int backupId = context.getResources().getIdentifier("itemBackupAndRestore", "id", context.getPackageName());
         View backup = temporary.findViewById(backupId);
@@ -95,10 +87,6 @@ public final class ZeldrisSettingsContent {
       if (hasRecallSettings()) {
         addToggle(parent, layout, privacy, vi ? "Giữ tin nhắn đã thu hồi" : "Keep recalled messages",
             "keep_recalled_messages", "zds_ic_backup_message_line_24", false, preferences, vi);
-      }
-      if (hasAmoledThemeSettings()) {
-        addToggle(parent, layout, privacy, vi ? "Chế độ AMOLED" : "AMOLED dark theme",
-            AmoledTheme.KEY, "zds_ic_setting_line_24", false, preferences, vi);
       }
     } catch (ReflectiveOperationException | RuntimeException ignored) {
       // A host ABI mismatch must not crash the app.

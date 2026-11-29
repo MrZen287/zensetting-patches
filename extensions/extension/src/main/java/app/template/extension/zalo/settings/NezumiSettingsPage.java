@@ -102,6 +102,24 @@ public final class NezumiSettingsPage {
         if (divider != null) divider.post(() -> divider.setVisibility(View.VISIBLE));
     }
 
+    public static void attachPersonal(View root) {
+        if (!(root instanceof LinearLayout)) return;
+        LinearLayout list = (LinearLayout) root;
+        if (list.getOrientation() != LinearLayout.VERTICAL ||
+                list.findViewWithTag("zen_pro_personal") != null) return;
+        Context context = list.getContext();
+        app.template.extension.zalo.call.RecordingRetention.check(ZaloEnv.activityOf(context));
+        View row = ZaloUi.row(context, "Pro Setting", ZaloUi.gearIcon(context), true,
+            ZaloUi.isDarkMode(context, list), null, 49);
+        row.setTag("zen_pro_personal");
+        row.setOnClickListener(view -> show(context, ZaloUi.isDarkMode(context, row),
+            new EntryState(FEATURE_ZELDRIS | FEATURE_TYPING | FEATURE_READ_RECEIPTS |
+                FEATURE_DELIVERY_RECEIPTS | FEATURE_RECALLED_MESSAGES | FEATURE_DISCOVERY |
+                FEATURE_ONLINE_STATUS | FEATURE_CUSTOM_FONT | FEATURE_CUSTOM_SOUNDS |
+                FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND | FEATURE_AVATAR_COMET | FEATURE_BUG_LOG)));
+        list.addView(row, 0, new LinearLayout.LayoutParams(-1, -2));
+    }
+
     private static final class EntryState {
         private int features;
 
@@ -116,22 +134,14 @@ public final class NezumiSettingsPage {
         boolean hasChatFeatures = (features & (FEATURE_ONLINE_STATUS | FEATURE_REACTION |
             FEATURE_TYPING | FEATURE_READ_RECEIPTS | FEATURE_DELIVERY_RECEIPTS |
             FEATURE_RECALLED_MESSAGES | FEATURE_CONVERSATION_PROTECTION)) != 0;
-        String reactionLabel = vietnamese ? "Mở khóa biểu tượng cảm xúc" : "Unlock reaction icons";
         String typingLabel = vietnamese ? "Ẩn trạng thái đang nhập" : "Hide typing status";
         String readLabel = vietnamese ? "Ẩn trạng thái đã xem" : "Hide read receipts";
         String markAsReadLabel = vietnamese ? "Hiện nút Đánh dấu đã xem" : "Show Mark as read button";
         String deliveryLabel = vietnamese ? "Ẩn trạng thái đã nhận" : "Hide delivery receipts";
-        String protectionLabel = vietnamese ? "Gỡ giới hạn hội thoại được bảo vệ" : "Bypass conversation protection";
-        String mediaBoxLabel = vietnamese ? "Ẩn Media Box" : "Hide Media Box";
-        String businessBoxLabel = vietnamese ? "Ẩn Business Box" : "Hide Business Box";
-        String oaMessagesLabel = vietnamese ? "Ẩn tài khoản OA" : "Hide OA accounts";
-        String oaMuteLabel = vietnamese ? "Tắt thông báo tài khoản OA" : "Mute OA accounts";
-        String feedAdsLabel = vietnamese ? "Ẩn quảng cáo Bảng tin" : "Hide feed ads";
         String recalledMessagesLabel = vietnamese ? "Giữ tin nhắn đã thu hồi" :
             "Keep recalled messages";
         String onlineLabel = vietnamese ? "Ẩn trạng thái hoạt động" : "Hide activity status";
         String discoveryLabel = vietnamese ? "Ẩn tab Khám phá" : "Hide Discovery tab";
-        String messageAdsLabel = vietnamese ? "Ẩn quảng cáo trong Messages" : "Hide ads in Messages";
         SharedPreferences prefs = NezumiPrefs.of(context);
         if ((features & FEATURE_CUSTOM_FONT) != 0) CustomFont.trackForRestart(context);
         Map<String, Object> restartSnapshot = RestartPrompt.snapshot();
@@ -147,11 +157,6 @@ public final class NezumiSettingsPage {
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
 
         if ((features & FEATURE_ZELDRIS) != 0) {
-            android.app.Activity owner = app.template.extension.zalo.shared.ZaloEnv.activityOf(context);
-            if (owner != null) app.template.extension.zalo.ui.LiquidGlass.findNavigation(owner.getWindow().getDecorView());
-            ZaloUi.toggleRow(list, context, "Liquid Glass (thử nghiệm)", "liquid_glass",
-                app.template.extension.zalo.ui.LiquidGlass.enabled(context), darkMode,
-                (button, checked) -> app.template.extension.zalo.ui.LiquidGlass.setEnabled(context, checked));
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
             app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list);
         }
@@ -191,10 +196,6 @@ public final class NezumiSettingsPage {
             });
             onlineItem.setVisibility(OnlineStatus.isOnlinePatchAvailable() ? View.VISIBLE : View.GONE);
         }
-        if ((features & FEATURE_REACTION) != 0) {
-            ZaloUi.toggleRow(list, context, reactionLabel, "face_smile", prefs.getBoolean(NezumiPrefs.REACTION, true), darkMode,
-                (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.REACTION, checked).apply());
-        }
         if ((features & FEATURE_TYPING) != 0) {
             ZaloUi.toggleRow(list, context, typingLabel, "more_horizontal", prefs.getBoolean(NezumiPrefs.HIDE_TYPING, false), darkMode,
                 (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.HIDE_TYPING, checked).apply());
@@ -216,10 +217,6 @@ public final class NezumiSettingsPage {
             ZaloUi.toggleRow(list, context, deliveryLabel, "check_circle", prefs.getBoolean(NezumiPrefs.HIDE_DELIVERY_RECEIPTS, false),
                 darkMode, (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.HIDE_DELIVERY_RECEIPTS, checked).apply());
         }
-        if ((features & FEATURE_CONVERSATION_PROTECTION) != 0) {
-            ZaloUi.toggleRow(list, context, protectionLabel, "shield", prefs.getBoolean(NezumiPrefs.BYPASS_CONVERSATION_PROTECTION, true), darkMode,
-                (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.BYPASS_CONVERSATION_PROTECTION, checked).apply());
-        }
         if ((features & FEATURE_RECALLED_MESSAGES) != 0) {
             ZaloUi.toggleRow(list, context, recalledMessagesLabel, "recall",
                 prefs.getBoolean(NezumiPrefs.KEEP_RECALLED_MESSAGES, false), darkMode,
@@ -235,41 +232,6 @@ public final class NezumiSettingsPage {
                 if (prefs.getBoolean(NezumiPrefs.HIDE_DISCOVERY, true) == checked) return;
                 prefs.edit().putBoolean(NezumiPrefs.HIDE_DISCOVERY, checked).apply();
                 discoveryChanged[0] = true;
-            });
-        }
-        if ((features & FEATURE_FEED_ADS) != 0) {
-            ZaloUi.addGroup(list, context, vietnamese ? "Bảng tin" : "Feed", darkMode);
-            ZaloUi.toggleRow(list, context, feedAdsLabel, "new_feed", prefs.getBoolean(NezumiPrefs.HIDE_FEED_ADS, false), darkMode,
-                (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.HIDE_FEED_ADS, checked).apply());
-        }
-        if ((features & (FEATURE_MEDIA_BOX | FEATURE_BUSINESS_BOX | FEATURE_OA_MESSAGES | FEATURE_MESSAGE_ADS)) != 0) {
-            ZaloUi.addGroup(list, context, vietnamese ? "Hội thoại" : "Conversation", darkMode);
-        }
-        if ((features & FEATURE_MEDIA_BOX) != 0) {
-            ZaloUi.toggleRow(list, context, mediaBoxLabel, "photo", prefs.getBoolean(NezumiPrefs.HIDE_MEDIA_BOX, false), darkMode,
-                (button, checked) -> {
-                prefs.edit().putBoolean(NezumiPrefs.HIDE_MEDIA_BOX, checked).apply();
-                MessagesTab.refreshList(Patch.HIDE_MEDIA_BOX_IN_MESSAGES);
-            });
-        }
-        if ((features & FEATURE_BUSINESS_BOX) != 0) {
-            ZaloUi.toggleRow(list, context, businessBoxLabel, "business_suite", prefs.getBoolean(NezumiPrefs.HIDE_BUSINESS_BOX, true),
-                darkMode, (button, checked) -> {
-                prefs.edit().putBoolean(NezumiPrefs.HIDE_BUSINESS_BOX, checked).apply();
-                MessagesTab.refreshList(Patch.HIDE_BUSINESS_BOX_IN_MESSAGES);
-            });
-        }
-        if ((features & FEATURE_OA_MESSAGES) != 0) {
-            ZaloUi.toggleRow(list, context, oaMessagesLabel, "hide", prefs.getBoolean(NezumiPrefs.HIDE_OA_MESSAGES, true), darkMode,
-                (button, checked) -> OfficialAccounts.setOAMessagesHidden(context, checked));
-            ZaloUi.toggleRow(list, context, oaMuteLabel, "notif_off", prefs.getBoolean(NezumiPrefs.MUTE_OA_MESSAGES, true), darkMode,
-                (button, checked) -> OfficialAccounts.setOAMessagesMuted(context, checked));
-        }
-        if ((features & FEATURE_MESSAGE_ADS) != 0) {
-            ZaloUi.toggleRow(list, context, messageAdsLabel, "chat_block", prefs.getBoolean(NezumiPrefs.HIDE_MESSAGE_ADS, false),
-                darkMode, (button, checked) -> {
-                prefs.edit().putBoolean(NezumiPrefs.HIDE_MESSAGE_ADS, checked).apply();
-                MessagesTab.refreshList(Patch.HIDE_ADS_IN_MESSAGES);
             });
         }
         if ((features & FEATURE_CUSTOM_FONT) != 0) {
@@ -337,6 +299,14 @@ public final class NezumiSettingsPage {
             list.addView(color);
         }
         if ((features & FEATURE_CALL_RECORDING) != 0) {
+            View retention = ZaloUi.row(context,
+                "Tự xóa bản ghi · " + app.template.extension.zalo.call.RecordingRetention.label(context),
+                ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null);
+            retention.setOnClickListener(view -> {
+                android.app.Activity activity = ZaloEnv.activityOf(context);
+                if (activity != null) app.template.extension.zalo.call.RecordingRetention.choose(activity);
+            });
+            list.addView(retention);
             ZaloUi.toggleRow(list, context,
                 vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
                 prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,

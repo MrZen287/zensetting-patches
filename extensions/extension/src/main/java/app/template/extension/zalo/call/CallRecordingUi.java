@@ -14,7 +14,7 @@ public final class CallRecordingUi {
         ImageView logo = (ImageView) view;
         GradientDrawable glow = new GradientDrawable();
         glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        glow.setColors(new int[] {0x40FF3548, 0x00FF3548});
+        glow.setColors(new int[] {0x70FF3548, 0x00FF3548});
         Runnable tick = new Runnable() {
             private boolean active;
             private ColorFilter original;
@@ -37,13 +37,14 @@ public final class CallRecordingUi {
                         logo.getOverlay().add(glow);
                         active = true;
                     }
-                    float phase = CallRecorder.elapsedMs() % 1400 / 1400f;
+                    float phase = CallRecorder.elapsedMs() % 1150 / 1150f;
                     float pulse = (1 - (float) Math.cos(phase * 2 * Math.PI)) / 2;
-                    int tint = android.graphics.Color.rgb(255, 48 + Math.round((1-pulse)*100), 62 + Math.round((1-pulse)*92));
+                    int tint = android.graphics.Color.rgb(255, 39 + Math.round(pulse * 95), 55 + Math.round(pulse * 89));
                     logo.setColorFilter(tint);
-                    glow.setBounds(0, 0, logo.getWidth(), logo.getHeight());
-                    glow.setGradientRadius(Math.max(1, logo.getWidth() / 2f));
-                    glow.setAlpha(100 + Math.round(110 * pulse));
+                    int spread = Math.round(5 * logo.getResources().getDisplayMetrics().density);
+                    glow.setBounds(-spread, -spread, logo.getWidth() + spread, logo.getHeight() + spread);
+                    glow.setGradientRadius(Math.max(1, (logo.getWidth() + 2 * spread) / 2f));
+                    glow.setAlpha(45 + Math.round(175 * pulse));
                 } else {
                     restore();
                 }

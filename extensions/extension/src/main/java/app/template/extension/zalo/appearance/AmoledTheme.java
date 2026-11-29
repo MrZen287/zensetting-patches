@@ -53,11 +53,10 @@ public final class AmoledTheme {
     public static void dimCallBackground(ViewGroup root, View background) {
         try {
             Context context = root.getContext();
-            if (!isZaloDarkTheme(context)) return;
+            if (!isZaloDarkTheme(context) || !NezumiPrefs.bool(context, NezumiPrefs.TRUE_BLACK_CALL_SCREEN, false)) return;
 
             View scrim = new View(context);
-            boolean trueBlack = NezumiPrefs.bool(context, NezumiPrefs.TRUE_BLACK_CALL_SCREEN, false);
-            scrim.setBackgroundColor(trueBlack ? CALL_SCRIM_TRUE_BLACK : CALL_SCRIM);
+            scrim.setBackgroundColor(CALL_SCRIM_TRUE_BLACK);
             scrim.setClickable(false);
             scrim.setFocusable(false);
             scrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);

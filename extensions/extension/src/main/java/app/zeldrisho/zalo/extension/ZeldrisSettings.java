@@ -93,16 +93,10 @@ public final class ZeldrisSettings {
     return Boolean.TRUE.equals(value);
   }
 
-  /**
-   * Returns the stranger-notification preference, defaulting to false when unset and when
-   * the app context is unavailable. Preference access errors propagate.
-   */
+  /** Always allow stranger notifications when the corresponding patch is installed. */
   public static boolean strangerNotificationsEnabled() {
-    Context context = appContext();
-    return context != null && context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .getBoolean("stranger_notifications", false);
+    return true;
   }
-
   /**
    * Returns the chosen backup interval in milliseconds, or the account-specific native interval
    * when no supported override is set or preferences cannot be read.
