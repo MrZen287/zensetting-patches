@@ -124,6 +124,8 @@ public final class RecordingLibrary {
             int muted = dark ? 0xFFAABAD1 : 0xFF526782;
             int cardColor = dark ? 0xFF273448 : 0xFFF1F6FE;
             android.app.Dialog page = new android.app.Dialog(activity);
+            InlinePlayback playback = new InlinePlayback(activity);
+            page.setOnDismissListener(dialog -> playback.close());
             page.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
             LinearLayout panel = new LinearLayout(activity);
             panel.setOrientation(LinearLayout.VERTICAL);
@@ -224,7 +226,15 @@ public final class RecordingLibrary {
                 duration.setText(durationText(row.duration));
                 duration.setTextColor(red);
                 duration.setTextSize(13);
-                details.addView(duration);
+                LinearLayout subline = new LinearLayout(activity);
+                subline.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                subline.addView(duration);
+                Wave wave = new Wave(activity, dark);
+                wave.setVisibility(View.INVISIBLE);
+                LinearLayout.LayoutParams waveParams = new LinearLayout.LayoutParams(0, dp(activity, 16), 1);
+                waveParams.setMarginStart(dp(activity, 9));
+                subline.addView(wave, waveParams);
+                details.addView(subline);
                 card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
                 Button playButton = new Button(activity, null, android.R.attr.borderlessButtonStyle);
@@ -253,6 +263,7 @@ public final class RecordingLibrary {
                 });
                 card.addView(choice, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
                 View.OnLongClickListener enterSelection = view -> {
+                    playback.close();
                     actions.setVisibility(View.VISIBLE);
                     exit.setVisibility(View.VISIBLE);
                     for (CheckBox item : choices) item.setVisibility(View.VISIBLE);
@@ -265,7 +276,7 @@ public final class RecordingLibrary {
                 playButton.setOnLongClickListener(enterSelection);
                 View.OnClickListener onRowClick = view -> {
                     if (actions.getVisibility() == View.VISIBLE) choice.toggle();
-                    else { page.dismiss(); play(activity, key, row); }
+                    else playback.toggle(row, wave, playButton, date);
                 };
                 card.setOnClickListener(onRowClick);
                 details.setOnClickListener(onRowClick);
@@ -309,51 +320,143 @@ public final class RecordingLibrary {
             NezumiLog.w(Patch.CALL_RECORDING, TAG, "Cannot list recordings", failure);
         }
     }
-    private static void play(Activity activity, String key, Recording recording) {
-        MediaPlayer player = new MediaPlayer();
-        try {
-            player.setDataSource(activity, recording.uri);
-            player.prepare();
-            android.widget.SeekBar seek = new android.widget.SeekBar(activity);
-            seek.setContentDescription("Vị trí phát");
-            seek.setMax(player.getDuration());
-            seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-                public void onProgressChanged(android.widget.SeekBar bar, int value, boolean user) {
-                    if (user) player.seekTo(value);
-                }
-                public void onStartTrackingTouch(android.widget.SeekBar bar) {}
-                public void onStopTrackingTouch(android.widget.SeekBar bar) {}
-            });
-            AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(recording.title).setView(seek)
-                .setPositiveButton("Phát", null).setNegativeButton("Quay lại", (d, w) -> open(activity, key))
-                .setNeutralButton("Xóa", (d, w) -> confirmDelete(activity, key, java.util.Collections.singletonList(recording)))
-                .create();
-            android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
-            Runnable tick = new Runnable() {
-                @Override public void run() {
-                    if (!dialog.isShowing()) return;
-                    seek.setProgress(player.getCurrentPosition());
-                    handler.postDelayed(this, 300);
-                }
-            };
-            dialog.setOnDismissListener(ignored -> { handler.removeCallbacks(tick); player.release(); });
-            dialog.show();
-            android.widget.Button toggle = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            toggle.setOnClickListener(view -> {
-                if (player.isPlaying()) player.pause(); else player.start();
-                toggle.setText(player.isPlaying() ? "Tạm dừng" : "Phát");
-            });
-            player.setOnCompletionListener(ignored -> toggle.setText("Phát"));
-            handler.post(tick);
-        } catch (IOException | RuntimeException failure) {
-            player.release();
+    private static final class InlinePlayback {
+        private final Activity activity;
+        private MediaPlayer player;
+        private android.media.audiofx.Visualizer visualizer;
+        private Wave wave;
+        private Button button;
+        private String date;
+        private boolean prepared;
+
+        InlinePlayback(Activity activity) { this.activity = activity; }
+
+        void toggle(Recording recording, Wave target, Button control, String label) {
+            if (wave == target) {
+                if (!prepared) return;
+                try {
+                    if (player.isPlaying()) player.pause();
+                    else player.start();
+                    updateButton(player.isPlaying());
+                } catch (RuntimeException failure) { failed(); }
+                return;
+            }
+            close();
+            wave = target;
+            button = control;
+            date = label;
+            try {
+                player = new MediaPlayer();
+                player.setDataSource(activity, recording.uri);
+                player.setOnPreparedListener(ready -> {
+                    if (ready != player) return;
+                    prepared = true;
+                    try {
+                        attachWave(ready.getAudioSessionId());
+                        ready.start();
+                        wave.setVisibility(View.VISIBLE);
+                        updateButton(true);
+                    } catch (RuntimeException failure) { failed(); }
+                });
+                player.setOnCompletionListener(done -> { if (done == player) close(); });
+                player.setOnErrorListener((failedPlayer, what, extra) -> {
+                    if (failedPlayer == player) failed();
+                    return true;
+                });
+                player.prepareAsync();
+            } catch (IOException | RuntimeException failure) { failed(); }
+        }
+
+        private void attachWave(int session) {
+            if (session <= 0) return;
+            try {
+                visualizer = new android.media.audiofx.Visualizer(session);
+                visualizer.setDataCaptureListener(new android.media.audiofx.Visualizer.OnDataCaptureListener() {
+                    @Override public void onWaveFormDataCapture(android.media.audiofx.Visualizer effect, byte[] samples, int rate) {
+                        if (effect == visualizer && wave != null && player.isPlaying()) wave.update(samples);
+                    }
+                    @Override public void onFftDataCapture(android.media.audiofx.Visualizer effect, byte[] fft, int rate) {}
+                }, Math.min(20000, android.media.audiofx.Visualizer.getMaxCaptureRate()), true, false);
+                visualizer.setEnabled(true);
+            } catch (RuntimeException unavailable) {
+                if (visualizer != null) visualizer.release();
+                visualizer = null;
+            }
+        }
+
+        private void updateButton(boolean playing) {
+            button.setText(playing ? "Ⅱ" : "▶");
+            button.setContentDescription((playing ? "Tạm dừng bản ghi " : "Nghe bản ghi ") + date);
+        }
+
+        private void failed() {
+            close();
             Toast.makeText(activity, "Không phát được bản ghi", Toast.LENGTH_SHORT).show();
-            open(activity, key);
+        }
+
+        void close() {
+            if (visualizer != null) {
+                visualizer.release();
+                visualizer = null;
+            }
+            if (player != null) {
+                player.release();
+                player = null;
+            }
+            prepared = false;
+            if (wave != null) {
+                wave.setVisibility(View.INVISIBLE);
+                wave.clear();
+                updateButton(false);
+                wave = null;
+                button = null;
+            }
         }
     }
 
-    private static void confirmDelete(Activity activity, String key, List<Recording> rows) {
-        confirmDelete(activity, key, rows, null);
+    private static final class Wave extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final float[] peaks = new float[16];
+
+        Wave(Context context, boolean dark) {
+            super(context);
+            paint.setColor(dark ? 0xFF91C9FF : 0xFF0068DF);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(context, 2));
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void update(byte[] samples) {
+            for (int index = 0; index < peaks.length; index++) {
+                int peak = 0;
+                for (int i = index * samples.length / peaks.length; i < (index + 1) * samples.length / peaks.length; i++) {
+                    peak = Math.max(peak, Math.abs((samples[i] & 255) - 128));
+                }
+                peaks[index] += (peak / 128f - peaks[index]) * 0.35f;
+            }
+            invalidate();
+        }
+
+        void clear() {
+            java.util.Arrays.fill(peaks, 0f);
+            invalidate();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float center = getHeight() / 2f;
+            float width = getWidth() / (float) peaks.length;
+            path.rewind();
+            path.moveTo(0, center);
+            for (int index = 0; index < peaks.length; index++) {
+                float x = index * width;
+                float crest = center + (index % 2 == 0 ? -1 : 1) * center * peaks[index];
+                path.cubicTo(x + width * .28f, crest, x + width * .72f, crest, x + width, center);
+            }
+            canvas.drawPath(path, paint);
+        }
     }
 
     private static void confirmDelete(Activity activity, String key, List<Recording> rows, android.app.Dialog source) {
