@@ -123,13 +123,55 @@ public final class RecordingLibrary {
             int text = dark ? 0xFFE8EFFA : 0xFF14243C;
             int muted = dark ? 0xFFAABAD1 : 0xFF526782;
             int cardColor = dark ? 0xFF273448 : 0xFFF1F6FE;
-            android.app.Dialog page = app.template.extension.zalo.ui.ZaloUi.page(activity, "Bản ghi cuộc gọi", dark);
-            android.widget.LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
-            android.widget.TextView count = new android.widget.TextView(activity);
-            count.setText(rows.isEmpty() ? "Chưa có bản ghi mới cho hội thoại này" : rows.size() + " bản ghi");
+            android.app.Dialog page = new android.app.Dialog(activity);
+            page.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+            LinearLayout panel = new LinearLayout(activity);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+            surface.setColor(dark ? 0xFF20262E : 0xFFFFFFFF);
+            surface.setCornerRadius(dp(activity, 12));
+            panel.setBackground(surface);
+            panel.setClipToOutline(true);
+            LinearLayout header = new LinearLayout(activity);
+            header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            header.setBackgroundColor(dark ? 0xFF173C65 : 0xFF0063D3);
+            Button back = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+            back.setText("‹");
+            back.setTextColor(0xFFFFFFFF);
+            back.setContentDescription("Đóng bản ghi");
+            header.addView(back, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
+            TextView title = new TextView(activity);
+            title.setText("Bản ghi cuộc gọi");
+            title.setTextColor(0xFFFFFFFF);
+            title.setTextSize(16);
+            header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            Button exit = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+            exit.setAllCaps(false);
+            exit.setText("Thoát chọn");
+            exit.setTextColor(0xFFFFFFFF);
+            exit.setVisibility(View.GONE);
+            header.addView(exit);
+            panel.addView(header);
+
+            TextView count = new TextView(activity);
+            long total = 0;
+            int unknown = 0;
+            for (Recording row : rows) {
+                if (row.duration > 0) total += row.duration;
+                else unknown++;
+            }
+            String totalLabel = rows.isEmpty() ? "0:00" : unknown == rows.size() ? "Chưa rõ tổng thời lượng"
+                : (unknown == 0 ? "" : "Đã xác định: ") + durationText(total);
+            count.setText(rows.size() + " bản ghi · " + totalLabel
+                + (unknown == 0 ? "" : " · " + unknown + " chưa rõ thời lượng"));
             count.setTextColor(muted);
             count.setPadding(dp(activity, 16), dp(activity, 8), dp(activity, 16), dp(activity, 12));
-            list.addView(count);
+            panel.addView(count);
+            android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+            LinearLayout list = new LinearLayout(activity);
+            list.setOrientation(LinearLayout.VERTICAL);
+            scroll.addView(list);
+            panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
             int red = dark ? 0xFFFFA8AD : 0xFFAA2532;
             LinearLayout actions = new LinearLayout(activity);
             actions.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
@@ -146,9 +188,11 @@ public final class RecordingLibrary {
             trash.setContentDescription("Xóa bản ghi đã chọn");
             trash.setVisibility(View.GONE);
             actions.addView(trash, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
-            if (!rows.isEmpty()) list.addView(actions, 1);
+            actions.setVisibility(View.GONE);
+            panel.addView(actions);
 
             List<CheckBox> choices = new ArrayList<>();
+            List<Button> playButtons = new ArrayList<>();
             java.util.Set<Recording> selected = new java.util.LinkedHashSet<>();
             for (int index = 0; index < rows.size(); index++) {
                 Recording row = rows.get(index);
@@ -185,8 +229,9 @@ public final class RecordingLibrary {
 
                 Button playButton = new Button(activity, null, android.R.attr.borderlessButtonStyle);
                 playButton.setText("▶");
+                playButtons.add(playButton);
                 playButton.setContentDescription("Nghe bản ghi " + date);
-                playButton.setOnClickListener(view -> { page.dismiss(); play(activity, key, row); });
+
                 card.addView(playButton, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
                 CheckBox choice = new CheckBox(activity);
                 choice.setButtonDrawable(null);
@@ -197,6 +242,7 @@ public final class RecordingLibrary {
                 choice.setTextSize(23);
                 choice.setContentDescription("Chọn bản ghi " + (index + 1));
                 choices.add(choice);
+                choice.setVisibility(View.GONE);
                 choice.setOnCheckedChangeListener((button, checked) -> {
                     if (checked) selected.add(row);
                     else selected.remove(row);
@@ -206,17 +252,58 @@ public final class RecordingLibrary {
                     selectAll.setText(selected.size() == rows.size() ? "Bỏ chọn tất cả" : "Chọn tất cả");
                 });
                 card.addView(choice, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
+                View.OnLongClickListener enterSelection = view -> {
+                    actions.setVisibility(View.VISIBLE);
+                    exit.setVisibility(View.VISIBLE);
+                    for (CheckBox item : choices) item.setVisibility(View.VISIBLE);
+                    for (Button item : playButtons) item.setVisibility(View.GONE);
+                    choice.setChecked(true);
+                    return true;
+                };
+                card.setOnLongClickListener(enterSelection);
+                details.setOnLongClickListener(enterSelection);
+                playButton.setOnLongClickListener(enterSelection);
+                View.OnClickListener onRowClick = view -> {
+                    if (actions.getVisibility() == View.VISIBLE) choice.toggle();
+                    else { page.dismiss(); play(activity, key, row); }
+                };
+                card.setOnClickListener(onRowClick);
+                details.setOnClickListener(onRowClick);
+                playButton.setOnClickListener(onRowClick);
             }
             selectAll.setOnClickListener(view -> {
                 boolean check = selected.size() != rows.size();
                 for (CheckBox choice : choices) choice.setChecked(check);
             });
-            trash.setOnClickListener(view -> {
-                if (selected.isEmpty()) return;
-                page.dismiss();
-                confirmDelete(activity, key, new ArrayList<>(selected));
+            Runnable exitSelection = () -> {
+                for (CheckBox choice : choices) {
+                    choice.setChecked(false);
+                    choice.setVisibility(View.GONE);
+                }
+                actions.setVisibility(View.GONE);
+                exit.setVisibility(View.GONE);
+                for (Button item : playButtons) item.setVisibility(View.VISIBLE);
+            };
+            exit.setOnClickListener(view -> exitSelection.run());
+            back.setOnClickListener(view -> {
+                if (actions.getVisibility() == View.VISIBLE) exitSelection.run();
+                else page.dismiss();
             });
+            page.setOnKeyListener((dialog, keyCode, event) -> {
+                if (keyCode != android.view.KeyEvent.KEYCODE_BACK || actions.getVisibility() != View.VISIBLE) return false;
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) exitSelection.run();
+                return true;
+            });
+            trash.setOnClickListener(view -> {
+                if (!selected.isEmpty()) confirmDelete(activity, key, new ArrayList<>(selected), page);
+            });
+            page.setContentView(panel);
+            android.view.Window window = page.getWindow();
+            window.setBackgroundDrawableResource(android.R.color.transparent);
             page.show();
+            android.content.res.Configuration config = activity.getResources().getConfiguration();
+            window.setLayout(dp(activity, Math.min(380, Math.max(1, config.screenWidthDp - 24))),
+                dp(activity, Math.min(340, Math.max(1, config.screenHeightDp - 32))));
         } catch (RuntimeException failure) {
             Toast.makeText(activity, "Không mở được bản ghi cuộc gọi", Toast.LENGTH_SHORT).show();
             NezumiLog.w(Patch.CALL_RECORDING, TAG, "Cannot list recordings", failure);
@@ -266,11 +353,16 @@ public final class RecordingLibrary {
     }
 
     private static void confirmDelete(Activity activity, String key, List<Recording> rows) {
+        confirmDelete(activity, key, rows, null);
+    }
+
+    private static void confirmDelete(Activity activity, String key, List<Recording> rows, android.app.Dialog source) {
         new AlertDialog.Builder(activity)
-            .setTitle(rows.size() == 1 ? "Xóa bản ghi này?" : "Xóa tất cả bản ghi của hội thoại?")
+            .setTitle(rows.size() == 1 ? "Xóa bản ghi này?" : "Xóa các bản ghi đã chọn?")
             .setMessage("Sẽ xóa " + rows.size() + " tệp ghi âm.")
-            .setNegativeButton("Hủy", (dialog, which) -> open(activity, key))
+            .setNegativeButton("Hủy", (dialog, which) -> { if (source == null) open(activity, key); })
             .setPositiveButton("Xóa", (dialog, which) -> {
+                if (source != null) source.dismiss();
                 int failed = 0;
                 for (Recording row : rows) {
                     try {
