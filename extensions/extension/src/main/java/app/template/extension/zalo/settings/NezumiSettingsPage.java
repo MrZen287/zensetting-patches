@@ -117,7 +117,15 @@ public final class NezumiSettingsPage {
                 FEATURE_DELIVERY_RECEIPTS | FEATURE_RECALLED_MESSAGES | FEATURE_DISCOVERY |
                 FEATURE_ONLINE_STATUS | FEATURE_CUSTOM_FONT | FEATURE_CUSTOM_SOUNDS |
                 FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND | FEATURE_AVATAR_COMET | FEATURE_BUG_LOG)));
-        list.addView(row, 0, new LinearLayout.LayoutParams(-1, -2));
+        int recyclerId = context.getResources().getIdentifier("recyclerView", "id", context.getPackageName());
+        View recycler = recyclerId == 0 ? null : list.findViewById(recyclerId);
+        if (recycler == null || recycler.getParent() != list ||
+                !(recycler.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
+        LinearLayout.LayoutParams menuParams = (LinearLayout.LayoutParams) recycler.getLayoutParams();
+        menuParams.height = 0;
+        menuParams.weight = 1;
+        recycler.setLayoutParams(menuParams);
+        list.addView(row, list.indexOfChild(recycler) + 1, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static final class EntryState {
