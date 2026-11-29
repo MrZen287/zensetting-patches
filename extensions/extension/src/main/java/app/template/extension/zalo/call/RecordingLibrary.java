@@ -231,9 +231,26 @@ public final class RecordingLibrary {
                 subline.addView(duration);
                 Wave wave = new Wave(activity, dark);
                 wave.setVisibility(View.INVISIBLE);
-                LinearLayout.LayoutParams waveParams = new LinearLayout.LayoutParams(0, dp(activity, 16), 1);
+                android.widget.FrameLayout scrubber = new android.widget.FrameLayout(activity);
+                scrubber.addView(wave, new android.widget.FrameLayout.LayoutParams(-1, dp(activity, 16),
+                    android.view.Gravity.CENTER_VERTICAL));
+                android.widget.SeekBar seek = new android.widget.SeekBar(activity);
+                seek.setVisibility(View.INVISIBLE);
+                seek.setContentDescription("Tua bản ghi " + date);
+                seek.setProgressDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+                seek.setSplitTrack(false);
+                int thumbSize = dp(activity, 12);
+                android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable();
+                thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                thumb.setSize(thumbSize, thumbSize);
+                thumb.setColor(dark ? 0xFF91C9FF : 0xFF0068DF);
+                seek.setThumb(thumb);
+                seek.setThumbOffset(thumbSize / 2);
+                seek.setPaddingRelative(thumbSize / 2, 0, thumbSize / 2, 0);
+                scrubber.addView(seek, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                LinearLayout.LayoutParams waveParams = new LinearLayout.LayoutParams(0, dp(activity, 24), 1);
                 waveParams.setMarginStart(dp(activity, 9));
-                subline.addView(wave, waveParams);
+                subline.addView(scrubber, waveParams);
                 details.addView(subline);
                 card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
@@ -276,7 +293,7 @@ public final class RecordingLibrary {
                 playButton.setOnLongClickListener(enterSelection);
                 View.OnClickListener onRowClick = view -> {
                     if (actions.getVisibility() == View.VISIBLE) choice.toggle();
-                    else playback.toggle(row, wave, playButton, date);
+                    else playback.toggle(row, wave, seek, playButton, date);
                 };
                 card.setOnClickListener(onRowClick);
                 details.setOnClickListener(onRowClick);
@@ -325,24 +342,39 @@ public final class RecordingLibrary {
         private MediaPlayer player;
         private android.media.audiofx.Visualizer visualizer;
         private Wave wave;
+        private android.widget.SeekBar seek;
         private Button button;
         private String date;
         private boolean prepared;
+        private boolean dragging;
+        private boolean waitingForSeek;
+        private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!prepared || player == null) return;
+                try {
+                    if (!dragging && !waitingForSeek) seek.setProgress(player.getCurrentPosition());
+                    if (player.isPlaying()) handler.postDelayed(this, 50);
+                } catch (RuntimeException failure) { failed(); }
+            }
+        };
 
         InlinePlayback(Activity activity) { this.activity = activity; }
 
-        void toggle(Recording recording, Wave target, Button control, String label) {
+        void toggle(Recording recording, Wave target, android.widget.SeekBar slider, Button control, String label) {
             if (wave == target) {
                 if (!prepared) return;
                 try {
                     if (player.isPlaying()) player.pause();
                     else player.start();
                     updateButton(player.isPlaying());
+                    refreshProgress();
                 } catch (RuntimeException failure) { failed(); }
                 return;
             }
             close();
             wave = target;
+            seek = slider;
             button = control;
             date = label;
             try {
@@ -355,16 +387,55 @@ public final class RecordingLibrary {
                         attachWave(ready.getAudioSessionId());
                         ready.start();
                         wave.setVisibility(View.VISIBLE);
+                        bindSeek(ready.getDuration());
                         updateButton(true);
+                        refreshProgress();
                     } catch (RuntimeException failure) { failed(); }
                 });
                 player.setOnCompletionListener(done -> { if (done == player) close(); });
+                player.setOnSeekCompleteListener(done -> {
+                    if (done == player) {
+                        waitingForSeek = false;
+                        refreshProgress();
+                    }
+                });
                 player.setOnErrorListener((failedPlayer, what, extra) -> {
                     if (failedPlayer == player) failed();
                     return true;
                 });
                 player.prepareAsync();
             } catch (IOException | RuntimeException failure) { failed(); }
+        }
+
+        private void bindSeek(int duration) {
+            if (duration <= 0) return;
+            seek.setMax(duration);
+            seek.setProgress(0);
+            seek.setKeyProgressIncrement(Math.min(duration, 5000));
+            seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override public void onStartTrackingTouch(android.widget.SeekBar bar) { dragging = true; }
+                @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                    dragging = false;
+                    seekTo(bar.getProgress());
+                }
+                @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                    if (fromUser && !dragging) seekTo(value);
+                }
+            });
+            seek.setVisibility(View.VISIBLE);
+        }
+
+        private void seekTo(int milliseconds) {
+            if (!prepared) return;
+            try {
+                waitingForSeek = true;
+                player.seekTo(milliseconds, MediaPlayer.SEEK_CLOSEST);
+            } catch (RuntimeException failure) { failed(); }
+        }
+
+        private void refreshProgress() {
+            handler.removeCallbacks(tick);
+            handler.post(tick);
         }
 
         private void attachWave(int session) {
@@ -395,6 +466,9 @@ public final class RecordingLibrary {
         }
 
         void close() {
+            handler.removeCallbacks(tick);
+            dragging = false;
+            waitingForSeek = false;
             if (visualizer != null) {
                 visualizer.release();
                 visualizer = null;
@@ -407,6 +481,9 @@ public final class RecordingLibrary {
             if (wave != null) {
                 wave.setVisibility(View.INVISIBLE);
                 wave.clear();
+                seek.setVisibility(View.INVISIBLE);
+                seek.setOnSeekBarChangeListener(null);
+                seek = null;
                 updateButton(false);
                 wave = null;
                 button = null;
