@@ -64,6 +64,16 @@ val conversationFoldersPatch = bytecodePatch(
         }
         tabs.addInstruction(listener + 1, "invoke-static/range {p0 .. p0}, $FOLDERS->attachTabs(Ljava/lang/Object;)V")
 
+        val nativeMove = mutableClassDefBy("Lcom/zing/zalo/ui/maintab/msg/TabMsgContextMenuView;")
+            .methods.single { it.name == "e7" && it.parameterTypes == listOf("Ljava/util/ArrayList;") }
+        nativeMove.addInstructionsWithLabels(0, """
+            invoke-static {}, $FOLDERS->hideNativeMoveAction()Z
+            move-result v0
+            if-eqz v0, :native_move
+            return-void
+            :native_move
+            nop
+        """.trimIndent())
         val menu = FoldersMenuSetup.matchAll(1..1).single().method
         val instructions = checkNotNull(menu.implementation).instructions.toList()
         val listResult = instructions.indices.single {
