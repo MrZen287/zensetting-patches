@@ -128,6 +128,12 @@ public final class CallRecorder {
         }
     }
 
+    static synchronized void startFromLogo(Context context) {
+        if (!NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true) && !autoStarted) {
+            start(context);
+        }
+    }
+
     private static synchronized void start(Context context) {
         if (recording) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;

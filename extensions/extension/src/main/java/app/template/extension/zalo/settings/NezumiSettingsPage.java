@@ -5,7 +5,6 @@ import android.app.Notification;
 import android.content.Context;
 import android.content.SharedPreferences;
 import app.template.extension.zalo.ui.ChatAvatarComet;
-import android.graphics.drawable.Drawable;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -74,33 +73,10 @@ public final class NezumiSettingsPage {
     static final int FEATURE_AVATAR_COMET = 1 << 19;
 
     static void attach(View root, View anchor, int feature) {
-        if (root == null || anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
-        ViewGroup parent = (ViewGroup) anchor.getParent();
-        for (int index = 0; index < parent.getChildCount(); index++) {
-            Object tag = parent.getChildAt(index).getTag();
-            if (tag instanceof EntryState) {
-                ((EntryState) tag).features |= feature;
-                return;
-            }
-        }
-        Context context = anchor.getContext();
-        boolean darkMode = ZaloUi.isDarkMode(context, anchor);
-        int titleId = context.getResources().getIdentifier("list_title", "id", context.getPackageName());
-        View title = titleId == 0 ? null : anchor.findViewById(titleId);
-        TextView nativeTitle = title instanceof TextView ? (TextView) title : null;
-        View entry = ZaloUi.row(context, "Pro Setting", ZaloUi.gearIcon(context), true, darkMode, nativeTitle, 49);
-        Drawable background = anchor.getBackground();
-        if (background != null && background.getConstantState() != null) {
-            entry.setBackground(background.getConstantState().newDrawable(context.getResources()).mutate());
-        }
-        EntryState state = new EntryState(feature);
-        entry.setTag(state);
-        entry.setOnClickListener(view -> show(context, darkMode, state));
-        parent.addView(entry, parent.indexOfChild(anchor) + 1);
-        int dividerId = context.getResources().getIdentifier("list_divider", "id", context.getPackageName());
-        View divider = dividerId == 0 ? null : anchor.findViewById(dividerId);
-        if (divider != null) divider.post(() -> divider.setVisibility(View.VISIBLE));
+        registeredFeatures |= feature;
     }
+
+    private static int registeredFeatures;
 
     public static void attachPersonal(View root) {
         if (!(root instanceof LinearLayout)) return;
@@ -116,16 +92,26 @@ public final class NezumiSettingsPage {
             new EntryState(FEATURE_ZELDRIS | FEATURE_TYPING | FEATURE_READ_RECEIPTS |
                 FEATURE_DELIVERY_RECEIPTS | FEATURE_RECALLED_MESSAGES | FEATURE_DISCOVERY |
                 FEATURE_ONLINE_STATUS | FEATURE_CUSTOM_FONT | FEATURE_CUSTOM_SOUNDS |
-                FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND | FEATURE_AVATAR_COMET | FEATURE_BUG_LOG)));
+                FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND | FEATURE_AVATAR_COMET | FEATURE_BUG_LOG | registeredFeatures)));
         int recyclerId = context.getResources().getIdentifier("recyclerView", "id", context.getPackageName());
         View recycler = recyclerId == 0 ? null : list.findViewById(recyclerId);
-        if (recycler == null || recycler.getParent() != list ||
-                !(recycler.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
-        LinearLayout.LayoutParams menuParams = (LinearLayout.LayoutParams) recycler.getLayoutParams();
+        View menu = recycler;
+        if (recycler != null && recycler.getVisibility() == View.GONE) {
+            for (int index = 0; index < list.getChildCount(); index++) {
+                View child = list.getChildAt(index);
+                if ("com.zing.zalo.ui.maintab.me.TabMeZinstantView".equals(child.getClass().getName())) {
+                    menu = child;
+                    break;
+                }
+            }
+        }
+        if (menu == null || menu.getParent() != list ||
+                !(menu.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
+        LinearLayout.LayoutParams menuParams = (LinearLayout.LayoutParams) menu.getLayoutParams();
         menuParams.height = 0;
         menuParams.weight = 1;
-        recycler.setLayoutParams(menuParams);
-        list.addView(row, list.indexOfChild(recycler) + 1, new LinearLayout.LayoutParams(-1, -2));
+        menu.setLayoutParams(menuParams);
+        list.addView(row, list.indexOfChild(menu) + 1, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static final class EntryState {

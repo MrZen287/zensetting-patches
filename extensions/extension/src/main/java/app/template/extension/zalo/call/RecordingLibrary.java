@@ -80,9 +80,17 @@ public final class RecordingLibrary {
         final String title;
         final long added;
         final long duration;
+        final String direction;
         Recording(Uri uri, String title, long added, long duration) {
             this.uri = uri;
-            this.title = title;
+            boolean incoming = title.startsWith("@in@");
+            boolean outgoing = title.startsWith("@out@");
+            this.title = incoming || outgoing ? title.substring(incoming ? 4 : 5) : title;
+            java.util.regex.Matcher legacy = java.util.regex.Pattern
+                .compile("_(in|out)_\\d{8}_\\d{6}(?: \\(\\d+\\))?\\.(?:m4a|wav)$", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(title);
+            direction = incoming ? "IN" : outgoing ? "OUT" :
+                legacy.find() ? legacy.group(1).toUpperCase(java.util.Locale.ROOT) : "";
             this.added = added;
             this.duration = duration;
         }
@@ -109,7 +117,7 @@ public final class RecordingLibrary {
     private static String durationText(long millis) {
         if (millis <= 0) return "—";
         long seconds = millis / 1000;
-        return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
+        return String.format(java.util.Locale.ROOT, "%d phút %02d giây", seconds / 60, seconds % 60);
     }
 
     private static int dp(Context context, int size) {
@@ -219,7 +227,7 @@ public final class RecordingLibrary {
                 details.setOrientation(LinearLayout.VERTICAL);
                 String date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm", row.added * 1000).toString();
                 TextView dateView = new TextView(activity);
-                dateView.setText(date);
+                dateView.setText(row.direction.isEmpty() ? date : date + "  " + row.direction);
                 dateView.setTextColor(text);
                 dateView.setTextSize(14);
                 details.addView(dateView);
@@ -244,7 +252,8 @@ public final class RecordingLibrary {
                 android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable();
                 thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 thumb.setSize(thumbSize, thumbSize);
-                thumb.setColor(dark ? 0xFF91C9FF : 0xFF0068DF);
+                thumb.setColor("IN".equals(row.direction) ? (dark ? 0xFFFF8791 : 0xFFC91E3B) :
+                    "OUT".equals(row.direction) ? (dark ? 0xFF91C9FF : 0xFF0068DF) : muted);
                 seek.setThumb(thumb);
                 seek.setThumbOffset(thumbSize / 2);
                 seek.setPaddingRelative(thumbSize / 2, 0, thumbSize / 2, 0);

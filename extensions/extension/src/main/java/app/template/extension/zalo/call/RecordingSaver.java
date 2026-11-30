@@ -70,7 +70,7 @@ final class RecordingSaver {
             wav.delete();
             return;
         }
-        String base = RecordingLibrary.prefix(peerId) + fileBase(context, peerName, outgoing, when);
+        String base = RecordingLibrary.prefix(peerId) + (outgoing ? "@out@" : "@in@") + fileBase(context, peerName, outgoing, when);
         if (info != null) {
             try {
                 String name = base + ".m4a";
