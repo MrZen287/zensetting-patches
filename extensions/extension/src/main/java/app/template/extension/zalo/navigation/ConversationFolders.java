@@ -1,0 +1,879 @@
+package app.template.extension.zalo.navigation;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.view.View;
+import android.view.MotionEvent;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Window;
+
+import app.template.extension.zalo.ui.ZaloUi;
+
+import app.template.extension.zalo.shared.ZaloEnv;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public final class ConversationFolders {
+    private static final String TAB_STRIP = "zen_folders";
+    private static final int COUNT = 8;
+    private static final java.util.WeakHashMap<Object, Integer> ACTIVE = new java.util.WeakHashMap<>();
+    private static java.lang.ref.WeakReference<Object> messageScreen = new java.lang.ref.WeakReference<>(null);
+
+    private ConversationFolders() {}
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("zen_conversation_folders", Context.MODE_PRIVATE);
+    }
+
+    private static String name(SharedPreferences prefs, int index) {
+        return prefs.getString("folder:" + index, "Tùy chọn " + (index + 1));
+    }
+
+    public static void attachTabs(Object screen) {
+        messageScreen = new java.lang.ref.WeakReference<>(screen);
+        try {
+            View bar = (View) screen.getClass().getField("M1").get(screen);
+            if (bar == null || !(bar.getParent() instanceof View)) return;
+            View container = (View) bar.getParent();
+            if (!(container.getParent() instanceof LinearLayout)) return;
+            LinearLayout strip = (LinearLayout) container.getParent();
+            View previous = strip.findViewWithTag(TAB_STRIP);
+            if (previous != null) {
+                updateTabSelection(screen, (LinearLayout) ((HorizontalScrollView) previous).getChildAt(0));
+                return;
+            }
+            if (!(container.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
+            Context context = bar.getContext();
+            SharedPreferences prefs = prefs(context);
+            HorizontalScrollView scroller = new HorizontalScrollView(context);
+            scroller.setTag(TAB_STRIP);
+            scroller.setHorizontalScrollBarEnabled(false);
+            scroller.setFillViewport(true);
+            LinearLayout tabs = new LinearLayout(context);
+            scroller.addView(tabs, new android.widget.FrameLayout.LayoutParams(-2, -1));
+            LinearLayout tabBar = new LinearLayout(context);
+            tabBar.addView(scroller, new LinearLayout.LayoutParams(0, -1, 1));
+            Button add = new Button(context, null, android.R.attr.borderlessButtonStyle);
+            add.setText("+");
+            add.setContentDescription("Thêm tab tùy chỉnh");
+            add.setMinWidth(0);
+            add.setPadding(0, 0, 0, 0);
+            add.setOnClickListener(view -> {
+                int count = visibleCount(prefs);
+                if (count >= COUNT) return;
+                Set<Integer> used = new HashSet<>();
+                for (int index = 0; index < count; index++) used.add(colorIndex(prefs, index));
+                int color = 0;
+                while (color < COUNT - 1 && used.contains(color)) color++;
+                prefs.edit().putInt("visible_count", count + 1).putInt("color:" + count, color).apply();
+                populateTabs(context, screen, prefs, tabs);
+                scroller.post(() -> scroller.smoothScrollTo(tabs.getWidth(), 0));
+            });
+            tabBar.addView(add, new LinearLayout.LayoutParams(dp(context, 44), -1));
+            populateTabs(context, screen, prefs, tabs);
+            strip.addView(tabBar, strip.indexOfChild(container) + 1,
+                new LinearLayout.LayoutParams(0, -1, 6));
+            LinearLayout.LayoutParams placement = (LinearLayout.LayoutParams) container.getLayoutParams();
+            placement.width = 0;
+            placement.weight = 0;
+            container.setLayoutParams(placement);
+            bar.setVisibility(View.INVISIBLE);
+            compactFilter(screen, strip);
+
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
+    }
+
+    private static void compactFilter(Object screen, LinearLayout strip) throws ReflectiveOperationException {
+        View filter = (View) screen.getClass().getField("S1").get(screen);
+        if (filter == null || !(filter.getParent() instanceof View)) return;
+        View filterFrame = (View) filter.getParent();
+        if (!(filterFrame.getParent() instanceof LinearLayout)) return;
+        LinearLayout filterRow = (LinearLayout) filterFrame.getParent();
+        if (!(filterRow.getParent() instanceof LinearLayout)) return;
+        LinearLayout controls = (LinearLayout) filterRow.getParent();
+        if (controls.getParent() != strip) return;
+        if (!(filterRow.getLayoutParams() instanceof LinearLayout.LayoutParams)
+                || !(controls.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
+
+        // The original filter column reserves four of the ten layout weight units.
+        LinearLayout.LayoutParams rowParams = (LinearLayout.LayoutParams) filterRow.getLayoutParams();
+        rowParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        filterRow.setLayoutParams(rowParams);
+        LinearLayout.LayoutParams columnParams = (LinearLayout.LayoutParams) controls.getLayoutParams();
+        columnParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        columnParams.weight = 0;
+        controls.setLayoutParams(columnParams);
+    }
+
+    private static final int[] UNDERLINES = {0xFF2868C5, 0xFF24754D, 0xFFA55718, 0xFF784BB5, 0xFF9A4265, 0xFF16727A, 0xFF76600C, 0xFF53647A};
+    private static final int[] BACKGROUNDS = {0xFFDFEDFF, 0xFFE0F4E8, 0xFFFFEAD5, 0xFFF1E4FD, 0xFFFFE5EF, 0xFFDDF5F6, 0xFFFFF3C8, 0xFFE4EAF3};
+
+    private static int visibleCount(SharedPreferences prefs) {
+        return Math.max(1, Math.min(COUNT, prefs.getInt("visible_count", 1)));
+    }
+
+    private static int colorIndex(SharedPreferences prefs, int folder) {
+        return Math.max(0, Math.min(COUNT - 1, prefs.getInt("color:" + folder, folder)));
+    }
+
+    private static void writeFolder(SharedPreferences.Editor edit, SharedPreferences prefs, int from, int to) {
+        edit.putString("folder:" + to, name(prefs, from));
+        edit.putStringSet("members:" + to, members(prefs, from));
+        edit.putInt("color:" + to, colorIndex(prefs, from));
+    }
+
+    private static void reorder(Activity activity, SharedPreferences prefs, Runnable refresh) {
+        LinearLayout rows = new LinearLayout(activity);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 8));
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(rows);
+        populateSortRows(activity, prefs, refresh, scroll, rows);
+        boolean dark = ZaloUi.isDarkMode(activity);
+        Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout panel = folderDialogPanel(activity, "Sắp xếp tab", dark);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setGravity(android.view.Gravity.END);
+        actions.setPadding(dp(activity, 8), 0, dp(activity, 8), dp(activity, 6));
+        Button done = dialogAction(activity, "Xong", dark ? 0xFF8ABFFF : 0xFF005CC8);
+        done.setOnClickListener(view -> dialog.dismiss());
+        actions.addView(done);
+        panel.addView(actions);
+
+        dialog.setContentView(panel);
+        Window window = dialog.getWindow();
+        if (window != null) window.setBackgroundDrawableResource(android.R.color.transparent);
+        dialog.show();
+        sizeFolderDialog(activity, window);
+    }
+
+    private static void populateSortRows(Activity activity, SharedPreferences prefs, Runnable refresh,
+                                         ScrollView scroll, LinearLayout rows) {
+        rows.removeAllViews();
+        int count = visibleCount(prefs);
+        for (int index = 0; index < count; index++) {
+            final int folder = index;
+            LinearLayout row = new LinearLayout(activity);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setBackground(rounded(activity, BACKGROUNDS[colorIndex(prefs, folder)], 10));
+            TextView label = new TextView(activity);
+            label.setText(name(prefs, folder));
+            label.setTextSize(15);
+            label.setTextColor(0xFF22334A);
+            label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.setPadding(dp(activity, 12), 0, 0, 0);
+            row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView handle = new TextView(activity);
+            handle.setText("☰");
+            handle.setTextColor(0xFF354457);
+            handle.setTextSize(22);
+            handle.setGravity(android.view.Gravity.CENTER);
+            handle.setContentDescription("Kéo để sắp xếp " + name(prefs, folder));
+            row.addView(handle, new LinearLayout.LayoutParams(dp(activity, 48), -1));
+            LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-1, dp(activity, 48));
+            placement.bottomMargin = dp(activity, 4);
+            rows.addView(row, placement);
+
+            handle.setOnTouchListener(new View.OnTouchListener() {
+                float startY;
+                int target;
+                int startScroll;
+
+                @Override public boolean onTouch(View view, MotionEvent event) {
+                    switch (event.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            scroll.requestDisallowInterceptTouchEvent(true);
+                            startY = event.getRawY();
+                            startScroll = scroll.getScrollY();
+                            target = folder;
+                            row.setTranslationZ(dp(activity, 8));
+                            return true;
+                        case MotionEvent.ACTION_MOVE:
+                            int[] bounds = new int[2];
+                            scroll.getLocationOnScreen(bounds);
+                            int edge = dp(activity, 24);
+                            if (event.getRawY() < bounds[1] + edge) scroll.scrollBy(0, -edge);
+                            else if (event.getRawY() > bounds[1] + scroll.getHeight() - edge) {
+                                scroll.scrollBy(0, edge);
+                            }
+                            float shift = event.getRawY() - startY + scroll.getScrollY() - startScroll;
+                            int stride = dp(activity, 48) + dp(activity, 4);
+                            target = Math.max(0, Math.min(count - 1, folder + Math.round(shift / stride)));
+                            row.setTranslationY(Math.max(-folder * stride, Math.min((count - 1 - folder) * stride, shift)));
+                            for (int i = 0; i < count; i++) {
+                                if (i == folder) continue;
+                                int offset = i > folder && i <= target ? -stride : i < folder && i >= target ? stride : 0;
+                                rows.getChildAt(i).setTranslationY(offset);
+                            }
+                            return true;
+                        case MotionEvent.ACTION_CANCEL:
+                        case MotionEvent.ACTION_UP:
+                            scroll.requestDisallowInterceptTouchEvent(false);
+                            row.setTranslationZ(0);
+                            for (int i = 0; i < rows.getChildCount(); i++) {
+                                rows.getChildAt(i).setTranslationY(0);
+                            }
+                            if (event.getActionMasked() == MotionEvent.ACTION_UP && target != folder) {
+                                moveFolder(prefs, folder, target, refresh);
+                                // Removing the touched row can dispatch ACTION_CANCEL inside ACTION_UP.
+                                rows.post(() -> {
+                                    if (rows.isAttachedToWindow()) {
+                                        populateSortRows(activity, prefs, refresh, scroll, rows);
+                                    }
+                                });
+                            }
+                            return true;
+                        default:
+                            return true;
+                    }
+                }
+            });
+        }
+    }
+
+    private static void moveFolder(SharedPreferences prefs, int folder, int target, Runnable refresh) {
+        if (target == folder) return;
+        int step = target > folder ? 1 : -1;
+        SharedPreferences.Editor edit = prefs.edit();
+        for (int index = folder; index != target; index += step) {
+            writeFolder(edit, prefs, index + step, index);
+        }
+        writeFolder(edit, prefs, folder, target);
+        edit.apply();
+
+        Object screen = messageScreen.get();
+        Integer active = ACTIVE.get(screen);
+        if (active != null && active == folder) {
+            ACTIVE.put(screen, target);
+        } else if (active != null && active >= Math.min(folder, target)
+                && active <= Math.max(folder, target)) {
+            ACTIVE.put(screen, active - step);
+        }
+        refresh.run();
+    }
+
+    private static void populateTabs(Context context, Object screen, SharedPreferences prefs, LinearLayout tabs) {
+        tabs.removeAllViews();
+        int count = visibleCount(prefs);
+        float density = context.getResources().getDisplayMetrics().density;
+        addNativeTab(context, screen, tabs, "Ưu tiên", 0);
+        for (int index = 0; index < count; index++) {
+            final int folder = index;
+            Button tab = new Button(context, null, android.R.attr.borderlessButtonStyle);
+            tab.setAllCaps(false);
+            tab.setMinWidth(0);
+            tab.setPadding(dp(context, 3), 0, dp(context, 3), 0);
+            tab.setSingleLine(true);
+            tab.setMaxWidth(dp(context, 116));
+            tab.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            tab.setContentDescription(name(prefs, folder));
+            tab.setTextSize(13);
+            tab.setTextColor(0xFF22334A);
+            tab.setText(name(prefs, folder));
+            tab.setTag(folder + 2);
+            android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+            background.setColor(BACKGROUNDS[colorIndex(prefs, folder)]);
+            background.setCornerRadius(8 * density);
+            tab.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x22000000), background, null));
+            tab.setOnClickListener(view -> {
+                Activity activity = ZaloEnv.activityOf(context);
+                if (activity != null && !activity.isFinishing()) {
+                    selectFolder(screen, folder);
+                    updateTabSelection(screen, tabs);
+                }
+            });
+            tab.setOnLongClickListener(view -> {
+                Activity activity = ZaloEnv.activityOf(context);
+                if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+                rename(activity, prefs, folder, () -> populateTabs(context, screen, prefs, tabs));
+                return true;
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -1, 1);
+            params.setMargins(dp(context, 2), Math.round(5 * density),
+                dp(context, 2), Math.round(5 * density));
+            tabs.addView(tab, params);
+        }
+        addNativeTab(context, screen, tabs, "Khác", 1);
+        if (tabs.getParent() instanceof HorizontalScrollView
+                && tabs.getParent().getParent() instanceof LinearLayout) {
+            LinearLayout bar = (LinearLayout) tabs.getParent().getParent();
+            Button add = (Button) bar.getChildAt(1);
+            add.setVisibility(count < COUNT ? View.VISIBLE : View.GONE);
+            add.setTextColor(ZaloUi.isDarkMode(context, bar) ? 0xFFE3E9F2 : 0xFF354457);
+        }
+        updateTabSelection(screen, tabs);
+        tabs.post(() -> refreshMessages(screen));
+    }
+
+    private static void addNativeTab(Context context, Object screen, LinearLayout tabs, String name, int index) {
+        Button tab = new Button(context, null, android.R.attr.borderlessButtonStyle);
+        tab.setAllCaps(false);
+        tab.setMinWidth(0);
+        tab.setPadding(dp(context, 6), 0, dp(context, 6), 0);
+        tab.setSingleLine(true);
+        tab.setTextSize(13);
+        tab.setText(name);
+        tab.setTag(index);
+        tab.setOnClickListener(view -> {
+            try {
+                View bar = (View) screen.getClass().getField("M1").get(screen);
+                if (!bar.isEnabled()) return;
+                java.lang.reflect.Method select = screen.getClass().getMethod("H7", int.class);
+                boolean wasInFolder = ACTIVE.remove(screen) != null;
+                select.invoke(screen, index);
+                if (wasInFolder) refreshMessages(screen);
+                updateTabSelection(screen, tabs);
+            } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        });
+        tabs.addView(tab, new LinearLayout.LayoutParams(-2, -1));
+    }
+
+    private static void updateTabSelection(Object screen, LinearLayout tabs) {
+        Integer folder = ACTIVE.get(screen);
+        int selected = folder == null ? 0 : folder + 2;
+        if (folder == null) {
+            try {
+                selected = (Integer) screen.getClass().getMethod("m7").invoke(screen);
+            } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        }
+        boolean dark = ZaloUi.isDarkMode(tabs.getContext(), tabs);
+        for (int index = 0; index < tabs.getChildCount(); index++) {
+            Button tab = (Button) tabs.getChildAt(index);
+            if (!(tab.getTag() instanceof Integer)) continue;
+            int key = (Integer) tab.getTag();
+            boolean active = key == selected;
+            tab.setSelected(active);
+            if (active) {
+                int color = key < 2 ? (dark ? 0xFF83BFFF : 0xFF0058BC) : UNDERLINES[colorIndex(prefs(tabs.getContext()), key - 2)];
+                android.graphics.drawable.LayerDrawable underline = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[] {rounded(tab.getContext(), color, 2)});
+                underline.setLayerHeight(0, dp(tab.getContext(), 2));
+                underline.setLayerGravity(0, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
+                underline.setLayerInset(0, dp(tab.getContext(), 7), 0, dp(tab.getContext(), 7), 0);
+                tab.setForeground(underline);
+            } else {
+                tab.setForeground(null);
+            }
+            tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            if (key < 2) tab.setTextColor(active ? (dark ? 0xFF83BFFF : 0xFF0058BC)
+                : (dark ? 0xFFE3E9F2 : 0xFF354457));
+        }
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static GradientDrawable rounded(Context context, int color, int radius) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(color);
+        background.setCornerRadius(dp(context, radius));
+        return background;
+    }
+
+    private static void rename(Activity activity, SharedPreferences prefs, int folder, Runnable refresh) {
+        Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        boolean dark = ZaloUi.isDarkMode(activity);
+        int foreground = dark ? 0xFFE8EFFA : 0xFF14243C;
+        int card = dark ? 0xFF273448 : 0xFFF1F6FE;
+        int accent = dark ? 0xFF8ABFFF : 0xFF005CC8;
+
+        LinearLayout panel = folderDialogPanel(activity, "Đổi tên tab", dark);
+
+        LinearLayout options = new LinearLayout(activity);
+        options.setOrientation(LinearLayout.VERTICAL);
+        options.setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 12));
+        options.setFocusableInTouchMode(true);
+        EditText nameInput = new EditText(activity);
+        nameInput.setSingleLine(true);
+        nameInput.setSelectAllOnFocus(true);
+        nameInput.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(24)});
+        nameInput.setText(name(prefs, folder));
+        nameInput.setHint("Tên tab");
+        nameInput.setTextColor(foreground);
+        nameInput.setHintTextColor(dark ? 0xFFAABAD1 : 0xFF526782);
+        nameInput.setTextSize(16);
+        nameInput.setMinHeight(dp(activity, 48));
+        nameInput.setPadding(dp(activity, 12), dp(activity, 8), dp(activity, 12), dp(activity, 8));
+        nameInput.setBackground(rounded(activity, card, 8));
+        options.addView(nameInput, new LinearLayout.LayoutParams(-1, -2));
+
+        Button sort = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+        sort.setAllCaps(false);
+        sort.setText("Sắp xếp tab");
+        sort.setTextSize(15);
+        sort.setTextColor(foreground);
+        sort.setMinHeight(dp(activity, 48));
+        sort.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+        sort.setPadding(dp(activity, 12), 0, dp(activity, 12), 0);
+        sort.setCompoundDrawablesRelativeWithIntrinsicBounds(new SortIcon(activity, accent), null, null, null);
+        sort.setCompoundDrawablePadding(dp(activity, 10));
+        sort.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(dark ? 0x338ABFFF : 0x220063D3),
+            rounded(activity, card, 8), null));
+        if (visibleCount(prefs) > 1) {
+            LinearLayout.LayoutParams sortRow = new LinearLayout.LayoutParams(-1, -2);
+            sortRow.topMargin = dp(activity, 8);
+            options.addView(sort, sortRow);
+        }
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(options);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setGravity(android.view.Gravity.END);
+        actions.setPadding(dp(activity, 8), 0, dp(activity, 8), dp(activity, 6));
+        Button cancel = dialogAction(activity, "Hủy", foreground);
+        Button save = dialogAction(activity, "Lưu", accent);
+        if (folder > 0) {
+            Button delete = dialogAction(activity, "Xóa tab", dark ? 0xFFFF9B9B : 0xFFB52231);
+            actions.addView(delete);
+            delete.setOnClickListener(view -> {
+                dialog.dismiss();
+                new AlertDialog.Builder(activity).setTitle("Xóa tab " + name(prefs, folder) + "?")
+                    .setMessage("Hội thoại và tin nhắn vẫn còn trong danh sách gốc.")
+                    .setNegativeButton("Hủy", null).setPositiveButton("Xóa", (confirm, action) -> {
+                        int count = visibleCount(prefs);
+                        SharedPreferences.Editor edit = prefs.edit();
+                        for (int index = folder; index < count - 1; index++) {
+                            writeFolder(edit, prefs, index + 1, index);
+                        }
+                        edit.remove("folder:" + (count - 1)).remove("members:" + (count - 1))
+                            .remove("color:" + (count - 1)).putInt("visible_count", count - 1).apply();
+                        ACTIVE.remove(messageScreen.get());
+                        refreshMessages(messageScreen.get());
+                        refresh.run();
+                    }).show();
+            });
+        }
+        actions.addView(cancel);
+        actions.addView(save);
+        panel.addView(actions);
+        cancel.setOnClickListener(view -> dialog.dismiss());
+        sort.setOnClickListener(view -> {
+            dialog.dismiss();
+            reorder(activity, prefs, refresh);
+        });
+        save.setOnClickListener(view -> {
+            String value = nameInput.getText().toString().trim();
+            if (value.isEmpty()) {
+                nameInput.setError("Nhập tên tab");
+                return;
+            }
+            prefs.edit().putString("folder:" + folder, value).apply();
+            refresh.run();
+            dialog.dismiss();
+        });
+        dialog.setContentView(panel);
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                | android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+        }
+        options.requestFocus();
+        dialog.show();
+        sizeFolderDialog(activity, window);
+    }
+
+    private static LinearLayout folderDialogPanel(Activity activity, String heading, boolean dark) {
+        LinearLayout panel = new LinearLayout(activity);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(rounded(activity, dark ? 0xFF20262E : 0xFFFFFFFF, 12));
+        panel.setClipToOutline(true);
+        TextView title = new TextView(activity);
+        title.setText(heading);
+        title.setTextSize(16);
+        title.setTextColor(0xFFFFFFFF);
+        title.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        title.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
+        title.setBackgroundColor(dark ? 0xFF173C65 : 0xFF0063D3);
+        panel.addView(title, new LinearLayout.LayoutParams(-1, dp(activity, 48)));
+        return panel;
+    }
+
+    private static void sizeFolderDialog(Activity activity, Window window) {
+        if (window == null) return;
+        int available = activity.getWindow().getDecorView().getWidth();
+        if (available <= 0) available = activity.getResources().getDisplayMetrics().widthPixels;
+        window.setLayout(Math.min(available - dp(activity, 32), dp(activity, 390)), -2);
+    }
+
+    private static Button dialogAction(Context context, String label, int color) {
+        Button button = new Button(context, null, android.R.attr.borderlessButtonStyle);
+        button.setAllCaps(false);
+        button.setText(label);
+        button.setTextColor(color);
+        button.setMinHeight(dp(context, 48));
+        return button;
+    }
+
+    private static final class SortIcon extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int size;
+
+        SortIcon(Context context, int color) {
+            size = dp(context, 20);
+            paint.setColor(color);
+            paint.setStrokeWidth(1.8f);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect box = getBounds();
+            int save = canvas.save();
+            canvas.translate(box.left, box.top);
+            canvas.scale(box.width() / 24f, box.height() / 24f);
+            canvas.drawLine(4, 6, 20, 6, paint);
+            canvas.drawLine(4, 12, 16, 12, paint);
+            canvas.drawLine(4, 18, 12, 18, paint);
+            canvas.restoreToCount(save);
+        }
+
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final class FolderIcon extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int size;
+
+        FolderIcon(Context context) {
+            size = dp(context, 22);
+            paint.setColor(ZaloUi.isDarkMode(context) ? 0xFFE3E9F2 : 0xFF354457);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(1.7f);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect box = getBounds();
+            int save = canvas.save();
+            canvas.translate(box.left, box.top);
+            canvas.scale(box.width() / 24f, box.height() / 24f);
+            android.graphics.Path path = new android.graphics.Path();
+            path.moveTo(3, 7);
+            path.lineTo(9, 7);
+            path.lineTo(11.5f, 9.5f);
+            path.lineTo(21, 9.5f);
+            path.lineTo(21, 19.5f);
+            path.lineTo(3, 19.5f);
+            path.close();
+            canvas.drawPath(path, paint);
+            canvas.drawLine(10, 14.5f, 15, 14.5f, paint);
+            canvas.drawLine(12.5f, 12, 12.5f, 17, paint);
+            canvas.restoreToCount(save);
+        }
+
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final String MENU_ACTION = "zen_conversation_folders";
+
+    @SuppressWarnings("unchecked")
+    public static java.util.List<?> addMenuAction(java.util.List<?> items, Object screen, Object model) {
+        if (items == null || model == null || !screen.getClass().getName().equals(
+                "com.zing.zalo.ui.maintab.msg.TabMsgContextMenuView")) return items;
+        try {
+            ClassLoader loader = screen.getClass().getClassLoader();
+            Class<?> type = Class.forName("o7j", false, loader);
+            Class<?> details = Class.forName("ly8", false, loader);
+            Class<?> item = Class.forName("l7j", false, loader);
+            Object view = screen.getClass().getField("M1").get(screen);
+            Object owner = messageScreen.get();
+            if (!(view instanceof View) && owner != null) view = owner.getClass().getField("M1").get(owner);
+            FolderIcon icon = view instanceof View ? new FolderIcon(((View) view).getContext()) : null;
+            Object action = item.getConstructor(int.class, android.graphics.drawable.Drawable.class,
+                CharSequence.class, CharSequence.class, boolean.class, type, String.class, details)
+                .newInstance(-1, icon,
+                    "Thêm vào tab", "", false, type.getField("NORMAL").get(null),
+                    MENU_ACTION, null);
+            java.util.List<Object> result = new ArrayList<>(items);
+            result.add(Math.min(4, result.size()), action);
+            return result;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return items;
+        }
+    }
+
+    public static boolean handleMenuAction(Object screen) {
+        try {
+            Object item = screen.getClass().getField("I1").get(screen);
+            if (item == null || !MENU_ACTION.equals(item.getClass().getMethod("b").invoke(item))) return false;
+            Object model = screen.getClass().getField("E1").get(screen);
+            if (model == null) return false;
+            String contact = (String) model.getClass().getMethod("e").invoke(model);
+            long thread = (Long) model.getClass().getMethod("f").invoke(model);
+            String id = conversationId(model);
+            if (id.isEmpty()) id = contact != null && !contact.isEmpty() ? contact : thread > 0 ? Long.toString(thread) : "";
+            final String conversation = id;
+            Object popup = screen.getClass().getField("M1").get(screen);
+            if (id == null || id.isEmpty() || !(popup instanceof View)) return false;
+            Activity activity = ZaloEnv.activityOf(((View) popup).getContext());
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+            screen.getClass().getMethod("J4").invoke(screen);
+            activity.getWindow().getDecorView().postDelayed(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) classify(activity, conversation);
+            }, 220);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static void classify(Activity activity, String id) {
+        SharedPreferences prefs = prefs(activity);
+        int count = visibleCount(prefs);
+        String[] names = new String[count + 1];
+        names[0] = "Trả về Ưu tiên / Khác";
+        for (int index = 0; index < count; index++) names[index + 1] = name(prefs, index);
+        Dialog dialog = new Dialog(activity);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        boolean dark = ZaloUi.isDarkMode(activity);
+        int foreground = dark ? 0xFFF2F5FA : 0xFF19283C;
+        int accent = dark ? 0xFF8ABFFF : 0xFF005CC8;
+        LinearLayout panel = new LinearLayout(activity);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(rounded(activity, dark ? 0xFF202832 : 0xFFF5F7FA, 20));
+        panel.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 8));
+
+        TextView title = new TextView(activity);
+        title.setText("Chuyển hội thoại vào tab");
+        title.setTextSize(19);
+        title.setTextColor(foreground);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setPadding(dp(activity, 4), dp(activity, 10), dp(activity, 4), dp(activity, 14));
+        panel.addView(title);
+
+        RadioGroup choices = new RadioGroup(activity);
+        for (int index = 0; index < names.length; index++) {
+            RadioButton choice = new RadioButton(activity);
+            choice.setId(View.generateViewId());
+            choice.setText(names[index]);
+            choice.setTextSize(15);
+            choice.setTextColor(foreground);
+            choice.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
+            choice.setMinHeight(dp(activity, 48));
+            choice.setPadding(dp(activity, 10), 0, dp(activity, 10), 0);
+            if (index == 0) {
+                choice.setBackground(rounded(activity, dark ? 0xFF2C3745 : 0xFFFFFFFF, 12));
+            } else {
+                int color = colorIndex(prefs, index - 1);
+                choice.setBackground(rounded(activity, BACKGROUNDS[color], 12));
+                choice.setTextColor(0xFF22334A);
+                choice.setButtonTintList(android.content.res.ColorStateList.valueOf(UNDERLINES[color]));
+            }
+            RadioGroup.LayoutParams row = new RadioGroup.LayoutParams(-1, -2);
+            row.bottomMargin = dp(activity, 6);
+            choices.addView(choice, row);
+        }
+        choices.check(choices.getChildAt(assignedFolder(prefs, id) + 1).getId());
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(choices);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setGravity(android.view.Gravity.END);
+        Button cancel = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+        cancel.setText("Hủy");
+        cancel.setAllCaps(false);
+        cancel.setTextColor(foreground);
+        cancel.setOnClickListener(view -> dialog.dismiss());
+        actions.addView(cancel);
+        Button move = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+        move.setText("Chuyển");
+        move.setAllCaps(false);
+        move.setTextColor(accent);
+        move.setOnClickListener(view -> {
+            View chosen = choices.findViewById(choices.getCheckedRadioButtonId());
+            int destination = choices.indexOfChild(chosen) - 1;
+            SharedPreferences.Editor edit = prefs.edit();
+            for (int index = 0; index < COUNT; index++) {
+                Set<String> members = members(prefs, index);
+                if (destination == index) members.add(id); else members.remove(id);
+                edit.putStringSet("members:" + index, members);
+            }
+            edit.apply();
+            refreshMessages(messageScreen.get());
+            dialog.dismiss();
+        });
+        actions.addView(move);
+        panel.addView(actions);
+        dialog.setContentView(panel);
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            int usableWidth = activity.getWindow().getDecorView().getWidth();
+            if (usableWidth == 0) usableWidth = activity.getResources().getDisplayMetrics().widthPixels;
+            window.setLayout(Math.min(usableWidth - dp(activity, 32), dp(activity, 390)), -2);
+        }
+    }
+
+    private static Set<String> members(SharedPreferences prefs, int folder) {
+        return new HashSet<>(prefs.getStringSet("members:" + folder, Collections.emptySet()));
+    }
+
+    private static int assignedFolder(SharedPreferences prefs, String id) {
+        for (int index = 0; index < visibleCount(prefs); index++) {
+            if (members(prefs, index).contains(id)) return index;
+        }
+        return -1;
+    }
+
+    private static void selectFolder(Object screen, int folder) {
+        ACTIVE.put(screen, folder);
+        refreshMessages(screen);
+    }
+
+    private static void refreshMessages(Object screen) {
+        if (screen == null) return;
+        try {
+            screen.getClass().getMethod("T6").invoke(screen);
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
+    public static List<?> filterRows(Object adapter, List<?> original) {
+        try {
+            Object screen = adapter.getClass().getField("i").get(adapter);
+            if (screen == null || screen != messageScreen.get()) return original;
+            Context context = (Context) screen.getClass().getMethod("L4").invoke(screen);
+            if (context == null) return original;
+            SharedPreferences prefs = prefs(context);
+            int active = ACTIVE.getOrDefault(screen, -1);
+            java.util.Map<String, Integer> assignments = new java.util.HashMap<>();
+            for (int index = 0; index < visibleCount(prefs); index++) {
+                for (String id : members(prefs, index)) assignments.putIfAbsent(id, index);
+            }
+            queueUnreadCounts(screen, assignments);
+            if (assignments.isEmpty() && active < 0) return original;
+            if (active < 0) {
+                List<Object> result = new ArrayList<>(original.size());
+                for (Object row : original) {
+                    if (!assignments.containsKey(conversationId(row))) result.add(row);
+                }
+                return result;
+            }
+            java.util.LinkedHashMap<String, Object> matching = new java.util.LinkedHashMap<>();
+            for (Object row : original) addMatching(row, active, assignments, matching);
+            if (!assignments.isEmpty()) {
+                for (Object row : allRows(screen)) addMatching(row, active, assignments, matching);
+            }
+            return new ArrayList<>(matching.values());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return original;
+        }
+    }
+
+    private static List<?> allRows(Object screen) {
+        try {
+            ClassLoader loader = screen.getClass().getClassLoader();
+            Object manager = Class.forName("s76", false, loader).getMethod("a").invoke(null);
+            Object all = manager.getClass().getMethod("m").invoke(manager);
+            return all instanceof List<?> ? (List<?>) all : Collections.emptyList();
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static void queueUnreadCounts(Object screen, java.util.Map<String, Integer> assignments) {
+        try {
+            View bar = (View) screen.getClass().getField("M1").get(screen);
+            if (bar == null || !(bar.getParent() instanceof View)
+                    || !(((View) bar.getParent()).getParent() instanceof View)) return;
+            View strip = ((View) ((View) bar.getParent()).getParent()).findViewWithTag(TAB_STRIP);
+            if (!(strip instanceof HorizontalScrollView)) return;
+            int[] totals = unreadTotals(screen, assignments);
+            strip.post(() -> {
+                if (!strip.isAttachedToWindow() || messageScreen.get() != screen) return;
+                LinearLayout tabs = (LinearLayout) ((HorizontalScrollView) strip).getChildAt(0);
+                SharedPreferences prefs = prefs(strip.getContext());
+                for (int index = 0; index < tabs.getChildCount(); index++) {
+                    Button tab = (Button) tabs.getChildAt(index);
+                    if (!(tab.getTag() instanceof Integer) || (Integer) tab.getTag() < 2) continue;
+                    int folder = (Integer) tab.getTag() - 2;
+                    String label = name(prefs, folder);
+                    tab.setContentDescription(totals[folder] == 0 ? label
+                        : label + ", " + totals[folder] + " tin nhắn chưa đọc");
+                    if (totals[folder] == 0) {
+                        tab.setText(label);
+                        continue;
+                    }
+                    String badge = totals[folder] > 99 ? "99+" : Integer.toString(totals[folder]);
+                    android.text.SpannableString title = new android.text.SpannableString(label + "  " + badge);
+                    title.setSpan(new android.text.style.ForegroundColorSpan(0xFFA21D2B),
+                        title.length() - badge.length(), title.length(), 0);
+                    tab.setText(title);
+                }
+            });
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
+    private static int[] unreadTotals(Object screen, java.util.Map<String, Integer> assignments)
+            throws ReflectiveOperationException {
+        int[] totals = new int[COUNT];
+        if (assignments.isEmpty()) return totals;
+
+        // Match the conversation list's unread counter (s24), keyed by conversation ID.
+        ClassLoader loader = screen.getClass().getClassLoader();
+        Object unreadStore = Class.forName("war", false, loader).getMethod("b").invoke(null);
+        java.lang.reflect.Method unreadCount = unreadStore.getClass().getMethod("q", String.class);
+        for (java.util.Map.Entry<String, Integer> entry : assignments.entrySet()) {
+            int folder = entry.getValue();
+            int unread = (Integer) unreadCount.invoke(unreadStore, entry.getKey());
+            totals[folder] = (int) Math.min(Integer.MAX_VALUE, (long) totals[folder] + Math.max(0, unread));
+        }
+        return totals;
+    }
+
+    private static void addMatching(Object row, int active, java.util.Map<String, Integer> assignments,
+                                    java.util.Map<String, Object> result) {
+        String id = conversationId(row);
+        if (assignments.getOrDefault(id, -1) == active) result.putIfAbsent(id, row);
+    }
+
+    private static String conversationId(Object row) {
+        if (row == null || !row.getClass().getName().equals("r24")) return "";
+        try {
+            Object item = row.getClass().getField("f").get(row);
+            if (item != null) {
+                String key = (String) item.getClass().getField("b").get(item);
+                if (key != null && !key.isEmpty()) return key;
+            }
+            String profile = (String) row.getClass().getMethod("e").invoke(row);
+            return profile == null ? "" : profile;
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return "";
+        }
+    }
+}
