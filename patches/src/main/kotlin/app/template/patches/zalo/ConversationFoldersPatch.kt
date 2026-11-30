@@ -48,6 +48,7 @@ val conversationFoldersPatch = bytecodePatch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        attachNezumiSettings("attachConversationFolders")
         FoldersAdapterUpdate.matchAll(1..1).single().method.addInstructionsWithLabels(0, """
             invoke-static {p0, p1}, $FOLDERS->filterRows(Ljava/lang/Object;Ljava/util/List;)Ljava/util/List;
             move-result-object p1

@@ -73,6 +73,7 @@ public final class NezumiSettingsPage {
     static final int FEATURE_RICH_TEXT = 1 << 20;
     static final int FEATURE_APP_ICON = 1 << 21;
     static final int FEATURE_LIQUID_GLASS_NAV = 1 << 22;
+    static final int FEATURE_CONVERSATION_FOLDERS = 1 << 23;
 
     static void attach(View root, View anchor, int feature) {
         registeredFeatures |= feature;
@@ -311,6 +312,13 @@ public final class NezumiSettingsPage {
         }
         if ((features & (FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND)) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
+        }
+        if ((features & FEATURE_CONVERSATION_FOLDERS) != 0) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Hội thoại" : "Conversations", darkMode);
+            ZaloUi.toggleRow(list, context,
+                vietnamese ? "Tab hội thoại tùy chọn" : "Custom conversation tabs", "chat",
+                app.template.extension.zalo.navigation.ConversationFolders.isEnabled(context), darkMode,
+                (button, checked) -> app.template.extension.zalo.navigation.ConversationFolders.setEnabled(context, checked));
         }
         if ((features & FEATURE_AVATAR_COMET) != 0) {
             ZaloUi.toggleRow(list, context,

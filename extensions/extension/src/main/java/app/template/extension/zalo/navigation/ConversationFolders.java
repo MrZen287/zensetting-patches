@@ -46,6 +46,27 @@ public final class ConversationFolders {
         return prefs.getString("folder:" + index, "Tùy chọn " + (index + 1));
     }
 
+    private static final String ENABLED_KEY = "zen_conversation_tabs_enabled";
+    private static volatile boolean enabledForProcess;
+    private static Boolean startupEnabled;
+
+    private static synchronized boolean startupEnabled(Context context) {
+        if (startupEnabled == null) startupEnabled = isEnabled(context);
+        return startupEnabled;
+    }
+
+    public static boolean isEnabled(Context context) {
+        boolean enabled = prefs(context).getBoolean(ENABLED_KEY, true);
+        app.template.extension.zalo.settings.RestartPrompt.track(ENABLED_KEY, enabled);
+        return enabled;
+    }
+
+    public static void setEnabled(Context context, boolean enabled) {
+        startupEnabled(context);
+        prefs(context).edit().putBoolean(ENABLED_KEY, enabled).apply();
+        app.template.extension.zalo.settings.RestartPrompt.changed(ENABLED_KEY, enabled);
+    }
+
     public static void attachTabs(Object screen) {
         messageScreen = new java.lang.ref.WeakReference<>(screen);
         try {
@@ -61,6 +82,9 @@ public final class ConversationFolders {
             }
             if (!(container.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
             Context context = bar.getContext();
+            app.template.extension.zalo.settings.NezumiSettings.attachConversationFolders(bar, bar);
+            enabledForProcess = startupEnabled(context);
+            if (!enabledForProcess) return;
             SharedPreferences prefs = prefs(context);
             HorizontalScrollView scroller = new HorizontalScrollView(context);
             scroller.setTag(TAB_STRIP);
@@ -646,7 +670,7 @@ public final class ConversationFolders {
 
     @SuppressWarnings("unchecked")
     public static java.util.List<?> addMenuAction(java.util.List<?> items, Object screen, Object model) {
-        if (items == null || model == null || !screen.getClass().getName().equals(
+        if (!enabledForProcess || items == null || model == null || !screen.getClass().getName().equals(
                 "com.zing.zalo.ui.maintab.msg.TabMsgContextMenuView")) return items;
         try {
             ClassLoader loader = screen.getClass().getClassLoader();
@@ -671,6 +695,7 @@ public final class ConversationFolders {
     }
 
     public static boolean handleMenuAction(Object screen) {
+        if (!enabledForProcess) return false;
         try {
             Object item = screen.getClass().getField("I1").get(screen);
             if (item == null || !MENU_ACTION.equals(item.getClass().getMethod("b").invoke(item))) return false;
@@ -706,20 +731,9 @@ public final class ConversationFolders {
         boolean dark = ZaloUi.isDarkMode(activity);
         int foreground = dark ? 0xFFF2F5FA : 0xFF19283C;
         int accent = dark ? 0xFF8ABFFF : 0xFF005CC8;
-        LinearLayout panel = new LinearLayout(activity);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(rounded(activity, dark ? 0xFF202832 : 0xFFF5F7FA, 20));
-        panel.setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 16), dp(activity, 8));
-
-        TextView title = new TextView(activity);
-        title.setText("Chuyển hội thoại vào tab");
-        title.setTextSize(19);
-        title.setTextColor(foreground);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setPadding(dp(activity, 4), dp(activity, 10), dp(activity, 4), dp(activity, 14));
-        panel.addView(title);
-
+        LinearLayout panel = folderDialogPanel(activity, "Chuyển hội thoại vào tab", dark);
         RadioGroup choices = new RadioGroup(activity);
+        choices.setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 8));
         for (int index = 0; index < names.length; index++) {
             RadioButton choice = new RadioButton(activity);
             choice.setId(View.generateViewId());
@@ -729,13 +743,12 @@ public final class ConversationFolders {
             choice.setButtonTintList(android.content.res.ColorStateList.valueOf(accent));
             choice.setMinHeight(dp(activity, 48));
             choice.setPadding(dp(activity, 10), 0, dp(activity, 10), 0);
-            if (index == 0) {
-                choice.setBackground(rounded(activity, dark ? 0xFF2C3745 : 0xFFFFFFFF, 12));
-            } else {
-                int color = colorIndex(prefs, index - 1);
-                choice.setBackground(rounded(activity, BACKGROUNDS[color], 12));
-                choice.setTextColor(0xFF22334A);
-                choice.setButtonTintList(android.content.res.ColorStateList.valueOf(UNDERLINES[color]));
+            int color = index == 0 ? -1 : colorIndex(prefs, index - 1);
+            int tint = color < 0 ? 0xFF53647A : UNDERLINES[color];
+            choice.setBackground(frostedGlass(activity, tint, false, dark, false));
+            if (color >= 0) {
+                choice.setTextColor(dark ? BACKGROUNDS[color] : 0xFF22334A);
+                choice.setButtonTintList(android.content.res.ColorStateList.valueOf(dark ? BACKGROUNDS[color] : tint));
             }
             RadioGroup.LayoutParams row = new RadioGroup.LayoutParams(-1, -2);
             row.bottomMargin = dp(activity, 6);
@@ -748,16 +761,11 @@ public final class ConversationFolders {
 
         LinearLayout actions = new LinearLayout(activity);
         actions.setGravity(android.view.Gravity.END);
-        Button cancel = new Button(activity, null, android.R.attr.borderlessButtonStyle);
-        cancel.setText("Hủy");
-        cancel.setAllCaps(false);
-        cancel.setTextColor(foreground);
+        actions.setPadding(dp(activity, 8), 0, dp(activity, 8), dp(activity, 6));
+        Button cancel = dialogAction(activity, "Hủy", foreground);
         cancel.setOnClickListener(view -> dialog.dismiss());
         actions.addView(cancel);
-        Button move = new Button(activity, null, android.R.attr.borderlessButtonStyle);
-        move.setText("Chuyển");
-        move.setAllCaps(false);
-        move.setTextColor(accent);
+        Button move = dialogAction(activity, "Chuyển", accent);
         move.setOnClickListener(view -> {
             View chosen = choices.findViewById(choices.getCheckedRadioButtonId());
             int destination = choices.indexOfChild(chosen) - 1;
@@ -774,14 +782,10 @@ public final class ConversationFolders {
         actions.addView(move);
         panel.addView(actions);
         dialog.setContentView(panel);
-        dialog.show();
         Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-            int usableWidth = activity.getWindow().getDecorView().getWidth();
-            if (usableWidth == 0) usableWidth = activity.getResources().getDisplayMetrics().widthPixels;
-            window.setLayout(Math.min(usableWidth - dp(activity, 32), dp(activity, 390)), -2);
-        }
+        if (window != null) window.setBackgroundDrawableResource(android.R.color.transparent);
+        dialog.show();
+        sizeFolderDialog(activity, window);
     }
 
     private static Set<String> members(SharedPreferences prefs, int folder) {
@@ -808,6 +812,7 @@ public final class ConversationFolders {
     }
 
     public static List<?> filterRows(Object adapter, List<?> original) {
+        if (!enabledForProcess) return original;
         try {
             Object screen = adapter.getClass().getField("i").get(adapter);
             if (screen == null || screen != messageScreen.get()) return original;
@@ -906,25 +911,17 @@ public final class ConversationFolders {
         int rgb = color & 0x00FFFFFF;
         int[] shade;
         if (brightBlue) {
-            shade = new int[] {0xFF0060E2, 0xFF0052CA, 0xFA0049B9};
-        } else if (dark) {
-            shade = new int[] {0x46FFFFFF, 0x55000000 | rgb, (selected ? 0xAA000000 : 0x79000000) | rgb};
+            shade = new int[] {0xE60057D7, 0xF2004DBE};
         } else {
-            shade = new int[] {0xEEFFFFFF, 0x29000000 | rgb, (selected ? 0x59000000 : 0x42000000) | rgb};
+            int bottom = selected ? (dark ? 0x88000000 : 0x40000000) : (dark ? 0x55000000 : 0x26000000);
+            shade = new int[] {(dark ? 0x30000000 : 0x0C000000) | rgb, bottom | rgb};
         }
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, shade);
-        glass.setCornerRadius(dp(context, 24));
-        glass.setStroke(dp(context, 1), (dark || brightBlue) ? 0x60FFFFFF : 0x49000000 | rgb);
-
-        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[] {brightBlue ? 0x34FFFFFF : 0x42FFFFFF, 0x00FFFFFF, 0x00FFFFFF});
-        sheen.setCornerRadius(dp(context, 23));
-        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[] {glass, sheen});
-        layers.setLayerInset(1, dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1));
+        glass.setCornerRadius(dp(context, 22));
+        glass.setStroke(dp(context, 1), (dark || brightBlue) ? 0x42FFFFFF : 0x39000000 | rgb);
         return new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(dark || brightBlue ? 0x26FFFFFF : 0x19000000),
-            layers, null);
+            glass, null);
     }
 
     private static final class FolderTab extends Button {
@@ -1023,6 +1020,7 @@ public final class ConversationFolders {
         new java.util.WeakHashMap<>();
 
     public static void bindFolderColor(View row, Object model) {
+        if (!enabledForProcess) return;
         java.lang.ref.WeakReference<android.graphics.drawable.Drawable> reference = MARKS.remove(row);
         android.graphics.drawable.Drawable previous = reference == null ? null : reference.get();
         if (previous != null) row.getOverlay().remove(previous);
