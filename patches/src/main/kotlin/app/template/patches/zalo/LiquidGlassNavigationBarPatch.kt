@@ -12,7 +12,7 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -79,11 +79,10 @@ private object MainTabCreateViewFingerprint : Fingerprint(
 )
 
 @Suppress("unused")
-val liquidGlassNavigationBarPatch = patch(
-    name = "Liquid glass navigation bar",
-    description = "Turn the main-screen tab bar into a floating glass pill that content scrolls behind. " +
-        "Can be switched off in Nezumi Settings.",
-    default = false,
+val liquidGlassNavigationBarPatch = bytecodePatch(
+    name = "Thanh điều hướng kính lỏng",
+    description = "Biến thanh tab thành dock nổi, làm mờ nội dung cuộn phía sau. Có thể bật, tắt và tùy chỉnh trong Pro Setting.",
+    default = true,
 ) {
     compatibleWith(Compatibility(
         name = "Zalo",

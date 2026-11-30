@@ -8,13 +8,12 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.ApkFileType
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
+import app.morphe.patcher.patch.ResourcePatchContext
+import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.ImageSize
 import app.morphe.patcher.patch.colorOption
-import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.imageOption
-import app.morphe.patcher.patch.listDecodableFiles
-import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -141,16 +140,24 @@ private class CustomImages(
     val backgroundColor: String?,
 )
 
+private val customAppIconResources = resourcePatch {
+    compatibleWith(appIconCompatibility)
+    execute {
+        val custom = readCustomImages()
+        addIconResources(custom)
+        rewriteManifest(custom != null)
+        neutralizeSplash()
+    }
+}
+
 @Suppress("unused")
-val customAppIconPatch = patch(
-    name = "Custom app icon",
-    description = "Adds launcher icon presets (Original, Nature, Glitch, Pixel, and an optional Custom icon from your " +
-        "own images) that can be switched in Nezumi's Settings. The splash screen and Zalo notifications follow the " +
-        "selected icon.",
-    default = false,
+val customAppIconPatch = bytecodePatch(
+    name = "Đổi biểu tượng Zalo",
+    description = "Chọn biểu tượng Gốc, Thiên nhiên, Glitch, Pixel hoặc dùng ảnh của bạn. Biểu tượng màn hình mở và thông báo thay đổi theo lựa chọn.",
+    default = true,
 ) {
     compatibleWith(appIconCompatibility)
-    dependsOn(nativeSignaturePatch)
+    dependsOn(nativeSignaturePatch, customAppIconResources)
     extendWith("extensions/extension.mpe")
     customForegroundOption()
     customMonochromeOption()
@@ -160,10 +167,6 @@ val customAppIconPatch = patch(
 
     execute {
         val custom = readCustomImages()
-        addIconResources(custom)
-        rewriteManifest(custom != null)
-        neutralizeSplash()
-
         registerApplied(PatchId.CUSTOM_APP_ICON, mapOf("custom" to (custom != null)))
         check(LauncherShortcutFingerprint.matchAll(1..1).size == 1)
         check(LauncherBadgeFingerprint.matchAll(1..1).size == 1)
@@ -275,8 +278,9 @@ private fun imageExtension(file: File): String? {
 }
 
 /** Existing decoded directory for [qualifier] (with or without the `-v4` suffix aapt adds), else [qualifier]. */
+context(resourceContext: ResourcePatchContext)
 private fun resDirectory(qualifier: String): File {
-    val res = resourceFile("res")
+    val res = resourceContext.get("res")
     val existing = listOf(qualifier, "$qualifier-v4").map { res.resolve(it) }.firstOrNull { it.isDirectory }
     return (existing ?: res.resolve(qualifier)).also { it.mkdirs() }
 }
@@ -297,6 +301,7 @@ private fun adaptiveIcon(background: String, foreground: String, monochrome: Str
     </adaptive-icon>
 """.trimIndent() + "\n"
 
+context(resourceContext: ResourcePatchContext)
 private fun addIconResources(custom: CustomImages?) {
     val layers = resDirectory("mipmap-xxxhdpi")
     val adaptive = resDirectory("mipmap-anydpi-v26")
@@ -327,7 +332,7 @@ private fun addIconResources(custom: CustomImages?) {
             copy(custom.backgroundImage, layers, "${base}_background")
             "@mipmap/${base}_background"
         } else {
-            addColor(resourceFile("res/values/colors.xml"), "res/values/colors.xml", "${base}_background",
+            addColor(resourceContext.get("res/values/colors.xml"), "res/values/colors.xml", "${base}_background",
                 argb(customBackgroundColorOption.colorInt!!))
             "@color/${base}_background"
         }
@@ -339,12 +344,13 @@ private fun addIconResources(custom: CustomImages?) {
 private fun argb(color: Int) = "#%08x".format(color)
 
 /** Adds `<color name=name>value</color>` to a values file, creating the file if the config does not exist yet. */
+context(resourceContext: ResourcePatchContext)
 private fun addColor(file: File, path: String, name: String, value: String) {
     if (!file.exists()) {
         file.parentFile.mkdirs()
         file.writeText("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n</resources>\n")
     }
-    document(path).use { document ->
+    resourceContext.document(path).use { document ->
         val colors = document.getElementsByTagName("color")
         check((0 until colors.length).none { (colors.item(it) as Element).getAttribute("name") == name }) {
             "Custom app icon: color/$name already exists"
@@ -361,8 +367,9 @@ private fun Element.childElements(tag: String): List<Element> {
     return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }.filter { it.tagName == tag }
 }
 
+context(resourceContext: ResourcePatchContext)
 private fun rewriteManifest(hasCustom: Boolean) {
-    document("AndroidManifest.xml").use { document ->
+    resourceContext.document("AndroidManifest.xml").use { document ->
         val application = document.getElementsByTagName("application").item(0) as Element
         val aliases = application.childElements("activity-alias")
         val stock = aliases.singleOrNull {
@@ -427,20 +434,21 @@ private fun rewriteManifest(hasCustom: Boolean) {
  * system uses the alias icon; on 10/11 the androidx compat splash gets a transparent icon. The
  * background becomes neutral (white, black at night) instead of Zalo blue with the Zalo wordmark.
  */
+context(resourceContext: ResourcePatchContext)
 private fun neutralizeSplash() {
-    addColor(resourceFile("res/values/colors.xml"), "res/values/colors.xml", SPLASH_BACKGROUND_COLOR, "#ffffffff")
-    val res = resourceFile("res")
+    addColor(resourceContext.get("res/values/colors.xml"), "res/values/colors.xml", SPLASH_BACKGROUND_COLOR, "#ffffffff")
+    val res = resourceContext.get("res")
     val night = res.listFiles()!!.map { it.name }
         .firstOrNull { it == "values-night" || it == "values-night-v8" } ?: "values-night"
     addColor(res.resolve("$night/colors.xml"), "res/$night/colors.xml", SPLASH_BACKGROUND_COLOR, "#ff000000")
 
     // Resources are decoded lazily, so list what can be decoded rather than what is on disk.
-    val styleFiles = listDecodableFiles("res/values*/styles.xml").sorted()
+    val styleFiles = resourceContext.listDecodableFiles("res/values*/styles.xml").sorted()
     var splashStyles = 0
     var removedIcons = 0
     var startBackgrounds = 0
     for (path in styleFiles) {
-        document(path).use { document ->
+        resourceContext.document(path).use { document ->
             val styles = document.getElementsByTagName("style")
             for (index in 0 until styles.length) {
                 val style = styles.item(index) as Element
@@ -481,8 +489,8 @@ private fun neutralizeSplash() {
     check(startBackgrounds >= 1) { "Custom app icon: ThemeDefault.Start (v31) splash background not found" }
 
     // Starting window before Android 12 (and the window background behind the app): a plain color.
-    val windowBackgrounds = listDecodableFiles("res/drawable*/splash_window_background.xml")
-        .map { resourceFile(it) }.filter { it.isFile }
+    val windowBackgrounds = resourceContext.listDecodableFiles("res/drawable*/splash_window_background.xml")
+        .map { resourceContext.get(it) }.filter { it.isFile }
     check(windowBackgrounds.size == 1) {
         "Custom app icon: expected one splash_window_background.xml, found ${windowBackgrounds.size}"
     }

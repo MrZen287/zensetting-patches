@@ -69,6 +69,13 @@ public final class NezumiLog {
         return "";
     }
 
+    public static boolean hasApplied(Patch patch) {
+        for (String line : appliedPatches().split("\n")) {
+            if (line.startsWith(patch.id + " ")) return true;
+        }
+        return false;
+    }
+
     /** False when the Bug log patch is not applied (nothing baked): then nothing is ever buffered for a store. */
     private static final boolean BUG_LOG_APPLIED = !appliedPatches().isEmpty();
 

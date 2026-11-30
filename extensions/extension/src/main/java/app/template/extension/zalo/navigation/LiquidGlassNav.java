@@ -490,6 +490,10 @@ public final class LiquidGlassNav {
         }
 
         private void visit(View view, int pagerBottom, int overlap, int depth) {
+            if (app.template.extension.zalo.settings.NezumiSettingsPage.PERSONAL_SHORTCUTS_TAG.equals(view.getTag())) {
+                lift(view, overlap);
+                return;
+            }
             int viewId = view.getId();
             if (viewId != View.NO_ID && isOverlay(viewId)) {
                 lift(view, overlap);

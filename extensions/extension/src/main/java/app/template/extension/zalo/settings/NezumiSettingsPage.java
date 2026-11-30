@@ -70,12 +70,17 @@ public final class NezumiSettingsPage {
 
     static final int FEATURE_ZELDRIS = 1 << 18;
     static final int FEATURE_AVATAR_COMET = 1 << 19;
+    static final int FEATURE_RICH_TEXT = 1 << 20;
+    static final int FEATURE_APP_ICON = 1 << 21;
+    static final int FEATURE_LIQUID_GLASS_NAV = 1 << 22;
 
     static void attach(View root, View anchor, int feature) {
         registeredFeatures |= feature;
     }
 
     private static int registeredFeatures;
+
+    public static final String PERSONAL_SHORTCUTS_TAG = "zen_personal_shortcuts";
 
     public static void attachPersonal(View root) {
         if (!(root instanceof LinearLayout)) return;
@@ -110,13 +115,17 @@ public final class NezumiSettingsPage {
         menuParams.height = 0;
         menuParams.weight = 1;
         menu.setLayoutParams(menuParams);
-        list.addView(row, list.indexOfChild(menu) + 1, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout shortcuts = new LinearLayout(context);
+        shortcuts.setOrientation(LinearLayout.VERTICAL);
+        shortcuts.setTag(PERSONAL_SHORTCUTS_TAG);
+        shortcuts.addView(row, new LinearLayout.LayoutParams(-1, -2));
         boolean darkMode = ZaloUi.isDarkMode(context, list);
         boolean vietnamese = ZaloEnv.isVietnamese(Patch.CORE, context);
         View recordings = ZaloUi.row(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings",
             ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null, 49);
         recordings.setOnClickListener(view -> showRecordingSettings(context, darkMode, vietnamese));
-        list.addView(recordings, list.indexOfChild(row) + 1, new LinearLayout.LayoutParams(-1, -2));
+        shortcuts.addView(recordings, new LinearLayout.LayoutParams(-1, -2));
+        list.addView(shortcuts, list.indexOfChild(menu) + 1, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static final class EntryState {
@@ -145,15 +154,46 @@ public final class NezumiSettingsPage {
         if ((features & FEATURE_CUSTOM_FONT) != 0) CustomFont.trackForRestart(context);
         Map<String, Object> restartSnapshot = RestartPrompt.snapshot();
         Dialog page = ZaloUi.page(context, "Pro Setting", darkMode);
+        boolean[] liquidGlassChanged = { false };
         boolean[] discoveryChanged = { false };
         page.setOnDismissListener(dialog -> {
             Runnable rebuildTabs = () -> {
                 if (discoveryChanged[0]) DiscoveryTab.recreateAfterChange(context);
+                else if (liquidGlassChanged[0]) app.template.extension.zalo.navigation.LiquidGlassNav.recreateAfterChange(context);
             };
             if (RestartPrompt.changedSince(restartSnapshot)) RestartPrompt.ask(context, darkMode, rebuildTabs);
             else rebuildTabs.run();
         });
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+
+        if (NezumiLog.hasApplied(Patch.RICH_TEXT_FORMATTING) || NezumiLog.hasApplied(Patch.CUSTOM_APP_ICON)
+                || NezumiLog.hasApplied(Patch.LIQUID_GLASS_NAVIGATION_BAR)) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Thử nghiệm" : "Experiments", darkMode);
+            if (NezumiLog.hasApplied(Patch.RICH_TEXT_FORMATTING)) {
+                ZaloUi.toggleRow(list, context, vietnamese ? "Thanh định dạng văn bản" : "Text formatting toolbar",
+                    "edit_text", prefs.getBoolean(NezumiPrefs.RICH_TEXT, true), darkMode,
+                    (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.RICH_TEXT, checked).apply());
+            }
+            if (NezumiLog.hasApplied(Patch.CUSTOM_APP_ICON)) {
+                list.addView(app.template.extension.zalo.appearance.AppIconPage.settingsRow(context, darkMode, vietnamese));
+            }
+            if (NezumiLog.hasApplied(Patch.LIQUID_GLASS_NAVIGATION_BAR)) {
+                ZaloUi.toggleRow(list, context, vietnamese ? "Thanh điều hướng kính lỏng" : "Liquid glass navigation bar",
+                    "magic_stick", prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true), darkMode, (button, checked) -> {
+                        if (prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true) == checked) return;
+                        prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_NAV, checked).apply();
+                        liquidGlassChanged[0] = true;
+                    });
+                View customize = ZaloUi.row(context, vietnamese ? "Tùy chỉnh kính lỏng" : "Customize liquid glass",
+                    ZaloUi.gearIcon(context), true, darkMode, null);
+                customize.setOnClickListener(view -> {
+                    if (prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true)) {
+                        app.template.extension.zalo.navigation.LiquidGlassDialog.show(context, darkMode, vietnamese, () -> {});
+                    }
+                });
+                list.addView(customize);
+            }
+        }
 
         if ((features & FEATURE_ZELDRIS) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
