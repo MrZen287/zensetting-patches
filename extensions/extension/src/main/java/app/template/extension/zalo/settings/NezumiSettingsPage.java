@@ -382,7 +382,7 @@ public final class NezumiSettingsPage {
                 NezumiLog.setOff(context, checked);
             });
         addRowNote(ZaloUi.rowTitle(off), offLabel, offNote);
-        String exportTitle = vietnamese ? "Xuất log" : "Export log";
+        String exportTitle = vietnamese ? "Xuất log Zen" : "Export Zen log";
         View export = ZaloUi.row(context, exportTitle, ZaloUi.zdsIcon(context, "download", darkMode), true, darkMode, null);
         TextView exportLabel = ZaloUi.rowTitle(export);
         Runnable updateSize = () -> exportLabel.setText(exportTitle + " (" + formatSize(BugLogExport.totalBytes(context)) + ")");

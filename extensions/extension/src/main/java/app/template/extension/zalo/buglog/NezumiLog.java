@@ -375,7 +375,7 @@ public final class NezumiLog {
                     .append(failure.getClass().getSimpleName()).append(")\n");
             }
         }
-        out.append("bundle: Nezumi Patches ").append(bundleVersion()).append('\n');
+        out.append("bundle: Zen ").append(bundleVersion()).append('\n');
         out.append("logging: ").append(off ? "off" : detailed ? "detailed"
             : "errors only (last " + RingBuffer.CAPACITY + " info/warning lines kept in memory)").append('\n');
         out.append("exit-info: ").append(Build.VERSION.SDK_INT >= 30 ? "supported" : "unsupported").append('\n');

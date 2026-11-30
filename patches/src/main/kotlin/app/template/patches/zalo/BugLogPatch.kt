@@ -15,7 +15,7 @@ private const val MAIN_APPLICATION = "Lcom/zing/zalo/MainApplication;"
 @Suppress("unused")
 val bugLogPatch = bytecodePatch(
     name = "Bug log",
-    description = "Adds a Debugging section to Nezumi's Settings with a local log the user can export and share " +
+    description = "Adds a Debugging section to Pro Setting with a local log the user can export and share " +
         "with the developer. Errors, crashes and ANRs are always recorded and named by patch; detailed logging " +
         "and turning the log off completely are options.",
     default = true,
@@ -68,7 +68,7 @@ private fun nezumiBundleVersion(): String = runCatching {
     val loader = BugLogMarker::class.java.classLoader
     loader.getResources("META-INF/MANIFEST.MF").toList().firstNotNullOfOrNull { url ->
         url.openStream().use { stream ->
-            Manifest(stream).mainAttributes.takeIf { it.getValue("Name") == "Nezumi Patches" }?.getValue("Version")
+            Manifest(stream).mainAttributes.takeIf { it.getValue("Name") in setOf("Zensetting Patches", "Zen", "Nezumi Patches") }?.getValue("Version")
         }
     }
 }.getOrNull() ?: "unknown"
