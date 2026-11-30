@@ -4,7 +4,6 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.view.View;
@@ -26,39 +25,103 @@ final class ZenSupport {
         if (qr == null) return;
         View row = app.template.extension.zalo.ui.ZaloUi.row(context, "☕ Mời Zen một ly cà phê",
             null, true, darkMode, null);
-        row.setOnClickListener(view -> show(context, qr));
-        list.addView(row);
+        android.graphics.drawable.GradientDrawable highlight = new android.graphics.drawable.GradientDrawable();
+        highlight.setColor(darkMode ? 0xFF372D23 : 0xFFFFF2DA);
+        int radius = Math.round(12 * context.getResources().getDisplayMetrics().density);
+        highlight.setCornerRadius(radius);
+        highlight.setStroke(1, darkMode ? 0xFF66513A : 0xFFEBD7AF);
+        row.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x227F531A), highlight, null));
+        android.widget.TextView label = app.template.extension.zalo.ui.ZaloUi.rowTitle(row);
+        label.setTextColor(darkMode ? 0xFFFFDEA6 : 0xFF694211);
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        row.setOnClickListener(view -> show(context, qr, darkMode));
+        list.addView(row, 0);
     }
 
-    private static void show(Context context, Bitmap qr) {
+    private static void show(Context context, Bitmap qr, boolean darkMode) {
         ImageView image = new ImageView(context);
-        image.setImageBitmap(qr);
+        // Preserve the QR pixels and its white quiet zone from the supplied image.
+        int left = qr.getWidth() * 82 / 388;
+        int top = qr.getHeight() * 152 / 434;
+        int width = qr.getWidth() * 214 / 388;
+        int height = qr.getHeight() * 212 / 434;
+        Bitmap qrOnly = Bitmap.createBitmap(qr, left, top, width, height);
+        android.graphics.drawable.BitmapDrawable qrDrawable =
+            new android.graphics.drawable.BitmapDrawable(context.getResources(), qrOnly);
+        qrDrawable.setFilterBitmap(false);
+        image.setImageDrawable(qrDrawable);
         image.setAdjustViewBounds(true);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setMaxHeight((int) (context.getResources().getDisplayMetrics().heightPixels * 0.55f));
         image.setContentDescription("QR Techcombank. TRAN QUY TRONG. " + ACCOUNT);
-        AlertDialog dialog = new AlertDialog.Builder(context)
+        android.widget.LinearLayout content = new android.widget.LinearLayout(context);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);
+        content.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        int dp = Math.round(16 * context.getResources().getDisplayMetrics().density);
+        content.setPadding(dp, dp / 2, dp, dp);
+        int qrSize = Math.min(dp * 14, (int) (context.getResources().getDisplayMetrics().widthPixels * 0.60f));
+        content.addView(image, new android.widget.LinearLayout.LayoutParams(qrSize, qrSize));
+        addDetail(content, "TRAN QUY TRONG", 17, darkMode ? 0xFFF5F0E8 : 0xFF24211D, true, dp / 2);
+        addDetail(content, "Techcombank", 14, darkMode ? 0xFFF0AA9D : 0xFFAE2929, false, dp / 4);
+        addDetail(content, "3533 3333 333", 16, darkMode ? 0xFFF5F0E8 : 0xFF24211D, true, dp / 4);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(context);
+        scroll.addView(content);
+        AlertDialog dialog = new AlertDialog.Builder(context, darkMode
+            ? android.R.style.Theme_Material_Dialog_Alert
+            : android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle("Mời Zen một ly cà phê")
-            .setView(image)
+            .setView(scroll)
             .setNeutralButton("Sao chép STK", null)
             .setNegativeButton("Đóng", null)
-            .setPositiveButton("Chuyển khoản", null)
+            .setPositiveButton("Lưu QR", null)
             .create();
         dialog.setOnShowListener(ignored -> {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> copyAccount(context));
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                copyAccount(context);
-                Intent bank = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_LAUNCHER);
-                bank.getSelector().setPackage("vn.com.techcombank.bb.app");
-                try {
-                    context.startActivity(bank);
-                } catch (RuntimeException unavailable) {
-                    Toast.makeText(context, "Mở app ngân hàng của bạn để quét QR hoặc dán số tài khoản.",
-                        Toast.LENGTH_LONG).show();
-                }
-            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> saveQr(context, qrOnly));
         });
         dialog.show();
+    }
+
+    private static void addDetail(android.widget.LinearLayout content, String value, int size,
+                                  int color, boolean bold, int gap) {
+        android.widget.TextView text = new android.widget.TextView(content.getContext());
+        text.setText(value);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setGravity(android.view.Gravity.CENTER);
+        if (bold) text.setTypeface(null, android.graphics.Typeface.BOLD);
+        android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = gap;
+        content.addView(text, params);
+    }
+
+    private static void saveQr(Context context, Bitmap qr) {
+        android.content.ContentResolver resolver = context.getContentResolver();
+        android.content.ContentValues values = new android.content.ContentValues();
+        values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "Zen-Techcombank-QR.png");
+        values.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+        values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Zen");
+        values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+        android.net.Uri saved = null;
+        try {
+            saved = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (saved == null) throw new java.io.IOException("No image destination");
+            try (java.io.OutputStream output = resolver.openOutputStream(saved)) {
+                if (output == null || !qr.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    throw new java.io.IOException("QR save failed");
+                }
+            }
+            values.clear();
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+            if (resolver.update(saved, values, null, null) != 1) throw new java.io.IOException("QR publish failed");
+            Toast.makeText(context, "Đã lưu QR vào Ảnh · Zen", Toast.LENGTH_SHORT).show();
+        } catch (java.io.IOException | RuntimeException failure) {
+            if (saved != null) {
+                try { resolver.delete(saved, null, null); } catch (RuntimeException ignored) { }
+            }
+            Toast.makeText(context, "Không lưu được mã QR", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static void copyAccount(Context context) {
