@@ -508,7 +508,7 @@
     },
     {
       "name": "Tab hội thoại tùy chọn",
-      "description": "Thêm tối đa 8 tab hội thoại có màu riêng và số tin chưa đọc. Nhấn giữ hội thoại để chuyển tab, hoặc nhấn giữ tab để đổi tên và sắp xếp bằng kéo thả.",
+      "description": "Ghim tab Tất cả để xem mọi hội thoại theo màu nhóm. Tạo tối đa 8 tab tùy chỉnh, có huy hiệu đỏ báo tin chưa đọc riêng và tổng số ở Tất cả. Nhấn giữ tab để đổi tên, kéo thả sắp xếp hoặc chọn xóa nhiều tab. Nhấn giữ hội thoại rồi chọn Chuyển sang tab… để mở bảng thư mục trượt bên phải và chuyển ngay khi chạm tên tab. Chạm ngoài để lùi từng tầng. Thanh tab và các bảng chọn dùng kính nhẹ theo chế độ sáng hoặc tối. Bấm tab để hiện sao vàng trong 3 giây. Khi bật tính năng, ẩn tab Khác, mục Chuyển sang Khác và nút phễu. Bật hoặc tắt trong Pro Setting → Hội thoại, rồi khởi động lại Zalo.",
       "default": true,
       "category": null,
       "compatiblePackages": [
