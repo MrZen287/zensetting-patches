@@ -48,40 +48,40 @@ private val appIconCompatibility = Compatibility(
 private val customForegroundOption = imageOption(
     key = "customForeground",
     default = null,
-    title = "Custom icon: foreground",
-    description = "Adaptive icon foreground layer, 432x432 (108dp at xxxhdpi). Keep the art inside the centre 288x288.",
+    title = "Biểu tượng tùy chỉnh · Lớp trước",
+    description = "Ảnh lớp trước 432 × 432. Đặt hình chính trong vùng giữa 288 × 288.",
     required = false,
     recommendedSize = ImageSize(432, 432),
 )
 private val customMonochromeOption = imageOption(
     key = "customMonochrome",
     default = null,
-    title = "Custom icon: monochrome",
-    description = "Themed-icon silhouette (Android 13+), 432x432, white on transparent.",
+    title = "Biểu tượng tùy chỉnh · Đơn sắc",
+    description = "Ảnh đơn sắc cho Android 13 trở lên, 432 × 432, hình trắng trên nền trong suốt.",
     required = false,
     recommendedSize = ImageSize(432, 432),
 )
 private val customNotificationOption = imageOption(
     key = "customNotification",
     default = null,
-    title = "Custom icon: notification",
-    description = "Status-bar notification icon, 96x96, white on transparent.",
+    title = "Biểu tượng tùy chỉnh · Thông báo",
+    description = "Biểu tượng thanh trạng thái 96 × 96, hình trắng trên nền trong suốt.",
     required = false,
     recommendedSize = ImageSize(96, 96),
 )
 private val customBackgroundImageOption = imageOption(
     key = "customBackgroundImage",
     default = null,
-    title = "Custom icon: background image",
-    description = "Adaptive icon background layer, 432x432. Set this or the background color, not both.",
+    title = "Biểu tượng tùy chỉnh · Ảnh nền",
+    description = "Ảnh nền 432 × 432. Chọn một trong hai tùy chọn ảnh nền hoặc màu nền.",
     required = false,
     recommendedSize = ImageSize(432, 432),
 )
 private val customBackgroundColorOption = colorOption(
     key = "customBackgroundColor",
     default = null,
-    title = "Custom icon: background color",
-    description = "Solid adaptive icon background. Set this or the background image, not both.",
+    title = "Biểu tượng tùy chỉnh · Màu nền",
+    description = "Màu nền đồng nhất. Chọn một trong hai tùy chọn màu nền hoặc ảnh nền.",
     required = false,
 )
 

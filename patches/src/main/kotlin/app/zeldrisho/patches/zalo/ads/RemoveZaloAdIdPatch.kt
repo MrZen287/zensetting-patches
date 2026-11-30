@@ -16,8 +16,8 @@ import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO
  */
 @Suppress("unused")
 val removeZaloAdIdPatch = resourcePatch(
-    name = "Remove AD_ID permission",
-    description = "Removes Zalo's advertising ID permissions. Messaging is unaffected.",
+    name = "Bỏ quyền mã quảng cáo",
+    description = "Xóa quyền truy cập mã quảng cáo Android.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_ZALO)

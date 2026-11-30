@@ -201,8 +201,8 @@ private val disableCrashlyticsManifestPatch = resourcePatch {
 
 @Suppress("unused")
 val disableZaloTelemetryPatch = bytecodePatch(
-    name = "Disable telemetry and crash reporting",
-    description = "Stops selected Zalo analytics and crash reporting. Messaging is unaffected.",
+    name = "Tắt thu thập dữ liệu chẩn đoán",
+    description = "Tắt gửi dữ liệu đo lường và báo cáo lỗi tự động.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_ZALO)
