@@ -29,6 +29,8 @@ import java.util.UUID;
 
 public final class RecordingLibrary {
     private static final String TAG = "zensetting_recordings";
+    private static final java.util.concurrent.ExecutorService IO =
+        java.util.concurrent.Executors.newSingleThreadExecutor();
     private RecordingLibrary() {}
 
     static String prefix(String peerId) {
@@ -88,7 +90,7 @@ public final class RecordingLibrary {
             this.title = incoming || outgoing ? title.substring(incoming ? 4 : 5) : title;
             java.util.regex.Matcher legacy = java.util.regex.Pattern
                 .compile("_(in|out)_\\d{8}_\\d{6}(?: \\(\\d+\\))?\\.(?:m4a|wav)$", java.util.regex.Pattern.CASE_INSENSITIVE)
-                .matcher(title);
+                .matcher(title.replaceFirst("-legacy-\\d+(?=\\.)", ""));
             direction = incoming ? "IN" : outgoing ? "OUT" :
                 legacy.find() ? legacy.group(1).toUpperCase(java.util.Locale.ROOT) : "";
             this.added = added;
@@ -111,6 +113,23 @@ public final class RecordingLibrary {
                 }
             }
         }
+        java.io.File[] privateFiles = RecordingSaver.privateDirectory(context).listFiles(
+            (dir, name) -> name.startsWith(key) && (name.endsWith(".m4a") || name.endsWith(".wav")));
+        if (privateFiles != null) for (java.io.File file : privateFiles) {
+            long duration = -1;
+            android.media.MediaMetadataRetriever info = new android.media.MediaMetadataRetriever();
+            try {
+                info.setDataSource(file.getAbsolutePath());
+                duration = Long.parseLong(info.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));
+            } catch (RuntimeException ignored) {
+                // The inline player can still report failures for unreadable recordings.
+            } finally {
+                try { info.release(); } catch (Exception ignored) { }
+            }
+            rows.add(new Recording(Uri.fromFile(file), displayName(file.getName(), key),
+                file.lastModified() / 1000, duration));
+        }
+        rows.sort(java.util.Comparator.comparingLong((Recording row) -> row.added).reversed());
         return rows;
     }
 
@@ -134,8 +153,22 @@ public final class RecordingLibrary {
 
     private static void open(Activity activity, String key) {
         RecordingRetention.check(activity);
+        IO.execute(() -> {
+            try {
+                List<Recording> rows = query(activity, key);
+                activity.runOnUiThread(() -> {
+                    if (!activity.isFinishing() && !activity.isDestroyed()) show(activity, key, rows);
+                });
+            } catch (RuntimeException failure) {
+                NezumiLog.w(Patch.CALL_RECORDING, TAG, "Cannot read recordings", failure);
+                activity.runOnUiThread(() -> Toast.makeText(activity, "Không đọc được bản ghi",
+                    Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    private static void show(Activity activity, String key, List<Recording> rows) {
         try {
-            List<Recording> rows = query(activity, key);
             boolean dark = (activity.getResources().getConfiguration().uiMode & 0x30) == 0x20;
             int text = dark ? 0xFFE8EFFA : 0xFF14243C;
             int muted = dark ? 0xFFAABAD1 : 0xFF526782;
@@ -422,7 +455,8 @@ public final class RecordingLibrary {
             date = label;
             try {
                 player = new MediaPlayer();
-                player.setDataSource(activity, recording.uri);
+                if ("file".equals(recording.uri.getScheme())) player.setDataSource(recording.uri.getPath());
+                else player.setDataSource(activity, recording.uri);
                 player.setOnPreparedListener(ready -> {
                     if (ready != player) return;
                     prepared = true;
@@ -589,6 +623,10 @@ public final class RecordingLibrary {
                 int failed = 0;
                 for (Recording row : rows) {
                     try {
+                        if ("file".equals(row.uri.getScheme())) {
+                            if (!new java.io.File(row.uri.getPath()).delete()) failed++;
+                            continue;
+                        }
                         if (activity.getContentResolver().delete(row.uri,
                                 "relative_path = ? AND _display_name LIKE ?",
                                 new String[] {RecordingSaver.RELATIVE_PATH + "/", key + "%"}) != 1) failed++;

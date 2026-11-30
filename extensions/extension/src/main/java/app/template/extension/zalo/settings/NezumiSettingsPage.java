@@ -20,7 +20,6 @@ import app.template.extension.zalo.appearance.CustomFont;
 import app.template.extension.zalo.buglog.BugLogExport;
 import app.template.extension.zalo.buglog.NezumiLog;
 import app.template.extension.zalo.buglog.Patch;
-import app.template.extension.zalo.call.CallRecorder;
 import app.template.extension.zalo.chat.OnlineStatus;
 import app.template.extension.zalo.messages.MessagesTab;
 import app.template.extension.zalo.messages.OfficialAccounts;
@@ -337,7 +336,7 @@ public final class NezumiSettingsPage {
             vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
             prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,
             (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
-        View folder = ZaloUi.row(context, vietnamese ? "Mở thư mục bản ghi" : "Open recordings folder",
+        View folder = ZaloUi.row(context, vietnamese ? "Chuyển bản ghi vào bộ nhớ riêng" : "Move recordings to private storage",
             ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
         View filename = ZaloUi.row(context, vietnamese ? "Mẫu tên file" : "Filename template",
             ZaloUi.zdsIcon(context, "edit", darkMode), true, darkMode, null);
@@ -358,7 +357,10 @@ public final class NezumiSettingsPage {
                 .show();
         });
         list.addView(filename);
-        folder.setOnClickListener(view -> CallRecorder.openFolder(context));
+        folder.setOnClickListener(view -> {
+            android.app.Activity activity = ZaloEnv.activityOf(context);
+            if (activity != null) app.template.extension.zalo.call.RecordingMigration.confirm(activity);
+        });
         list.addView(folder);
         page.show();
         page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
