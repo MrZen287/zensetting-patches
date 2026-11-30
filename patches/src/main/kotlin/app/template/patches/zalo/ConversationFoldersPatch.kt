@@ -52,6 +52,9 @@ val conversationFoldersPatch = bytecodePatch(
             invoke-static {p0, p1}, $FOLDERS->filterRows(Ljava/lang/Object;Ljava/util/List;)Ljava/util/List;
             move-result-object p1
         """.trimIndent())
+        val row = mutableClassDefBy("Lcom/zing/zalo/ui/moduleview/message/NormalMsgModuleView;")
+            .methods.single { it.name == "R" && it.parameterTypes == listOf("Lpup;", "Z") }
+        row.addInstruction(0, "invoke-static/range {p0 .. p1}, $FOLDERS->bindFolderColor(Landroid/view/View;Ljava/lang/Object;)V")
         val tabs = FoldersTabSetup.matchAll(1..1).single().method
         val setup = checkNotNull(tabs.implementation).instructions.toList()
         val listener = setup.indices.single {
