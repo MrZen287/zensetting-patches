@@ -77,7 +77,7 @@ public final class ConversationFolders {
             all.setMinWidth(0);
             all.setPadding(dp(context, 7), 0, dp(context, 7), 0);
             all.setTextSize(13);
-            all.setBackground(rounded(context, 0xFF0068FF, 8));
+
             all.setOnClickListener(view -> {
                 all.sparkle();
                 selectFolder(screen, ALL);
@@ -115,6 +115,8 @@ public final class ConversationFolders {
             container.setLayoutParams(placement);
             bar.setVisibility(View.INVISIBLE);
             compactFilter(screen, strip);
+            strip.setTranslationZ(Math.max(strip.getTranslationZ(), dp(context, 2)));
+
 
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
     }
@@ -180,17 +182,19 @@ public final class ConversationFolders {
             final int folder = index;
             LinearLayout row = new LinearLayout(activity);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setBackground(rounded(activity, BACKGROUNDS[colorIndex(prefs, folder)], 10));
+            boolean dark = ZaloUi.isDarkMode(activity);
+            int color = colorIndex(prefs, folder);
+            row.setBackground(frostedGlass(activity, UNDERLINES[color], selected.contains(folder), dark, false));
             TextView label = new TextView(activity);
             label.setText(name(prefs, folder));
             label.setTextSize(15);
-            label.setTextColor(0xFF22334A);
+            label.setTextColor(dark ? BACKGROUNDS[color] : 0xFF22334A);
             label.setSingleLine(true);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             label.setPadding(dp(activity, 12), 0, 0, 0);
             TextView handle = new TextView(activity);
             handle.setText("☰");
-            handle.setTextColor(0xFF354457);
+            handle.setTextColor(dark ? 0xFFDCE9FA : 0xFF354457);
             handle.setTextSize(22);
             handle.setGravity(android.view.Gravity.CENTER);
             handle.setContentDescription("Kéo để sắp xếp " + name(prefs, folder));
@@ -320,11 +324,6 @@ public final class ConversationFolders {
             tab.setTextColor(0xFF22334A);
             tab.setText(name(prefs, folder));
             tab.setTag(folder + 2);
-            android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
-            background.setColor(BACKGROUNDS[colorIndex(prefs, folder)]);
-            background.setCornerRadius(8 * density);
-            tab.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x22000000), background, null));
             tab.setOnClickListener(view -> {
                 Activity activity = ZaloEnv.activityOf(context);
                 if (activity != null && !activity.isFinishing()) {
@@ -379,7 +378,9 @@ public final class ConversationFolders {
             } catch (ReflectiveOperationException | RuntimeException ignored) { }
         });
         bindManage(tab, prefs(context), index == 0 ? -3 : -4, () -> populateTabs(context, screen, prefs(context), tabs));
-        tabs.addView(tab, new LinearLayout.LayoutParams(-2, -1));
+        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -1);
+        placement.setMargins(dp(context, 2), dp(context, 5), dp(context, 2), dp(context, 5));
+        tabs.addView(tab, placement);
     }
 
     private static void updateTabSelection(Object screen, LinearLayout tabs) {
@@ -400,6 +401,7 @@ public final class ConversationFolders {
             int key = (Integer) tab.getTag();
             boolean active = key == selected;
             tab.setSelected(active);
+            ((FolderTab) tab).applyFrost(key, active, dark);
             if (active) {
                 int color = key == ALL ? 0xFFFFFFFF : key < 2 ? (dark ? 0xFF83BFFF : 0xFF0058BC) : UNDERLINES[colorIndex(prefs(tabs.getContext()), key - 2)];
                 android.graphics.drawable.LayerDrawable underline = new android.graphics.drawable.LayerDrawable(
@@ -413,6 +415,7 @@ public final class ConversationFolders {
             }
             tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             if (key == ALL) tab.setTextColor(0xFFFFFFFF);
+            else if (key >= 2) tab.setTextColor(dark ? BACKGROUNDS[colorIndex(prefs(tabs.getContext()), key - 2)] : 0xFF22334A);
             else if (key < 2) tab.setTextColor(active ? (dark ? 0xFF83BFFF : 0xFF0058BC)
                 : (dark ? 0xFFE3E9F2 : 0xFF354457));
         }
@@ -898,6 +901,32 @@ public final class ConversationFolders {
         }
     }
 
+    private static android.graphics.drawable.Drawable frostedGlass(
+            Context context, int color, boolean selected, boolean dark, boolean brightBlue) {
+        int rgb = color & 0x00FFFFFF;
+        int[] shade;
+        if (brightBlue) {
+            shade = new int[] {0xFF0060E2, 0xFF0052CA, 0xFA0049B9};
+        } else if (dark) {
+            shade = new int[] {0x46FFFFFF, 0x55000000 | rgb, (selected ? 0xAA000000 : 0x79000000) | rgb};
+        } else {
+            shade = new int[] {0xEEFFFFFF, 0x29000000 | rgb, (selected ? 0x59000000 : 0x42000000) | rgb};
+        }
+        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, shade);
+        glass.setCornerRadius(dp(context, 24));
+        glass.setStroke(dp(context, 1), (dark || brightBlue) ? 0x60FFFFFF : 0x49000000 | rgb);
+
+        GradientDrawable sheen = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] {brightBlue ? 0x34FFFFFF : 0x42FFFFFF, 0x00FFFFFF, 0x00FFFFFF});
+        sheen.setCornerRadius(dp(context, 23));
+        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[] {glass, sheen});
+        layers.setLayerInset(1, dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1));
+        return new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(dark || brightBlue ? 0x26FFFFFF : 0x19000000),
+            layers, null);
+    }
+
     private static final class FolderTab extends Button {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private String badge = "";
@@ -906,6 +935,13 @@ public final class ConversationFolders {
         private final android.graphics.Path star = new android.graphics.Path();
 
         FolderTab(Context context) { super(context, null, android.R.attr.borderlessButtonStyle); }
+
+        void applyFrost(int key, boolean selected, boolean dark) {
+            Context context = getContext();
+            int color = key == ALL ? 0xFF0068FF : key < 2 ? 0xFF53647A
+                : UNDERLINES[colorIndex(prefs(context), key - 2)];
+            setBackground(frostedGlass(context, color, selected, dark, key == ALL));
+        }
 
         void setUnread(int unread) {
             String value = unread == 0 ? "" : unread > 99 ? "99+" : Integer.toString(unread);
@@ -1002,9 +1038,12 @@ public final class ConversationFolders {
             final android.graphics.Paint paint = new android.graphics.Paint();
             @Override public void draw(android.graphics.Canvas canvas) {
                 paint.setColor((color & 0x00FFFFFF) | 0x11000000);
+                int state = canvas.save();
+                canvas.clipRect(0, 0, row.getWidth(), row.getHeight());
                 canvas.drawRect(0, 0, row.getWidth(), row.getHeight(), paint);
                 paint.setColor(color);
                 canvas.drawRect(0, 0, dp(row.getContext(), 3), row.getHeight(), paint);
+                canvas.restoreToCount(state);
             }
             @Override public void setAlpha(int alpha) {}
             @Override public void setColorFilter(android.graphics.ColorFilter filter) {}
