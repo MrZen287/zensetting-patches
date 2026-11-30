@@ -112,6 +112,12 @@ public final class NezumiSettingsPage {
         menuParams.weight = 1;
         menu.setLayoutParams(menuParams);
         list.addView(row, list.indexOfChild(menu) + 1, new LinearLayout.LayoutParams(-1, -2));
+        boolean darkMode = ZaloUi.isDarkMode(context, list);
+        boolean vietnamese = ZaloEnv.isVietnamese(Patch.CORE, context);
+        View recordings = ZaloUi.row(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings",
+            ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null, 49);
+        recordings.setOnClickListener(view -> showRecordingSettings(context, darkMode, vietnamese));
+        list.addView(recordings, list.indexOfChild(row) + 1, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static final class EntryState {
@@ -292,43 +298,6 @@ public final class NezumiSettingsPage {
                 .show());
             list.addView(color);
         }
-        if ((features & FEATURE_CALL_RECORDING) != 0) {
-            View retention = ZaloUi.row(context,
-                "Tự xóa bản ghi · " + app.template.extension.zalo.call.RecordingRetention.label(context),
-                ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null);
-            retention.setOnClickListener(view -> {
-                android.app.Activity activity = ZaloEnv.activityOf(context);
-                if (activity != null) app.template.extension.zalo.call.RecordingRetention.choose(activity);
-            });
-            list.addView(retention);
-            ZaloUi.toggleRow(list, context,
-                vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
-                prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,
-                (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
-            View folder = ZaloUi.row(context, vietnamese ? "Mở thư mục bản ghi" : "Open recordings folder",
-                ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
-            View filename = ZaloUi.row(context, vietnamese ? "Mẫu tên file" : "Filename template",
-                ZaloUi.zdsIcon(context, "edit", darkMode), true, darkMode, null);
-            filename.setOnClickListener(view -> {
-                android.widget.EditText input = new android.widget.EditText(context);
-                input.setSingleLine(true);
-                input.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
-                input.setText(prefs.getString("recording_filename_template", "{name}_{direction}_{date}"));
-                new android.app.AlertDialog.Builder(context)
-                    .setTitle(vietnamese ? "Mẫu tên file ghi âm" : "Recording filename template")
-                    .setMessage("{name} · " + (vietnamese ? "tên liên hệ" : "contact name") + "\n{direction} · in/out\n{date} · yyyyMMdd_HHmmss")
-                    .setView(input)
-                    .setNegativeButton(vietnamese ? "Hủy" : "Cancel", null)
-                    .setNeutralButton(vietnamese ? "Mặc định" : "Reset",
-                        (dialog, which) -> prefs.edit().remove("recording_filename_template").apply())
-                    .setPositiveButton(vietnamese ? "Lưu" : "Save", (dialog, which) ->
-                        prefs.edit().putString("recording_filename_template", input.getText().toString().trim()).apply())
-                    .show();
-            });
-            list.addView(filename);
-            folder.setOnClickListener(view -> CallRecorder.openFolder(context));
-            list.addView(folder);
-        }
         if ((features & FEATURE_CALL_BACKGROUND) != 0) {
             String callBackgroundLabel = vietnamese ? "Nền đen cho màn hình cuộc gọi" : "True-black call screen";
             String callBackgroundNote = vietnamese ? "Chỉ áp dụng khi dùng giao diện tối" : "Dark theme only";
@@ -341,6 +310,56 @@ public final class NezumiSettingsPage {
             addBugLogRows(list, context, darkMode, vietnamese);
         }
         ZaloUi.trimGroupDividers(list);
+        page.show();
+        page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    private static void showRecordingSettings(Context context, boolean darkMode, boolean vietnamese) {
+        Dialog page = ZaloUi.page(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings", darkMode);
+        LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+        SharedPreferences prefs = NezumiPrefs.of(context);
+        View library = ZaloUi.row(context, vietnamese ? "Xem tất cả bản ghi" : "View all recordings",
+            ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
+        library.setOnClickListener(view -> {
+            android.app.Activity activity = ZaloEnv.activityOf(context);
+            if (activity != null) app.template.extension.zalo.call.RecordingLibrary.openAll(activity);
+        });
+        list.addView(library);
+        View retention = ZaloUi.row(context,
+            "Tự xóa bản ghi · " + app.template.extension.zalo.call.RecordingRetention.label(context),
+            ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null);
+        retention.setOnClickListener(view -> {
+            android.app.Activity activity = ZaloEnv.activityOf(context);
+            if (activity != null) app.template.extension.zalo.call.RecordingRetention.choose(activity);
+        });
+        list.addView(retention);
+        ZaloUi.toggleRow(list, context,
+            vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
+            prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,
+            (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
+        View folder = ZaloUi.row(context, vietnamese ? "Mở thư mục bản ghi" : "Open recordings folder",
+            ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
+        View filename = ZaloUi.row(context, vietnamese ? "Mẫu tên file" : "Filename template",
+            ZaloUi.zdsIcon(context, "edit", darkMode), true, darkMode, null);
+        filename.setOnClickListener(view -> {
+            android.widget.EditText input = new android.widget.EditText(context);
+            input.setSingleLine(true);
+            input.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
+            input.setText(prefs.getString("recording_filename_template", "{name}_{direction}_{date}"));
+            new android.app.AlertDialog.Builder(context)
+                .setTitle(vietnamese ? "Mẫu tên file ghi âm" : "Recording filename template")
+                .setMessage("{name} · " + (vietnamese ? "tên liên hệ" : "contact name") + "\n{direction} · in/out\n{date} · yyyyMMdd_HHmmss")
+                .setView(input)
+                .setNegativeButton(vietnamese ? "Hủy" : "Cancel", null)
+                .setNeutralButton(vietnamese ? "Mặc định" : "Reset",
+                    (dialog, which) -> prefs.edit().remove("recording_filename_template").apply())
+                .setPositiveButton(vietnamese ? "Lưu" : "Save", (dialog, which) ->
+                    prefs.edit().putString("recording_filename_template", input.getText().toString().trim()).apply())
+                .show();
+        });
+        list.addView(filename);
+        folder.setOnClickListener(view -> CallRecorder.openFolder(context));
+        list.addView(folder);
         page.show();
         page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
     }

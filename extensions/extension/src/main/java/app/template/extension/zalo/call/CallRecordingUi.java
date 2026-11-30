@@ -13,12 +13,6 @@ public final class CallRecordingUi {
         if (!(view instanceof ImageView)) return;
         ImageView logo = (ImageView) view;
         View parent = logo.getParent() instanceof View ? (View) logo.getParent() : logo;
-        boolean manual = !app.template.extension.zalo.settings.NezumiPrefs.of(logo.getContext())
-            .getBoolean(app.template.extension.zalo.settings.NezumiPrefs.AUTO_CALL_RECORDING, true);
-        if (manual && !logo.hasOnClickListeners()) {
-            logo.setContentDescription("Zalo. Chạm để bắt đầu ghi âm");
-            logo.setOnClickListener(clicked -> CallRecorder.startFromLogo(clicked.getContext()));
-        }
         GradientDrawable glow = new GradientDrawable();
         glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         glow.setColors(new int[] {0x70FF3548, 0x00FF3548});

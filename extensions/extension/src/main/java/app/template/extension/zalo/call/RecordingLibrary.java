@@ -107,7 +107,7 @@ public final class RecordingLibrary {
                 String name = cursor.getString(1);
                 if (name != null && name.startsWith(key)) {
                     rows.add(new Recording(ContentUris.withAppendedId(collection, cursor.getLong(0)),
-                        name.substring(key.length()), cursor.getLong(2), cursor.getLong(3)));
+                        displayName(name, key), cursor.getLong(2), cursor.getLong(3)));
                 }
             }
         }
@@ -122,6 +122,14 @@ public final class RecordingLibrary {
 
     private static int dp(Context context, int size) {
         return Math.round(size * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static String displayName(String name, String key) {
+        return key.isEmpty() ? name.replaceFirst("^ZC-[0-9a-fA-F-]{36}-", "") : name.substring(key.length());
+    }
+
+    public static void openAll(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 29 && !activity.isFinishing()) open(activity, "");
     }
 
     private static void open(Activity activity, String key) {
@@ -227,18 +235,44 @@ public final class RecordingLibrary {
                 details.setOrientation(LinearLayout.VERTICAL);
                 String date = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm", row.added * 1000).toString();
                 TextView dateView = new TextView(activity);
-                dateView.setText(row.direction.isEmpty() ? date : date + "  " + row.direction);
+                dateView.setText(date);
                 dateView.setTextColor(text);
                 dateView.setTextSize(14);
-                details.addView(dateView);
+                boolean incoming = "IN".equals(row.direction);
+                boolean knownDirection = !row.direction.isEmpty();
+                int directionColor = incoming ? (dark ? 0xFFFF8791 : 0xFFB91F39)
+                    : knownDirection ? (dark ? 0xFF91C9FF : 0xFF155BC4) : muted;
+                LinearLayout dateLine = new LinearLayout(activity);
+                dateLine.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                dateLine.addView(dateView);
+                if (knownDirection) {
+                    TextView badge = new TextView(activity);
+                    badge.setText(row.direction);
+                    badge.setContentDescription(incoming ? "Cuộc gọi đến" : "Cuộc gọi đi");
+                    badge.setTextColor(directionColor);
+                    badge.setTextSize(11);
+                    badge.setTypeface(null, android.graphics.Typeface.BOLD);
+                    badge.setPadding(dp(activity, 5), dp(activity, 2), dp(activity, 5), dp(activity, 2));
+                    android.graphics.drawable.GradientDrawable badgeBackground =
+                        new android.graphics.drawable.GradientDrawable();
+                    badgeBackground.setCornerRadius(dp(activity, 5));
+                    badgeBackground.setColor(incoming ? (dark ? 0xFF49272F : 0xFFFCE3E8)
+                        : (dark ? 0xFF223C5A : 0xFFE0EDFF));
+                    badge.setBackground(badgeBackground);
+                    LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(-2, -2);
+                    badgeParams.setMarginStart(dp(activity, 6));
+                    dateLine.addView(badge, badgeParams);
+                }
+                details.addView(dateLine);
                 TextView duration = new TextView(activity);
                 duration.setText(durationText(row.duration));
-                duration.setTextColor(red);
+                duration.setTextColor(directionColor);
+                duration.setTypeface(null, android.graphics.Typeface.BOLD);
                 duration.setTextSize(13);
                 LinearLayout subline = new LinearLayout(activity);
                 subline.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 subline.addView(duration);
-                Wave wave = new Wave(activity, dark);
+                Wave wave = new Wave(activity, directionColor);
                 wave.setVisibility(View.INVISIBLE);
                 android.widget.FrameLayout scrubber = new android.widget.FrameLayout(activity);
                 scrubber.addView(wave, new android.widget.FrameLayout.LayoutParams(-1, dp(activity, 16),
@@ -252,8 +286,7 @@ public final class RecordingLibrary {
                 android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable();
                 thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                 thumb.setSize(thumbSize, thumbSize);
-                thumb.setColor("IN".equals(row.direction) ? (dark ? 0xFFFF8791 : 0xFFC91E3B) :
-                    "OUT".equals(row.direction) ? (dark ? 0xFF91C9FF : 0xFF0068DF) : muted);
+                thumb.setColor(directionColor);
                 seek.setThumb(thumb);
                 seek.setThumbOffset(thumbSize / 2);
                 seek.setPaddingRelative(thumbSize / 2, 0, thumbSize / 2, 0);
@@ -506,9 +539,9 @@ public final class RecordingLibrary {
         private final android.graphics.Path path = new android.graphics.Path();
         private final float[] peaks = new float[16];
 
-        Wave(Context context, boolean dark) {
+        Wave(Context context, int color) {
             super(context);
-            paint.setColor(dark ? 0xFF91C9FF : 0xFF0068DF);
+            paint.setColor(color);
             paint.setStyle(android.graphics.Paint.Style.STROKE);
             paint.setStrokeWidth(dp(context, 2));
             paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
