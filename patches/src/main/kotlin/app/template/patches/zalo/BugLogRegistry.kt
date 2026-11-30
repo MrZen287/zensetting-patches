@@ -51,6 +51,7 @@ internal object PatchId {
     const val HIDE_READ_RECEIPTS = "hide-read-receipts"
     const val HIDE_TEXT_TYPING = "hide-text-typing"
     const val KEEP_RECALLED_MESSAGES = "keep-recalled-messages"
+    const val LIQUID_GLASS_NAVIGATION_BAR = "liquid-glass-navigation-bar"
     const val MARK_AS_READ_FROM_NOTIFICATIONS = "mark-as-read-from-notifications"
     const val NATIVE_SIGNATURE_FIX = "native-signature-fix"
     const val OPEN_LINKS_IN_EXTERNAL_BROWSER = "open-links-in-external-browser"
