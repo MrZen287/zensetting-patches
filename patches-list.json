@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "patches": [
     {
       "name": "Biểu tượng tìm kiếm lấp lánh",
@@ -192,7 +192,7 @@
     },
     {
       "name": "Ghi âm cuộc gọi",
-      "description": "Tự ghi âm cuộc gọi 1–1 và mở bản ghi từ hội thoại. Có trong Nezumi Patches.",
+      "description": "Bật công tắc để tự ghi hoặc tắt để dùng nút tròn trên màn gọi. Bấm nút để bắt đầu hoặc dừng ghi thủ công. Sóng đỏ lan trong 3 giây khi bắt đầu. Mở bản ghi từ hội thoại. Có trong Nezumi Patches.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -378,7 +378,7 @@
     },
     {
       "name": "Mời Zen một ly cà phê",
-      "description": "Thêm mã QR ủng hộ vào Pro Setting.",
+      "description": "Ghim lối mở mã QR ủng hộ dưới tiêu đề của Pro Setting và Cài đặt ghi âm.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -508,7 +508,7 @@
     },
     {
       "name": "Tab hội thoại tùy chọn",
-      "description": "Ghim tab Tất cả để xem mọi hội thoại theo màu nhóm. Tạo tối đa 8 tab tùy chỉnh, có huy hiệu đỏ báo tin chưa đọc riêng và tổng số ở Tất cả. Nhấn giữ tab để đổi tên, kéo thả sắp xếp hoặc chọn xóa nhiều tab. Nhấn giữ hội thoại rồi chọn Chuyển sang tab… để mở bảng thư mục trượt bên phải và chuyển ngay khi chạm tên tab. Chạm ngoài để lùi từng tầng. Thanh tab và các bảng chọn dùng kính nhẹ theo chế độ sáng hoặc tối. Bấm tab để hiện sao vàng trong 3 giây. Khi bật tính năng, ẩn tab Khác, mục Chuyển sang Khác và nút phễu. Bật hoặc tắt trong Pro Setting → Hội thoại, rồi khởi động lại Zalo.",
+      "description": "Ghim tab Tất cả để xem mọi hội thoại theo màu nhóm. Tạo tối đa 8 tab tùy chỉnh, có huy hiệu đỏ báo tin chưa đọc riêng và tổng số ở Tất cả. Nhấn giữ tab để đổi tên, kéo thả sắp xếp hoặc chọn xóa nhiều tab. Nhấn giữ hội thoại rồi chọn Chuyển sang tab… để mở bảng thư mục trượt bên phải và chuyển ngay khi chạm tên tab. Chạm ngoài để lùi từng tầng. Thanh tab và các bảng chọn dùng kính nhẹ theo chế độ sáng hoặc tối. Bấm tab để hiện sao vàng trong 3 giây. Khi bật tính năng, ẩn tab Khác, mục Chuyển sang Khác và nút phễu. Bật hoặc tắt trong Pro Setting → Hội thoại, rồi khởi động lại Zalo. Mở màn Tin nhắn mặc định ở tab Tất cả.",
       "default": true,
       "category": null,
       "compatiblePackages": [

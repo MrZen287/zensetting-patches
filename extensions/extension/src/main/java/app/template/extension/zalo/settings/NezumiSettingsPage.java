@@ -198,7 +198,7 @@ public final class NezumiSettingsPage {
 
         if ((features & FEATURE_ZELDRIS) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
-            app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list);
+            app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list, (features & FEATURE_DISCOVERY) != 0);
         }
         if (RestartPrompt.anyPending()) {
             list.addView(ZaloUi.banner(context,
@@ -267,12 +267,15 @@ public final class NezumiSettingsPage {
         }
         if ((features & FEATURE_DISCOVERY) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng" : "Navigation", darkMode);
-            ZaloUi.toggleRow(list, context, discoveryLabel, "grid_view", prefs.getBoolean(NezumiPrefs.HIDE_DISCOVERY, true), darkMode,
+            boolean zeldris = (features & FEATURE_ZELDRIS) != 0;
+            boolean hidden = prefs.getBoolean(NezumiPrefs.HIDE_DISCOVERY, true)
+                || (zeldris && app.zeldrisho.zalo.extension.ZeldrisSettings.isDiscoveryHidden(context));
+            ZaloUi.toggleRow(list, context, discoveryLabel, "grid_view", hidden, darkMode,
                 (button, checked) -> {
-                if (prefs.getBoolean(NezumiPrefs.HIDE_DISCOVERY, true) == checked) return;
-                prefs.edit().putBoolean(NezumiPrefs.HIDE_DISCOVERY, checked).apply();
-                discoveryChanged[0] = true;
-            });
+                    prefs.edit().putBoolean(NezumiPrefs.HIDE_DISCOVERY, checked).apply();
+                    if (zeldris) app.zeldrisho.zalo.extension.ZeldrisSettings.setDiscoveryHidden(context, checked);
+                    discoveryChanged[0] = true;
+                });
         }
         if ((features & FEATURE_CUSTOM_FONT) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Giao diện" : "Appearance", darkMode);
@@ -382,7 +385,7 @@ public final class NezumiSettingsPage {
         });
         list.addView(retention);
         ZaloUi.toggleRow(list, context,
-            vietnamese ? "Tự ghi âm cuộc gọi 1–1" : "Automatically record 1-to-1 calls", "call",
+            vietnamese ? "Ghi âm cuộc gọi" : "Call recording", "call",
             prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,
             (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
         View folder = ZaloUi.row(context, vietnamese ? "Chuyển bản ghi vào bộ nhớ riêng" : "Move recordings to private storage",
@@ -411,6 +414,7 @@ public final class NezumiSettingsPage {
             if (activity != null) app.template.extension.zalo.call.RecordingMigration.confirm(activity);
         });
         list.addView(folder);
+        ZenSupport.addRow(list, context, darkMode);
         page.show();
         page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
     }

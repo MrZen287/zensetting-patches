@@ -36,6 +36,14 @@ final class ZenSupport {
         label.setTextColor(darkMode ? 0xFFFFDEA6 : 0xFF694211);
         label.setTypeface(null, android.graphics.Typeface.BOLD);
         row.setOnClickListener(view -> show(context, qr, darkMode));
+        if (list.getParent() instanceof android.widget.ScrollView) {
+            android.widget.ScrollView scroll = (android.widget.ScrollView) list.getParent();
+            if (scroll.getParent() instanceof android.widget.LinearLayout) {
+                android.widget.LinearLayout page = (android.widget.LinearLayout) scroll.getParent();
+                page.addView(row, page.indexOfChild(scroll), new android.widget.LinearLayout.LayoutParams(-1, -2));
+                return;
+            }
+        }
         list.addView(row, 0);
     }
 

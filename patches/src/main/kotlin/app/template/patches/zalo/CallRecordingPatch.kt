@@ -60,7 +60,7 @@ private object CallServiceDestroyFingerprint : Fingerprint(
 @Suppress("unused")
 val callRecordingPatch = bytecodePatch(
     name = "Ghi âm cuộc gọi",
-    description = "Tự ghi âm cuộc gọi 1–1 và mở bản ghi từ hội thoại.",
+    description = "Ghi âm tự động hoặc chạm nút ghi âm tròn trên màn hình cuộc gọi để ghi thủ công. Mở bản ghi từ hội thoại.",
     default = true,
 ) {
     compatibleWith(Compatibility(

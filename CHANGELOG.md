@@ -1,3 +1,15 @@
+## [2.0.6](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.6) (2026-12-01)
+
+### Tính năng và sửa lỗi
+
+Hỗ trợ Zalo **26.11.01** trên Android ARM64.
+
+- **Ghi âm cuộc gọi** có hai chế độ. Bật công tắc để tự ghi. Tắt công tắc để hiện nút tròn trên màn gọi. Bấm một lần để bắt đầu, bấm lần nữa để dừng. Sóng đỏ lan từ nút trong 3 giây khi bắt đầu ghi thành công.
+- Sửa lỗi văng khi đóng màn gọi sau khi ghi âm thủ công.
+- Màn Tin nhắn mặc định mở tab **Tất cả**. Thanh tab dùng giao diện kính của Zen 2.0.5.
+- Gộp hai công tắc **Ẩn tab Khám phá** trong Pro Setting thành một.
+- Ghim **Mời Zen một ly cà phê** dưới tiêu đề của Pro Setting và Cài đặt ghi âm.
+
 ## [2.0.5](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.5) (2026-11-30)
 
 ### Tính năng và sửa lỗi

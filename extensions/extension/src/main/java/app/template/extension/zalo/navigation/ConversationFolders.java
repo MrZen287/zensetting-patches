@@ -128,6 +128,7 @@ public final class ConversationFolders {
                 scroller.post(() -> scroller.smoothScrollTo(tabs.getWidth(), 0));
             });
             tabBar.addView(add, new LinearLayout.LayoutParams(dp(context, 44), -1));
+            ACTIVE.put(screen, ALL);
             populateTabs(context, screen, prefs, tabs);
             strip.addView(tabBar, strip.indexOfChild(container) + 1,
                 new LinearLayout.LayoutParams(0, -1, 6));
