@@ -110,7 +110,6 @@ public final class ConversationFolders {
             all.setText("Tất cả");
             all.setTag(ALL);
             all.setMinWidth(0);
-            all.setPadding(FolderTab.LABEL_LEFT_PX, 0, dp(context, 7), 0);
             all.setTextSize(13);
 
             all.setOnClickListener(view -> {
@@ -377,7 +376,6 @@ public final class ConversationFolders {
             FolderTab tab = new FolderTab(context);
             tab.setAllCaps(false);
             tab.setMinWidth(0);
-            tab.setPadding(FolderTab.LABEL_LEFT_PX, 0, dp(context, 3), 0);
             tab.setMaxLines(1);
             tab.setHorizontallyScrolling(false);
             tab.setMaxWidth(dp(context, 116));
@@ -418,7 +416,6 @@ public final class ConversationFolders {
         FolderTab tab = new FolderTab(context);
         tab.setAllCaps(false);
         tab.setMinWidth(0);
-        tab.setPadding(FolderTab.LABEL_LEFT_PX, 0, dp(context, 6), 0);
         tab.setMaxLines(1);
         tab.setHorizontallyScrolling(false);
         tab.setTextSize(13);
@@ -1150,16 +1147,18 @@ public final class ConversationFolders {
     }
 
     private static final class FolderTab extends Button {
-        private static final int LABEL_LEFT_PX = 4;
+        private static final int LABEL_PADDING_DP = 6;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private String badge = "";
-        private int originalEndPadding = -1;
+
         private long sparkleStart = -1;
         private final android.graphics.Path star = new android.graphics.Path();
 
         FolderTab(Context context) {
             super(context, null, android.R.attr.borderlessButtonStyle);
-            setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
+            setGravity(android.view.Gravity.CENTER);
+            int inset = dp(context, LABEL_PADDING_DP);
+            setPadding(inset, 0, inset, 0);
         }
 
         void applyFrost(int key, boolean selected, boolean dark) {
@@ -1180,10 +1179,8 @@ public final class ConversationFolders {
             if (badge.equals(value)) return;
             badge = value;
             setContentDescription(unread == 0 ? getText() : getText() + ", " + unread + " tin nhắn chưa đọc");
-            if (originalEndPadding < 0) originalEndPadding = getPaddingEnd();
-            setPaddingRelative(getPaddingStart(), getPaddingTop(),
-                badge.isEmpty() ? originalEndPadding : Math.max(originalEndPadding, dp(getContext(), 28) + 3),
-                getPaddingBottom());
+            int inset = badge.isEmpty() ? dp(getContext(), LABEL_PADDING_DP) : dp(getContext(), 28) + 3;
+            setPadding(inset, getPaddingTop(), inset, getPaddingBottom());
             invalidate();
         }
 

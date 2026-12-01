@@ -26,11 +26,7 @@ final class ZenSupport {
         View row = app.template.extension.zalo.ui.ZaloUi.row(context, "☕ Mời Zen một ly cà phê",
             null, true, darkMode, null);
         android.widget.TextView label = app.template.extension.zalo.ui.ZaloUi.rowTitle(row);
-        if (list.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
-            row.setBackgroundColor(((android.graphics.drawable.ColorDrawable) list.getBackground()).getColor());
-        } else {
-            row.setBackgroundColor(darkMode ? 0xFF202124 : 0xFFF7F7F7);
-        }
+        row.setBackgroundColor(app.template.extension.zalo.ui.ZaloUi.surface(context, darkMode));
         row.setForeground(new CoffeeSparkles(row, darkMode));
         label.setTypeface(null, android.graphics.Typeface.BOLD);
         row.setOnClickListener(view -> show(context, qr, darkMode));
