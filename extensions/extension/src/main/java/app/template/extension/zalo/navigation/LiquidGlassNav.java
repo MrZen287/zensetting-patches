@@ -156,6 +156,9 @@ public final class LiquidGlassNav {
         SearchButtonGlass qrGlass = new SearchButtonGlass(actionBar, pager, "action_bar_qrcode");
         SearchButtonGlass addGlass = new SearchButtonGlass(actionBar, pager, "action_bar_plus_btn", "action_bar_add_friend_btn", "action_bar_new_chat_btn");
         SearchButtonGlass settingsGlass = new SearchButtonGlass(actionBar, pager, "action_bar_setting_btn");
+        SearchButtonGlass zenSettingsGlass = new SearchButtonGlass(actionBar, pager);
+        SearchButtonGlass discoveryPostGlass = new SearchButtonGlass(actionBar, pager, "action_bar_new_post_btn");
+        SearchButtonGlass discoveryNotificationGlass = new SearchButtonGlass(actionBar, pager, "imgButtonNewNotificationList");
         applySearchStatusBar(actionBar);
         final View statusAnchor = actionBar;
         ViewTreeObserver.OnPreDrawListener statusSync = new ViewTreeObserver.OnPreDrawListener() {
@@ -165,6 +168,10 @@ public final class LiquidGlassNav {
                     qrGlass.update();
                     addGlass.update();
                     settingsGlass.update();
+                    View zenGear = statusAnchor.findViewWithTag("zen_pro_gear");
+                    zenSettingsGlass.update(zenGear != null && zenGear.isShown() && zenGear.getWidth() > 0 ? zenGear : null);
+                    discoveryPostGlass.update();
+                    discoveryNotificationGlass.update();
                     if (statusAnchor.hasWindowFocus()) applySearchStatusBar(statusAnchor);
                     if (!ZaloUi.isDarkMode(search.getContext())) ensureDarkSearchIcons(statusAnchor);
                 }
@@ -209,11 +216,15 @@ public final class LiquidGlassNav {
                     break;
                 }
             }
+            update(button);
+        }
+
+        void update(View button) {
             if (styledButton != button) {
                 if (styledButton != null) styledButton.setForeground(originalForeground);
                 styledButton = button;
-                if (button != null) {
-                    originalForeground = button.getForeground();
+                originalForeground = button == null ? null : button.getForeground();
+                if (button != null && !"zen_pro_gear".equals(button.getTag())) {
                     boolean dark = ZaloUi.isDarkMode(button.getContext());
                     android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
                     rim.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -262,7 +273,7 @@ public final class LiquidGlassNav {
             if (circle.getTranslationY() != translationY) circle.setTranslationY(translationY);
         }
     }
-    private static void applySearchStatusBar(View actionBar) {
+    static void applySearchStatusBar(View actionBar) {
         boolean dark = ZaloUi.isDarkMode(actionBar.getContext());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && actionBar.getWindowInsetsController() != null) {
             int flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
@@ -276,7 +287,8 @@ public final class LiquidGlassNav {
     private static final android.graphics.ColorFilter BLACK_SEARCH_ICON =
         new android.graphics.PorterDuffColorFilter(android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN);
 
-    private static void ensureDarkSearchIcons(View view) {
+    static void ensureDarkSearchIcons(View view) {
+        if ("zen_pro_gear".equals(view.getTag())) return;
         if (view instanceof android.widget.ImageView) {
             android.widget.ImageView icon = (android.widget.ImageView) view;
             if (icon.getColorFilter() != BLACK_SEARCH_ICON) icon.setColorFilter(BLACK_SEARCH_ICON);
@@ -288,6 +300,7 @@ public final class LiquidGlassNav {
     }
 
     private static void tintSearchControls(View view, int color) {
+        if ("zen_pro_gear".equals(view.getTag())) return;
         if (view instanceof android.widget.ImageView) ((android.widget.ImageView) view).setColorFilter(color);
         if (view instanceof android.widget.TextView) {
             android.widget.TextView text = (android.widget.TextView) view;

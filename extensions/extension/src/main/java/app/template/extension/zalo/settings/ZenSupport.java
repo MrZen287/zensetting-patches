@@ -23,11 +23,10 @@ final class ZenSupport {
             return;
         }
         if (qr == null) return;
-        View row = app.template.extension.zalo.ui.ZaloUi.row(context, "☕ Mời Zen một ly cà phê",
-            null, true, darkMode, null);
+        View row = app.template.extension.zalo.ui.ZaloUi.row(context, "Mời Zen một ly cà phê",
+            new SteamingCoffee(darkMode), true, darkMode, null);
         android.widget.TextView label = app.template.extension.zalo.ui.ZaloUi.rowTitle(row);
         row.setBackgroundColor(app.template.extension.zalo.ui.ZaloUi.surface(context, darkMode));
-        row.setForeground(new CoffeeSparkles(row, darkMode));
         label.setTypeface(null, android.graphics.Typeface.BOLD);
         row.setOnClickListener(view -> show(context, qr, darkMode));
         if (list.getParent() instanceof android.widget.ScrollView) {
@@ -41,38 +40,48 @@ final class ZenSupport {
         list.addView(row, 0);
     }
 
-    private static final class CoffeeSparkles extends android.graphics.drawable.Drawable {
-        private final View row;
-        private final android.graphics.Paint paint = new android.graphics.Paint(3);
-        private final android.graphics.Path star = new android.graphics.Path();
-        private final float density;
+    private static final class SteamingCoffee extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path steam = new android.graphics.Path();
+        private final boolean dark;
+        private final Runnable redraw = this::invalidateSelf;
 
-        CoffeeSparkles(View row, boolean dark) {
-            this.row = row;
-            density = row.getResources().getDisplayMetrics().density;
-            paint.setColor(dark ? 0xFFFFDC88 : 0xFFAE7600);
+        SteamingCoffee(boolean dark) {
+            this.dark = dark;
         }
 
         @Override public void draw(android.graphics.Canvas canvas) {
             android.graphics.Rect bounds = getBounds();
+            long now = android.os.SystemClock.uptimeMillis();
             boolean animate = android.animation.ValueAnimator.areAnimatorsEnabled();
-            long time = android.os.SystemClock.uptimeMillis();
+            canvas.save();
+            canvas.translate(bounds.left, bounds.top);
+            canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeWidth(1.3f);
             for (int index = 0; index < 3; index++) {
-                float x = bounds.right - (37 + index * 8) * density;
-                float y = bounds.exactCenterY() + (index == 1 ? -7 : 4) * density;
-                float pulse = animate ? (float) (0.55 + 0.45 * Math.sin(time / 280.0 + index * 1.7)) : 0.8f;
-                float size = (index == 1 ? 5 : 3) * density * (0.55f + 0.45f * pulse);
-                paint.setAlpha(Math.round(65 + pulse * 185));
-                star.reset();
-                star.moveTo(x, y - size);
-                star.quadTo(x + size * .2f, y - size * .2f, x + size, y);
-                star.quadTo(x + size * .2f, y + size * .2f, x, y + size);
-                star.quadTo(x - size * .2f, y + size * .2f, x - size, y);
-                star.quadTo(x - size * .2f, y - size * .2f, x, y - size);
-                star.close();
-                canvas.drawPath(star, paint);
+                float phase = animate ? ((now + index * 380L) % 1500L) / 1500f : .42f;
+                float x = 7.8f + index * 3.7f;
+                float y = 10f - 5f * phase;
+                paint.setColor(dark ? 0xFFE6DCCE : 0xFF795942);
+                paint.setAlpha(Math.round(215f * (float) Math.sin(Math.PI * phase)));
+                steam.reset();
+                steam.moveTo(x, y + 2f);
+                steam.cubicTo(x - 2f, y, x + 2f, y - 1.5f, x, y - 3.5f);
+                canvas.drawPath(steam, paint);
             }
-            if (animate && row.isShown()) row.postInvalidateDelayed(32);
+            paint.setColor(dark ? 0xFFF5C491 : 0xFFA36640);
+            paint.setStrokeWidth(1.7f);
+            canvas.drawOval(15.5f, 12f, 22f, 18f, paint);
+            paint.setStyle(android.graphics.Paint.Style.FILL);
+            canvas.drawRoundRect(4f, 11.5f, 18f, 21f, 3f, 3f, paint);
+            paint.setColor(dark ? 0xFF754629 : 0xFF623C25);
+            canvas.drawOval(5.2f, 11.3f, 16.8f, 14.5f, paint);
+            paint.setColor(dark ? 0xFFF5C491 : 0xFFA36640);
+            canvas.drawRoundRect(2.8f, 21.5f, 20f, 22.8f, .65f, .65f, paint);
+            canvas.restore();
+            if (animate && isVisible()) scheduleSelf(redraw, now + 42L);
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }

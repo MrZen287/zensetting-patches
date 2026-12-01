@@ -144,8 +144,7 @@ public final class ConversationFolders {
             ACTIVE.put(screen, ALL);
             populateTabs(context, screen, prefs, tabs);
             View tabSurface = tabBar;
-            if (app.template.extension.zalo.settings.NezumiPrefs.bool(context,
-                    app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true)) {
+            if (app.template.extension.zalo.settings.NezumiPrefs.glassEnabled(context, app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS)) {
                 TabDockGlass glass = new TabDockGlass(context);
                 allPlacement.setMarginStart(dp(context, 8));
                 strip.setBackground(null);
@@ -170,6 +169,7 @@ public final class ConversationFolders {
                 dockPlacement.setMarginEnd(dp(context, 8));
             }
             strip.addView(tabSurface, strip.indexOfChild(container) + 1, dockPlacement);
+            attachFolderSwipe(screen, tabBar, tabs);
             LinearLayout.LayoutParams placement = (LinearLayout.LayoutParams) container.getLayoutParams();
             placement.width = 0;
             placement.weight = 0;
@@ -183,6 +183,330 @@ public final class ConversationFolders {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
     }
 
+    private static final java.util.Map<View, FolderSwipe> FOLDER_SWIPES = new java.util.WeakHashMap<>();
+
+    private static void attachFolderSwipe(Object screen, LinearLayout bar, LinearLayout tabs)
+            throws ReflectiveOperationException {
+        Object list = screen.getClass().getField("n2").get(screen);
+        if (!(list instanceof View)) return;
+        for (android.view.ViewParent parent = ((View) list).getParent(); parent != null; parent = parent.getParent()) {
+            if (parent instanceof View && parent.getClass().getName()
+                    .equals("com.zing.zalo.uicontrol.ViewPagerCustomSwipeable")) {
+                FOLDER_SWIPES.put((View) parent, new FolderSwipe(screen, (View) parent, (View) list, bar, tabs));
+                return;
+            }
+        }
+        bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                view.removeOnAttachStateChangeListener(this);
+                try { attachFolderSwipe(screen, bar, tabs); }
+                catch (ReflectiveOperationException ignored) { }
+            }
+            @Override public void onViewDetachedFromWindow(View view) { }
+        });
+    }
+
+    public static final String SWIPE_TABS = "zen_swipe_conversation_tabs";
+
+    public static int folderSwipe(View pager, android.view.MotionEvent event, boolean intercepted) {
+        if (!prefs(pager.getContext()).getBoolean(ENABLED_KEY, true)
+                || !app.template.extension.zalo.settings.NezumiPrefs.bool(pager.getContext(), SWIPE_TABS, false)) return -1;
+        FolderSwipe gesture = FOLDER_SWIPES.get(pager);
+        return gesture == null ? -1 : gesture.handle(event, intercepted);
+    }
+
+    private static final class FolderSwipe {
+        private final java.lang.ref.WeakReference<View> list;
+        private final java.lang.ref.WeakReference<LinearLayout> bar;
+        private final java.lang.ref.WeakReference<LinearLayout> tabs;
+        private final android.graphics.Rect bounds = new android.graphics.Rect();
+        private final java.lang.ref.WeakReference<Object> screen;
+        private final java.lang.ref.WeakReference<View> pager;
+        private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView swipeDock;
+        private float x, y, direction, progress, restingX;
+        private boolean tracking, horizontal, vertical;
+        private android.animation.ValueAnimator settle;
+        private View destination;
+        private View previewList;
+        private View outgoing;
+        private ViewGroup overlayHost;
+        private android.widget.FrameLayout viewport;
+
+        FolderSwipe(Object screen, View pager, View list, LinearLayout bar, LinearLayout tabs) {
+            this.screen = new java.lang.ref.WeakReference<>(screen);
+            this.pager = new java.lang.ref.WeakReference<>(pager);
+            this.list = new java.lang.ref.WeakReference<>(list);
+            this.bar = new java.lang.ref.WeakReference<>(bar);
+            this.tabs = new java.lang.ref.WeakReference<>(tabs);
+        }
+
+        int handle(MotionEvent event, boolean touch) {
+            View source = list.get();
+            LinearLayout toolbar = bar.get(), strip = tabs.get();
+            if (source == null || toolbar == null || strip == null) return -1;
+            TabDockGlass glass = toolbar.getParent() instanceof TabDockGlass
+                ? (TabDockGlass) toolbar.getParent() : null;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                if (settle != null) settle.cancel();
+                if (viewport != null) clearPreview(source, glass);
+                x = event.getRawX();
+                y = event.getRawY();
+                restingX = source.getTranslationX();
+                horizontal = false;
+                vertical = false;
+                tracking = source.isShown() && toolbar.isShown() && source.getGlobalVisibleRect(bounds)
+                    && bounds.contains((int) x, (int) y);
+            }
+            if (!tracking) return -1;
+            float dx = event.getRawX() - x;
+            float dy = event.getRawY() - y;
+            if (action == MotionEvent.ACTION_MOVE && !horizontal && !vertical) {
+                int slop = android.view.ViewConfiguration.get(source.getContext()).getScaledTouchSlop();
+                horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.5f;
+                vertical = Math.abs(dy) > slop && Math.abs(dy) >= Math.abs(dx);
+            }
+            if (action == MotionEvent.ACTION_MOVE && horizontal) {
+                View next = adjacentTab(toolbar, strip, dx);
+                if (next != destination && (next != null || viewport != null)) {
+                    clearPreview(source, glass);
+                    destination = next;
+                    if (next != null) createPreview(source, toolbar, next);
+                }
+                direction = Math.signum(dx);
+                progress = Math.min(1f, Math.abs(dx) / Math.max(1, source.getWidth()));
+                drawTransition(source, glass, progress);
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                    || action == MotionEvent.ACTION_POINTER_DOWN) {
+                boolean handled = horizontal;
+                tracking = false;
+                horizontal = false;
+                if (handled) {
+                    boolean commit = action == MotionEvent.ACTION_UP && destination != null
+                        && Math.abs(dx) >= Math.min(source.getWidth() * .24f, dp(source.getContext(), 112));
+                    finish(source, glass, commit);
+                }
+                return handled ? 1 : 0;
+            }
+            return horizontal ? 1 : 0;
+        }
+
+        private void createPreview(View source, View toolbar, View tab) {
+            Object owner = screen.get();
+            if (owner == null || !(source.getParent() instanceof ViewGroup)
+                    || !(tab.getTag() instanceof Integer) || source.getWidth() <= 0 || source.getHeight() <= 0) return;
+            try {
+                ClassLoader loader = owner.getClass().getClassLoader();
+                Object originalAdapter = owner.getClass().getField("y2").get(owner);
+                if (originalAdapter == null) return;
+                Class<?> adapterClass = originalAdapter.getClass();
+                Object previewAdapter = adapterClass.getConstructor().newInstance();
+                for (String name : new String[] {"e", "h", "i", "j", "k", "l"}) {
+                    java.lang.reflect.Field field = adapterClass.getField(name);
+                    field.set(previewAdapter, field.get(originalAdapter));
+                }
+                int key = (Integer) tab.getTag();
+                int folder = key == ALL ? ALL : key >= 2 ? key - 2 : -1;
+                List<?> rows = rowsForFolder(owner, source.getContext(), latestRows.getOrDefault(owner, Collections.emptyList()), folder);
+                adapterClass.getField("d").set(previewAdapter, new ArrayList<>(rows));
+
+                Class<?> recycler = Class.forName("androidx.recyclerview.widget.RecyclerView", false, loader);
+                Class<?> manager = Class.forName("androidx.recyclerview.widget.LinearLayoutManager", false, loader);
+                View incoming = (View) recycler.getConstructor(Context.class).newInstance(source.getContext());
+                recycler.getMethod("setLayoutManager", Class.forName(
+                    "androidx.recyclerview.widget.k", false, loader)).invoke(incoming, manager.getConstructor().newInstance());
+                recycler.getMethod("setAdapter", Class.forName(
+                    "androidx.recyclerview.widget.g", false, loader)).invoke(incoming, previewAdapter);
+                // The preview starts below the header, so it does not need the live list header inset.
+                incoming.setPadding(source.getPaddingLeft(), 0,
+                    source.getPaddingRight(), source.getPaddingBottom());
+                incoming.setElevation(0f);
+                incoming.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+
+                View header = toolbar.getParent() instanceof TabDockGlass ? (View) toolbar.getParent() : toolbar;
+                int[] listLocation = new int[2];
+                int[] headerLocation = new int[2];
+                source.getLocationOnScreen(listLocation);
+                header.getLocationOnScreen(headerLocation);
+                int cropTop = Math.max(0, headerLocation[1] + header.getHeight() - listLocation[1]);
+                int width = source.getWidth();
+                int height = source.getHeight() - cropTop;
+                if (height <= 0) return;
+
+                // Keep the live recycler in place. The header's glass samples its real bounds.
+                View outgoingPage = snapshotPage(source, width, height, cropTop);
+
+                overlayHost = (ViewGroup) source.getParent();
+                viewport = new android.widget.FrameLayout(source.getContext());
+                viewport.setClipChildren(true);
+                viewport.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                boolean dark = ZaloUi.isDarkMode(source.getContext(), source);
+                viewport.setBackgroundColor(dark ? 0xFF191919 : 0xFFFFFFFF);
+                viewport.addView(outgoingPage, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                viewport.addView(incoming, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                viewport.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+                viewport.layout(source.getLeft(), source.getTop() + cropTop, source.getRight(), source.getBottom());
+                overlayHost.getOverlay().add(viewport);
+                View dock = source.getRootView().findViewWithTag("zen_blue_dock");
+                if (dock instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView) {
+                    swipeDock = (app.template.extension.zalo.navigation.liquidglass.LiquidGlassView) dock;
+                    swipeDock.setBackdropSource(viewport);
+                }
+                outgoing = outgoingPage;
+                previewList = incoming;
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+                if (viewport != null && overlayHost != null) overlayHost.getOverlay().remove(viewport);
+                viewport = null;
+                overlayHost = null;
+            }
+        }
+
+        private View snapshotPage(View source, int width, int height, int cropTop) {
+            if (android.os.Build.VERSION.SDK_INT >= 29 && source.isHardwareAccelerated()) {
+                android.graphics.RenderNode snapshot = new android.graphics.RenderNode("Conversation swipe");
+                snapshot.setPosition(0, 0, width, height);
+                android.graphics.RecordingCanvas canvas = snapshot.beginRecording();
+                try {
+                    canvas.translate(0, -cropTop);
+                    source.draw(canvas);
+                } finally {
+                    snapshot.endRecording();
+                }
+                return new View(source.getContext()) {
+                    @Override protected void onDraw(android.graphics.Canvas canvas) {
+                        if (canvas.isHardwareAccelerated()) canvas.drawRenderNode(snapshot);
+                    }
+                };
+            }
+            android.graphics.Bitmap snapshot = android.graphics.Bitmap.createBitmap(
+                width, height, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(snapshot);
+            canvas.translate(0, -cropTop);
+            source.draw(canvas);
+            android.widget.ImageView page = new android.widget.ImageView(source.getContext());
+            page.setImageBitmap(snapshot);
+            page.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+            return page;
+        }
+
+        private void drawTransition(View source, TabDockGlass glass, float fraction) {
+            float moved = direction * fraction * source.getWidth();
+            if (previewList != null && outgoing != null) {
+                outgoing.setTranslationX(moved);
+                previewList.setTranslationX(moved - direction * source.getWidth());
+                if (swipeDock != null) swipeDock.invalidate();
+            }
+            if (glass != null) glass.preview(destination, fraction);
+        }
+
+        private void finish(View source, TabDockGlass glass, boolean commit) {
+            if (destination == null || previewList == null) {
+                View next = destination;
+                clearPreview(source, glass);
+                if (commit) next.performClick();
+                return;
+            }
+            View next = destination;
+            float end = commit ? 1f : 0f;
+            settle = android.animation.ValueAnimator.ofFloat(progress, end);
+            settle.setDuration(Math.round(280 + 170 * Math.abs(end - progress)));
+            settle.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            settle.addUpdateListener(animation -> drawTransition(source, glass, (Float) animation.getAnimatedValue()));
+            settle.addListener(new android.animation.AnimatorListenerAdapter() {
+                private boolean canceled;
+                @Override public void onAnimationCancel(android.animation.Animator animation) { canceled = true; }
+                @Override public void onAnimationEnd(android.animation.Animator animation) {
+                    settle = null;
+                    if (!canceled && commit) {
+                        next.performClick();
+                        if (glass != null) glass.finishPreview();
+                        handOffPreview(source, glass);
+                    } else {
+                        clearPreview(source, glass);
+                    }
+                }
+            });
+            settle.start();
+        }
+
+        private void handOffPreview(View source, TabDockGlass glass) {
+            android.widget.FrameLayout completed = viewport;
+            if (completed == null) return;
+            int topOffset = completed.getTop() - source.getTop() + previewList.getPaddingTop()
+                - source.getPaddingTop();
+            try {
+                Object layout = source.getClass().getMethod("getLayoutManager").invoke(source);
+                if (layout != null) {
+                    layout.getClass().getMethod("u1", int.class, int.class)
+                        .invoke(layout, 0, topOffset);
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) { }
+
+            // Reveal the live list only after its layout has applied the same anchor as the preview.
+            android.view.ViewTreeObserver observer = source.getViewTreeObserver();
+            observer.addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override public boolean onPreDraw() {
+                    if (viewport == completed && source.isLayoutRequested()) return true;
+                    if (observer.isAlive()) observer.removeOnPreDrawListener(this);
+                    if (viewport == completed && settle == null) fadePreview(source, glass, completed);
+                    return true;
+                }
+            });
+            source.postDelayed(() -> {
+                if (viewport == completed && settle == null) fadePreview(source, glass, completed);
+            }, 250L);
+        }
+
+        private void fadePreview(View source, TabDockGlass glass, View completed) {
+            settle = android.animation.ValueAnimator.ofFloat(1f, 0f);
+            settle.setDuration(320L);
+            settle.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            settle.addUpdateListener(animation -> {
+                completed.setAlpha((Float) animation.getAnimatedValue());
+                if (swipeDock != null) swipeDock.invalidate();
+            });
+            settle.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator animation) {
+                    settle = null;
+                    if (viewport == completed) clearPreview(source, glass);
+                }
+            });
+            settle.start();
+        }
+
+        private void clearPreview(View source, TabDockGlass glass) {
+            if (swipeDock != null) {
+                swipeDock.setBackdropSource(pager.get());
+                swipeDock.invalidate();
+                swipeDock = null;
+            }
+            source.setTranslationX(restingX);
+            if (viewport != null && overlayHost != null) overlayHost.getOverlay().remove(viewport);
+            previewList = null;
+            outgoing = null;
+            viewport = null;
+            overlayHost = null;
+            destination = null;
+            if (glass != null) glass.finishPreview();
+        }
+
+        private View adjacentTab(LinearLayout toolbar, LinearLayout strip, float dx) {
+            List<View> ordered = new ArrayList<>();
+            ordered.add(toolbar.getChildAt(0));
+            for (int i = 0; i < strip.getChildCount(); i++) {
+                View tab = strip.getChildAt(i);
+                if (tab.getVisibility() == View.VISIBLE) ordered.add(tab);
+            }
+            for (int i = 0; i < ordered.size(); i++) {
+                if (!ordered.get(i).isSelected()) continue;
+                int next = i + (dx < 0 ? 1 : -1);
+                return next >= 0 && next < ordered.size() ? ordered.get(next) : null;
+            }
+            return null;
+        }
+    }
     private static void compactFilter(Object screen, LinearLayout strip) throws ReflectiveOperationException {
         View filter = (View) screen.getClass().getField("S1").get(screen);
         if (filter == null || !(filter.getParent() instanceof View)) return;
@@ -461,6 +785,7 @@ public final class ConversationFolders {
             int key = (Integer) tab.getTag();
             boolean active = key == selected;
             tab.setSelected(active);
+            ((FolderTab) tab).setSelectedTextSize(active);
             if (active && tabs.getParent() != null && tabs.getParent().getParent() != null
                     && tabs.getParent().getParent().getParent() instanceof TabDockGlass) {
                 ((TabDockGlass) tabs.getParent().getParent().getParent()).select(tab);
@@ -468,8 +793,7 @@ public final class ConversationFolders {
             ((FolderTab) tab).applyFrost(key, active, dark);
             tab.setForeground(null);
             tab.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL), active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-            boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.bool(
-                tabs.getContext(), app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true);
+            boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.glassEnabled(tabs.getContext(), app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS);
             if (!dark) tab.setTextColor(android.graphics.Color.BLACK);
             else if (active && liquid) tab.setTextColor(0xFFFFFFFF);
             else if (key == ALL) tab.setTextColor(!liquid ? 0xFFFFFFFF
@@ -927,41 +1251,48 @@ public final class ConversationFolders {
             if (screen == null || screen != messageScreen.get()) return original;
             Context context = (Context) screen.getClass().getMethod("L4").invoke(screen);
             if (context == null) return original;
-            SharedPreferences prefs = prefs(context);
-            int active = ACTIVE.getOrDefault(screen, -1);
-            java.util.Map<String, Integer> assignments = folderAssignments(prefs);
-            if (active == ALL) {
-                List<?> all = allRows(screen);
-                if (all.isEmpty()) return original;
-                List<Object> merged = new ArrayList<>();
-                Set<String> seen = new HashSet<>();
-                for (Object row : all) {
-                    String id = conversationId(row);
-                    if (!id.isEmpty() && seen.add(id)) merged.add(row);
-                }
-                for (Object row : original) {
-                    String id = conversationId(row);
-                    if (id.isEmpty() || seen.add(id)) merged.add(row);
-                }
-                return merged;
-            }
-            if (assignments.isEmpty() && active < 0) return original;
-            if (active < 0) {
-                List<Object> result = new ArrayList<>(original.size());
-                for (Object row : original) {
-                    if (!assignments.containsKey(conversationId(row))) result.add(row);
-                }
-                return result;
-            }
-            java.util.LinkedHashMap<String, Object> matching = new java.util.LinkedHashMap<>();
-            for (Object row : original) addMatching(row, active, assignments, matching);
-            if (!assignments.isEmpty()) {
-                for (Object row : allRows(screen)) addMatching(row, active, assignments, matching);
-            }
-            return new ArrayList<>(matching.values());
+            latestRows.put(screen, new ArrayList<>(original));
+            return rowsForFolder(screen, context, original, ACTIVE.getOrDefault(screen, -1));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
             return original;
         }
+    }
+
+    private static final java.util.WeakHashMap<Object, List<?>> latestRows = new java.util.WeakHashMap<>();
+
+    private static List<?> rowsForFolder(Object screen, Context context, List<?> original, int active) {
+        SharedPreferences prefs = prefs(context);
+
+        java.util.Map<String, Integer> assignments = folderAssignments(prefs);
+        if (active == ALL) {
+            List<?> all = allRows(screen);
+            if (all.isEmpty()) return original;
+            List<Object> merged = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (Object row : all) {
+                String id = conversationId(row);
+                if (!id.isEmpty() && seen.add(id)) merged.add(row);
+            }
+            for (Object row : original) {
+                String id = conversationId(row);
+                if (id.isEmpty() || seen.add(id)) merged.add(row);
+            }
+            return merged;
+        }
+        if (assignments.isEmpty() && active < 0) return original;
+        if (active < 0) {
+            List<Object> result = new ArrayList<>(original.size());
+            for (Object row : original) {
+                if (!assignments.containsKey(conversationId(row))) result.add(row);
+            }
+            return result;
+        }
+        java.util.LinkedHashMap<String, Object> matching = new java.util.LinkedHashMap<>();
+        for (Object row : original) addMatching(row, active, assignments, matching);
+        if (!assignments.isEmpty()) {
+            for (Object row : allRows(screen)) addMatching(row, active, assignments, matching);
+        }
+        return new ArrayList<>(matching.values());
     }
 
     private static List<?> allRows(Object screen) {
@@ -1052,6 +1383,26 @@ public final class ConversationFolders {
         private final android.graphics.RectF previous = new android.graphics.RectF();
         private final android.graphics.RectF current = new android.graphics.RectF();
         private View selected;
+        private View previewTab;
+        private float swipeProgress;
+        private float swipeCenter, swipeWidth, swipeLift;
+        private long swipeFrame;
+        private final android.graphics.Rect previewBounds = new android.graphics.Rect();
+
+        void preview(View tab, float fraction) {
+            if (previewTab == null && tab != null) swipeFrame = 0L;
+            previewTab = tab;
+            swipeProgress = fraction;
+            invalidate();
+        }
+
+        void finishPreview() {
+            if (previewTab == null) return;
+            previewTab = null;
+            previous.set(current);
+            changedAt = android.os.SystemClock.uptimeMillis();
+            invalidate();
+        }
         private View conversationBackdrop;
         private boolean sampling;
 
@@ -1083,13 +1434,46 @@ public final class ConversationFolders {
             super.onDraw(canvas);
             if (selected == null || selected.getWidth() == 0 || !selected.isShown()) return;
             locate(selected, target);
+            float settleDuration = 4.6f * GlassTabIndicator.SETTLE_TAU_MS;
             float progress = previous.isEmpty() || !android.animation.ValueAnimator.areAnimatorsEnabled()
-                ? 1f : Math.min(1f, (android.os.SystemClock.uptimeMillis() - changedAt) / 340f);
-            float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress);
-            current.set(previous.left + (target.left - previous.left) * eased, target.top,
-                previous.right + (target.right - previous.right) * eased, target.bottom);
+                ? 1f : Math.min(1f, (android.os.SystemClock.uptimeMillis() - changedAt) / settleDuration);
+            float eased = progress >= 1f ? 1f : (1f - (float) Math.exp(-4.6f * progress)) / .989948f;
+            current.set(previous.left + (target.left - previous.left) * eased,
+                previous.top + (target.top - previous.top) * eased,
+                previous.right + (target.right - previous.right) * eased,
+                previous.bottom + (target.bottom - previous.bottom) * eased);
             int state = canvas.save();
-            if (progress == 1f && selected.getParent().getParent() instanceof HorizontalScrollView) {
+            if (previewTab != null && previewTab.isShown() && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                locate(previewTab, previewBounds);
+                float nextLeft = Math.max(0, Math.min(getWidth() - previewBounds.width(), previewBounds.left));
+                float center = target.exactCenterX()
+                    + (nextLeft + previewBounds.width() / 2f - target.exactCenterX()) * swipeProgress;
+                float width = target.width() + (previewBounds.width() - target.width()) * swipeProgress;
+                long now = android.os.SystemClock.uptimeMillis();
+                if (swipeFrame == 0L) {
+                    swipeCenter = target.exactCenterX();
+                    swipeWidth = target.width();
+                    swipeLift = 0f;
+                    swipeFrame = now - 16L;
+                }
+                float dt = Math.max(1f, Math.min(48f, now - swipeFrame));
+                swipeFrame = now;
+                float follow = 1f - (float) Math.exp(-dt / GlassTabIndicator.DRAG_TAU_MS);
+                swipeCenter += (center - swipeCenter) * follow;
+                swipeWidth += (width - swipeWidth) * follow;
+                swipeLift += (1f - swipeLift) * (1f - (float) Math.exp(-dt / GlassTabIndicator.LIFT_TAU_MS));
+                float travel = Math.abs(center - swipeCenter);
+                float stretch = GlassTabIndicator.stretch(swipeWidth, travel);
+                float grow = GlassTabIndicator.growth(swipeLift,
+                    LiquidGlassNav.dpf(this, GlassTabIndicator.GROW_DP));
+                float squeeze = GlassTabIndicator.squeeze(Math.max(0, target.top), stretch);
+                float expanded = Math.min(getWidth(), swipeWidth + stretch + 2f * grow);
+                float left = Math.max(0, Math.min(getWidth() - expanded, swipeCenter - expanded / 2f));
+                current.set(left, Math.max(0, target.top + squeeze - .8f * grow),
+                    left + expanded, Math.min(getHeight(), target.bottom - squeeze + .8f * grow));
+                if (travel > .5f || Math.abs(width - swipeWidth) > .5f || swipeLift < .99f) postInvalidateOnAnimation();
+            }
+            if (previewTab == null && progress == 1f && selected.getParent().getParent() instanceof HorizontalScrollView) {
                 View viewport = (View) selected.getParent().getParent();
                 locate(viewport, viewportBounds);
                 canvas.clipRect(viewportBounds);
@@ -1139,6 +1523,9 @@ public final class ConversationFolders {
         private long sparkleStart = -1;
         private final android.graphics.Path star = new android.graphics.Path();
 
+        private final float baseTextSize;
+        private final float selectedTextSize;
+
         FolderTab(Context context) {
             super(context, null, android.R.attr.borderlessButtonStyle);
             setGravity(android.view.Gravity.CENTER);
@@ -1148,14 +1535,21 @@ public final class ConversationFolders {
             if (contactSize != 0) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                 context.getResources().getDimension(contactSize));
             else setTextSize(13);
+            baseTextSize = getTextSize();
+            selectedTextSize = baseTextSize + android.util.TypedValue.applyDimension(
+                android.util.TypedValue.COMPLEX_UNIT_SP, 1f, getResources().getDisplayMetrics());
             int inset = dp(context, LABEL_PADDING_DP);
             setPadding(inset, 0, inset, 0);
         }
 
+        void setSelectedTextSize(boolean selected) {
+            float size = selected ? selectedTextSize : baseTextSize;
+            if (getTextSize() != size) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+        }
+
         void applyFrost(int key, boolean selected, boolean dark) {
             Context context = getContext();
-            boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.bool(context,
-                app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true);
+            boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.glassEnabled(context, app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS);
             int color = key == ALL ? (liquid ? 0xFF8793A3 : 0xFF0068FF) : key < 2 ? 0xFF53647A
                 : UNDERLINES[colorIndex(prefs(context), key - 2)];
             if (selected && liquid) {

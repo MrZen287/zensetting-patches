@@ -43,6 +43,8 @@ public final class NezumiPrefs {
     public static final String APP_ICON = "app_icon";
     /** Liquid glass navigation bar; default on. Read when the main screen is created (the Activity is recreated on change). */
     public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
+    public static final String LIQUID_GLASS_CHAT = "liquid_glass_chat";
+    public static final String LIQUID_GLASS_TABS = "liquid_glass_tabs";
     /*
      * Liquid glass look, edited in the "Customize liquid glass" dialog and applied to live bars
      * without a recreate. Defaults and ranges live in LiquidGlassNav.GlassConfig.
@@ -78,6 +80,10 @@ public final class NezumiPrefs {
     }
 
     /** Reads a boolean option; a missing context means the option is treated as off. */
+    public static boolean glassEnabled(Context context, String key) {
+        return bool(context, key, bool(context, LIQUID_GLASS_NAV, true));
+    }
+
     public static boolean bool(Context context, String key, boolean fallback) {
         switch (key) {
             case REACTION:

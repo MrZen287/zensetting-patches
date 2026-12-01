@@ -140,7 +140,7 @@ private object StickyAlphabetDrawFingerprint : Fingerprint(
 @Suppress("unused")
 val liquidGlassNavigationBarPatch = bytecodePatch(
     name = "Thanh điều hướng kính lỏng",
-    description = "Biến thanh tab thành dock nổi, làm mờ nội dung cuộn phía sau. Có thể bật, tắt và tùy chỉnh trong Pro Setting.",
+    description = "Biến thanh tab thành dock nổi, làm mờ nội dung cuộn phía sau. Có thể bật, tắt và tùy chỉnh trong Zen Setting.",
     default = true,
 ) {
     compatibleWith(Compatibility(

@@ -24,6 +24,7 @@ import app.template.extension.zalo.chat.OnlineStatus;
 import app.template.extension.zalo.messages.MessagesTab;
 import app.template.extension.zalo.messages.OfficialAccounts;
 import app.template.extension.zalo.navigation.DiscoveryTab;
+import app.template.extension.zalo.navigation.ConversationFolders;
 import app.template.extension.zalo.shared.ZaloEnv;
 import app.template.extension.zalo.sound.CustomSounds;
 import app.template.extension.zalo.ui.ZaloUi;
@@ -87,10 +88,10 @@ public final class NezumiSettingsPage {
         if (!(root instanceof LinearLayout)) return;
         LinearLayout list = (LinearLayout) root;
         if (list.getOrientation() != LinearLayout.VERTICAL ||
-                list.findViewWithTag("zen_pro_personal") != null) return;
+                list.findViewWithTag(PERSONAL_SHORTCUTS_TAG) != null) return;
         Context context = list.getContext();
         app.template.extension.zalo.call.RecordingRetention.check(ZaloEnv.activityOf(context));
-        View row = ZaloUi.row(context, "Pro Setting", ZaloUi.gearIcon(context), true,
+        View row = ZaloUi.row(context, "Zen Setting", ZaloUi.gearIcon(context), true,
             ZaloUi.isDarkMode(context, list), null, 49);
         row.setTag("zen_pro_personal");
         row.setOnClickListener(view -> show(context, ZaloUi.isDarkMode(context, row),
@@ -120,13 +121,169 @@ public final class NezumiSettingsPage {
         shortcuts.setOrientation(LinearLayout.VERTICAL);
         shortcuts.setTag(PERSONAL_SHORTCUTS_TAG);
         shortcuts.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        boolean darkMode = ZaloUi.isDarkMode(context, list);
-        boolean vietnamese = ZaloEnv.isVietnamese(Patch.CORE, context);
-        View recordings = ZaloUi.row(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings",
-            ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null, 49);
-        recordings.setOnClickListener(view -> showRecordingSettings(context, darkMode, vietnamese));
-        shortcuts.addView(recordings, new LinearLayout.LayoutParams(-1, -2));
         list.addView(shortcuts, list.indexOfChild(menu) + 1, new LinearLayout.LayoutParams(-1, -2));
+        attachPersonalGear(list, row);
+    }
+
+    private static void attachPersonalGear(View personal, View fallback) {
+        Context context = personal.getContext();
+        int settingsId = context.getResources().getIdentifier("action_bar_setting_btn", "id", context.getPackageName());
+        if (settingsId == 0) return;
+        float density = context.getResources().getDisplayMetrics().density;
+        GearStars stars = new GearStars(context, density);
+        android.view.ViewTreeObserver.OnPreDrawListener sync = () -> {
+            View root = personal.getRootView();
+            View nativeGear = root.findViewById(settingsId);
+            if (nativeGear == null || !(nativeGear.getParent() instanceof LinearLayout)) {
+                stars.detach();
+                fallback.setVisibility(View.VISIBLE);
+                return true;
+            }
+            LinearLayout menu = (LinearLayout) nativeGear.getParent();
+            View existing = menu.findViewWithTag("zen_pro_gear");
+            if (existing == null && personal.isShown() && nativeGear.isShown()) {
+                android.widget.FrameLayout target = new android.widget.FrameLayout(context);
+                target.setTag("zen_pro_gear");
+                target.setContentDescription("Zen Setting");
+                target.setFocusable(true);
+                target.setOnClickListener(view -> fallback.performClick());
+                int gearId = context.getResources().getIdentifier(
+                    "zds_ic_setting_line_24", "drawable", context.getPackageName());
+                android.graphics.drawable.Drawable gear = gearId == 0
+                    ? ZaloUi.gearIcon(context) : context.getDrawable(gearId).mutate();
+                android.widget.ImageView icon = new android.widget.ImageView(context);
+                gear.setTint(0xFF0068FF);
+                icon.setImageDrawable(gear);
+                icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                int iconSize = Math.round(24 * density);
+                target.addView(icon, new android.widget.FrameLayout.LayoutParams(
+                    iconSize, iconSize, android.view.Gravity.CENTER));
+                android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+                ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                ring.setColor(android.graphics.Color.TRANSPARENT);
+                ring.setStroke(Math.max(1, Math.round(density)),
+                    ZaloUi.isDarkMode(context) ? 0x88FFFFFF : 0x66354C66);
+                android.graphics.drawable.GradientDrawable mask = new android.graphics.drawable.GradientDrawable();
+                mask.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                mask.setColor(android.graphics.Color.WHITE);
+                android.graphics.drawable.RippleDrawable ripple = new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x300068FF), ring, mask);
+                View circle = new View(context);
+                circle.setBackground(ripple);
+                circle.setDuplicateParentStateEnabled(true);
+                int diameter = Math.round(36 * density);
+                target.addView(circle, 0, new android.widget.FrameLayout.LayoutParams(
+                    diameter, diameter, android.view.Gravity.CENTER));
+                menu.addView(target, menu.indexOfChild(nativeGear),
+                    new LinearLayout.LayoutParams(Math.round(44 * density), ViewGroup.LayoutParams.MATCH_PARENT));
+                existing = target;
+            }
+            if (existing != null) {
+                int visibility = personal.isShown() && nativeGear.isShown() ? View.VISIBLE : View.GONE;
+                if (existing.getVisibility() != visibility) existing.setVisibility(visibility);
+                if (fallback.getVisibility() != View.GONE) fallback.setVisibility(View.GONE);
+            }
+            if (existing != null && existing.isShown() && existing.getWidth() > 0 && root instanceof ViewGroup) {
+                stars.anchor((ViewGroup) root, existing);
+            } else {
+                stars.detach();
+            }
+            return true;
+        };
+        personal.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                view.getViewTreeObserver().addOnPreDrawListener(sync);
+            }
+
+            @Override public void onViewDetachedFromWindow(View view) {
+                view.getViewTreeObserver().removeOnPreDrawListener(sync);
+                stars.detach();
+                View existing = view.getRootView().findViewWithTag("zen_pro_gear");
+                if (existing != null && existing.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) existing.getParent()).removeView(existing);
+                }
+            }
+        });
+        if (personal.isAttachedToWindow()) personal.getViewTreeObserver().addOnPreDrawListener(sync);
+    }
+
+    private static final class GearStars extends View {
+        private static final float[] OFFSET = {-8f, 0f, 8f};
+        private static final float[] HANG = {8f, 13f, 10f};
+        private static final float[] SIZE = {4f, 5f, 3.8f};
+        private final float density;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final int[] hostPosition = new int[2];
+        private final int[] targetPosition = new int[2];
+        private ViewGroup host;
+
+        GearStars(Context context, float density) {
+            super(context);
+            this.density = density;
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void anchor(ViewGroup root, View target) {
+            if (host != root) {
+                detach();
+                root.getOverlay().add(this);
+                host = root;
+            }
+            root.getLocationInWindow(hostPosition);
+            target.getLocationInWindow(targetPosition);
+            int width = Math.round(36 * density);
+            int height = Math.round(28 * density);
+            int left = targetPosition[0] - hostPosition[0] + target.getWidth() / 2 - Math.round(18 * density);
+            int top = targetPosition[1] - hostPosition[1] + target.getHeight() / 2 + Math.round(15 * density);
+            if (getLeft() != left || getTop() != top || getWidth() != width || getHeight() != height) {
+                measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+                layout(left, top, left + width, top + height);
+            }
+        }
+
+        void detach() {
+            if (host == null) return;
+            host.getOverlay().remove(this);
+            host = null;
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            boolean animate = android.animation.ValueAnimator.areAnimatorsEnabled();
+            float phase = (android.os.SystemClock.uptimeMillis() % 2100L) / 2100f * 2f * (float) Math.PI;
+            canvas.save();
+            canvas.scale(density, density);
+            for (int index = 0; index < OFFSET.length; index++) {
+                canvas.save();
+                canvas.translate(18f + OFFSET[index], index == 1 ? 3f : 1f);
+                if (animate) canvas.rotate(15f * (float) Math.sin(phase + (1 - index) * .55f));
+                paint.setColor(0xFFE6BC6B);
+                paint.setStrokeWidth(.8f);
+                canvas.drawLine(0f, 0f, 0f, HANG[index], paint);
+                canvas.translate(0f, HANG[index] + SIZE[index] * .9f);
+                path.reset();
+                for (int point = 0; point < 10; point++) {
+                    double angle = point * Math.PI / 5d - Math.PI / 2d;
+                    float radius = SIZE[index] * (point % 2 == 0 ? 1f : .46f);
+                    float x = (float) Math.cos(angle) * radius;
+                    float y = (float) Math.sin(angle) * radius;
+                    if (point == 0) path.moveTo(x, y);
+                    else path.lineTo(x, y);
+                }
+                path.close();
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                paint.setColor(0xFFFFD468);
+                canvas.drawPath(path, paint);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setColor(0xFFC3892E);
+                canvas.drawPath(path, paint);
+                paint.setStyle(android.graphics.Paint.Style.FILL);
+                canvas.restore();
+            }
+            canvas.restore();
+            if (animate && host != null) postInvalidateDelayed(32);
+        }
     }
 
     private static final class EntryState {
@@ -154,7 +311,7 @@ public final class NezumiSettingsPage {
         SharedPreferences prefs = NezumiPrefs.of(context);
         if ((features & FEATURE_CUSTOM_FONT) != 0) CustomFont.trackForRestart(context);
         Map<String, Object> restartSnapshot = RestartPrompt.snapshot();
-        Dialog page = ZaloUi.page(context, "Pro Setting", darkMode);
+        Dialog page = ZaloUi.page(context, "Zen Setting", darkMode);
         boolean[] liquidGlassChanged = { false };
         boolean[] discoveryChanged = { false };
         page.setOnDismissListener(dialog -> {
@@ -166,9 +323,15 @@ public final class NezumiSettingsPage {
             else rebuildTabs.run();
         });
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+        if ((features & FEATURE_CALL_RECORDING) != 0) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
+            View recordings = ZaloUi.row(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings",
+                ZaloUi.zdsIcon(context, "call", darkMode), true, darkMode, null);
+            recordings.setOnClickListener(view -> showRecordingSettings(context, darkMode, vietnamese));
+            list.addView(recordings);
+        }
 
-        if (NezumiLog.hasApplied(Patch.RICH_TEXT_FORMATTING) || NezumiLog.hasApplied(Patch.CUSTOM_APP_ICON)
-                || NezumiLog.hasApplied(Patch.LIQUID_GLASS_NAVIGATION_BAR)) {
+        if (NezumiLog.hasApplied(Patch.RICH_TEXT_FORMATTING) || NezumiLog.hasApplied(Patch.CUSTOM_APP_ICON)) {
             ZaloUi.addGroup(list, context, vietnamese ? "Thử nghiệm" : "Experiments", darkMode);
             if (NezumiLog.hasApplied(Patch.RICH_TEXT_FORMATTING)) {
                 ZaloUi.toggleRow(list, context, vietnamese ? "Thanh định dạng văn bản" : "Text formatting toolbar",
@@ -178,22 +341,40 @@ public final class NezumiSettingsPage {
             if (NezumiLog.hasApplied(Patch.CUSTOM_APP_ICON)) {
                 list.addView(app.template.extension.zalo.appearance.AppIconPage.settingsRow(context, darkMode, vietnamese));
             }
-            if (NezumiLog.hasApplied(Patch.LIQUID_GLASS_NAVIGATION_BAR)) {
-                ZaloUi.toggleRow(list, context, vietnamese ? "Thanh điều hướng kính lỏng" : "Liquid glass navigation bar",
-                    "magic_stick", prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true), darkMode, (button, checked) -> {
-                        if (prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true) == checked) return;
-                        prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_NAV, checked).apply();
-                        liquidGlassChanged[0] = true;
-                    });
-                View customize = ZaloUi.row(context, vietnamese ? "Tùy chỉnh kính lỏng" : "Customize liquid glass",
-                    ZaloUi.gearIcon(context), true, darkMode, null);
-                customize.setOnClickListener(view -> {
-                    if (prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true)) {
-                        app.template.extension.zalo.navigation.LiquidGlassDialog.show(context, darkMode, vietnamese, () -> {});
+        }
+
+        if (NezumiLog.hasApplied(Patch.LIQUID_GLASS_NAVIGATION_BAR)) {
+            ZaloUi.addGroup(list, context, "Liquid Glass", darkMode);
+            boolean dockEnabled = prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true);
+            ZaloUi.toggleRow(list, context, vietnamese ? "Thanh dock Glass" : "Glass dock",
+                "magic_stick", dockEnabled, darkMode, (button, checked) -> {
+                    SharedPreferences.Editor edit = prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_NAV, checked);
+                    if (!prefs.contains(NezumiPrefs.LIQUID_GLASS_CHAT)) {
+                        edit.putBoolean(NezumiPrefs.LIQUID_GLASS_CHAT, dockEnabled);
                     }
+                    if (!prefs.contains(NezumiPrefs.LIQUID_GLASS_TABS)) {
+                        edit.putBoolean(NezumiPrefs.LIQUID_GLASS_TABS, dockEnabled);
+                    }
+                    edit.apply();
+                    liquidGlassChanged[0] = true;
                 });
-                list.addView(customize);
-            }
+            ZaloUi.toggleRow(list, context, vietnamese ? "Tin nhắn Glass" : "Glass chat",
+                "chat", prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_CHAT, dockEnabled), darkMode,
+                (button, checked) -> {
+                    prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_CHAT, checked).apply();
+                    liquidGlassChanged[0] = true;
+                });
+            ZaloUi.toggleRow(list, context, vietnamese ? "Thanh tab Glass" : "Glass conversation tabs",
+                "grid_view", prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_TABS, dockEnabled), darkMode,
+                (button, checked) -> {
+                    prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_TABS, checked).apply();
+                    liquidGlassChanged[0] = true;
+                });
+            View customize = ZaloUi.row(context, vietnamese ? "Tùy chỉnh kính lỏng" : "Customize Liquid Glass",
+                ZaloUi.gearIcon(context), true, darkMode, null);
+            customize.setOnClickListener(view ->
+                app.template.extension.zalo.navigation.LiquidGlassDialog.show(context, darkMode, vietnamese, () -> {}));
+            list.addView(customize);
         }
 
         if ((features & FEATURE_ZELDRIS) != 0) {
@@ -204,6 +385,36 @@ public final class NezumiSettingsPage {
             list.addView(ZaloUi.banner(context,
                 vietnamese ? "Một số thay đổi cần khởi động lại Zalo để áp dụng." : "Some changes need a Zalo restart to apply.",
                 vietnamese ? "Khởi động lại" : "Restart", darkMode, () -> RestartPrompt.restart(context)));
+        }
+        if ((features & FEATURE_DISCOVERY) != 0) {
+            if ((features & FEATURE_ZELDRIS) == 0) {
+                ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
+            }
+            boolean zeldris = (features & FEATURE_ZELDRIS) != 0;
+            boolean hidden = prefs.getBoolean(NezumiPrefs.HIDE_DISCOVERY, true)
+                || (zeldris && app.zeldrisho.zalo.extension.ZeldrisSettings.isDiscoveryHidden(context));
+            ZaloUi.toggleRow(list, context, discoveryLabel, "grid_view", hidden, darkMode,
+                (button, checked) -> {
+                    prefs.edit().putBoolean(NezumiPrefs.HIDE_DISCOVERY, checked).apply();
+                    if (zeldris) app.zeldrisho.zalo.extension.ZeldrisSettings.setDiscoveryHidden(context, checked);
+                    discoveryChanged[0] = true;
+                });
+        }
+        if ((features & FEATURE_CONVERSATION_FOLDERS) != 0) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Hội thoại" : "Conversations", darkMode);
+            boolean foldersEnabled = ConversationFolders.isEnabled(context);
+            View[] swipeRow = {null};
+            ZaloUi.toggleRow(list, context,
+                vietnamese ? "Tab hội thoại tùy chọn" : "Custom conversation tabs", "chat",
+                foldersEnabled, darkMode, (button, checked) -> {
+                    ConversationFolders.setEnabled(context, checked);
+                    swipeRow[0].setVisibility(checked ? View.VISIBLE : View.GONE);
+                });
+            swipeRow[0] = ZaloUi.toggleRow(list, context,
+                vietnamese ? "Lướt thanh tab" : "Swipe conversation tabs", "chat",
+                prefs.getBoolean(ConversationFolders.SWIPE_TABS, false), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ConversationFolders.SWIPE_TABS, checked).apply());
+            swipeRow[0].setVisibility(foldersEnabled ? View.VISIBLE : View.GONE);
         }
         if (hasChatFeatures) ZaloUi.addGroup(list, context, vietnamese ? "Trò chuyện" : "Chat", darkMode);
         if ((features & FEATURE_ONLINE_STATUS) != 0) {
@@ -265,18 +476,6 @@ public final class NezumiSettingsPage {
                 NezumiLog.i(Patch.KEEP_RECALLED_MESSAGES, "NezumiSettingsPage", "setting keep_recalled_messages=" + checked);
             });
         }
-        if ((features & FEATURE_DISCOVERY) != 0) {
-            ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng" : "Navigation", darkMode);
-            boolean zeldris = (features & FEATURE_ZELDRIS) != 0;
-            boolean hidden = prefs.getBoolean(NezumiPrefs.HIDE_DISCOVERY, true)
-                || (zeldris && app.zeldrisho.zalo.extension.ZeldrisSettings.isDiscoveryHidden(context));
-            ZaloUi.toggleRow(list, context, discoveryLabel, "grid_view", hidden, darkMode,
-                (button, checked) -> {
-                    prefs.edit().putBoolean(NezumiPrefs.HIDE_DISCOVERY, checked).apply();
-                    if (zeldris) app.zeldrisho.zalo.extension.ZeldrisSettings.setDiscoveryHidden(context, checked);
-                    discoveryChanged[0] = true;
-                });
-        }
         if ((features & FEATURE_CUSTOM_FONT) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Giao diện" : "Appearance", darkMode);
             String fontTitle = vietnamese ? "Phông chữ tùy chọn" : "Custom font";
@@ -313,17 +512,8 @@ public final class NezumiSettingsPage {
             addSoundRows(list, context, CustomSounds.RINGTONE, "call",
                 vietnamese ? "Nhạc chuông cuộc gọi" : "Incoming-call ringtone", darkMode, vietnamese);
         }
-        if ((features & (FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND)) != 0) {
-            ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
-        }
-        if ((features & FEATURE_CONVERSATION_FOLDERS) != 0) {
-            ZaloUi.addGroup(list, context, vietnamese ? "Hội thoại" : "Conversations", darkMode);
-            ZaloUi.toggleRow(list, context,
-                vietnamese ? "Tab hội thoại tùy chọn" : "Custom conversation tabs", "chat",
-                app.template.extension.zalo.navigation.ConversationFolders.isEnabled(context), darkMode,
-                (button, checked) -> app.template.extension.zalo.navigation.ConversationFolders.setEnabled(context, checked));
-        }
         if ((features & FEATURE_AVATAR_COMET) != 0) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Viền avatar" : "Avatar borders", darkMode);
             ZaloUi.toggleRow(list, context,
                 vietnamese ? "Viền sao băng trong cuộc trò chuyện" : "Avatar comet in chats", "chat",
                 prefs.getBoolean(ChatAvatarComet.ENABLED, true), darkMode,

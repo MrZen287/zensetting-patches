@@ -1,3 +1,10 @@
+## [2.0.28](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.28) (2026-12-02)
+
+- Thêm nhóm Liquid Glass trong Zen Setting với công tắc riêng cho dock, màn Tin nhắn và thanh tab.
+- Áp dụng kính cho đầu cuộc trò chuyện, ô soạn tin và màn tìm kiếm. Căn lại tên, trạng thái truy cập, nút ảnh và khoảng cách các cụm điều khiển.
+- Thêm tùy chọn lướt ngang để đổi tab hội thoại với nội dung và miếng kính trượt đồng bộ.
+- Đổi tên Pro Setting thành Zen Setting và đưa mục Bản ghi cuộc gọi lên đầu.
+
 ## [2.0.12](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.12) (2026-12-01)
 
 - Danh sách ghi âm có giao diện mới, chia sẻ toàn bộ, ô chọn bên trái, nút xóa bên phải và tên tệp tiếng Việt không dấu.

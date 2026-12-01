@@ -40,7 +40,7 @@ private object FoldersAdapterUpdate : Fingerprint(
 @Suppress("unused")
 val conversationFoldersPatch = bytecodePatch(
     name = "Tab hội thoại tùy chọn",
-    description = "Ghim tab Tất cả để xem mọi hội thoại theo màu nhóm. Tạo tối đa 8 tab tùy chỉnh, có huy hiệu đỏ báo tin chưa đọc riêng và tổng số ở Tất cả. Nhấn giữ tab để đổi tên, kéo thả sắp xếp hoặc chọn xóa nhiều tab. Nhấn giữ hội thoại rồi chọn Chuyển sang tab… để mở bảng thư mục trượt bên phải và chuyển ngay khi chạm tên tab. Chạm ngoài để lùi từng tầng. Thanh tab và các bảng chọn dùng kính nhẹ theo chế độ sáng hoặc tối. Bấm tab để hiện sao vàng trong 3 giây. Khi bật tính năng, ẩn tab Khác, mục Chuyển sang Khác và nút phễu. Bật hoặc tắt trong Pro Setting → Hội thoại, rồi khởi động lại Zalo.",
+    description = "Ghim tab Tất cả để xem mọi hội thoại theo màu nhóm. Tạo tối đa 8 tab tùy chỉnh, có huy hiệu đỏ báo tin chưa đọc riêng và tổng số ở Tất cả. Nhấn giữ tab để đổi tên, kéo thả sắp xếp hoặc chọn xóa nhiều tab. Nhấn giữ hội thoại rồi chọn Chuyển sang tab… để mở bảng thư mục trượt bên phải và chuyển ngay khi chạm tên tab. Chạm ngoài để lùi từng tầng. Thanh tab và các bảng chọn dùng kính nhẹ theo chế độ sáng hoặc tối. Bấm tab để hiện sao vàng trong 3 giây. Khi bật tính năng, ẩn tab Khác, mục Chuyển sang Khác và nút phễu. Bật hoặc tắt trong Zen Setting → Hội thoại, rồi khởi động lại Zalo.",
     default = true,
 ) {
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
@@ -48,6 +48,23 @@ val conversationFoldersPatch = bytecodePatch(
     extendWith("extensions/extension.mpe")
 
     execute {
+        val pager = mutableClassDefBy("Lcom/zing/zalo/uicontrol/ViewPagerCustomSwipeable;")
+        for (name in listOf("onInterceptTouchEvent", "onTouchEvent")) {
+            val touch = pager.methods.single {
+                it.name == name && it.parameterTypes == listOf("Landroid/view/MotionEvent;") && it.returnType == "Z"
+            }
+            val flag = if (name == "onTouchEvent") 1 else 0
+            check(touch.implementation!!.registerCount == 4)
+            touch.addInstructionsWithLabels(0, """
+                const/4 v0, $flag
+                invoke-static {p0, p1, v0}, $FOLDERS->folderSwipe(Landroid/view/View;Landroid/view/MotionEvent;Z)I
+                move-result v0
+                if-ltz v0, :stock_touch
+                return v0
+                :stock_touch
+                nop
+            """.trimIndent())
+        }
         attachNezumiSettings("attachConversationFolders")
         FoldersAdapterUpdate.matchAll(1..1).single().method.addInstructionsWithLabels(0, """
             invoke-static {p0, p1}, $FOLDERS->filterRows(Ljava/lang/Object;Ljava/util/List;)Ljava/util/List;

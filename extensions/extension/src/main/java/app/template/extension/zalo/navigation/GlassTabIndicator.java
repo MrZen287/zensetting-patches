@@ -26,9 +26,9 @@ import app.template.extension.zalo.navigation.liquidglass.LiquidGlassView;
  */
 final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, View.OnTouchListener {
     /** Smoothing time constants: settling after a jump, and following a finger. */
-    private static final float SETTLE_TAU_MS = 75f;
-    private static final float DRAG_TAU_MS = 28f;
-    private static final float LIFT_TAU_MS = 60f;
+    static final float SETTLE_TAU_MS = 75f;
+    static final float DRAG_TAU_MS = 28f;
+    static final float LIFT_TAU_MS = 60f;
 
     private final LiquidGlassView pill;
     private final ViewGroup tabBar;
@@ -37,6 +37,20 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private final int touchSlop;
     private final float padX;
     private final float padY;
+    static final float GROW_DP = 5f;
+
+    static float stretch(float width, float travel) {
+        return Math.min(width * .12f, travel * .22f);
+    }
+
+    static float growth(float lift, float liftGrow) {
+        return lift * liftGrow * .45f;
+    }
+
+    static float squeeze(float pad, float stretch) {
+        return Math.min(pad * .6f, stretch * .06f);
+    }
+
     private final float liftGrow;
     private final float bevel;
     private final float refract;
@@ -73,8 +87,8 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         this.tabBar = tabBar;
         touchSlop = ViewConfiguration.get(pill.getContext()).getScaledTouchSlop();
         padX = LiquidGlassNav.dpf(pill, 6f);
-        padY = LiquidGlassNav.dpf(pill, 5f);
-        liftGrow = LiquidGlassNav.dpf(pill, 5f);
+        padY = LiquidGlassNav.dpf(pill, GROW_DP);
+        liftGrow = LiquidGlassNav.dpf(pill, GROW_DP);
         // At rest the drop is a soft, slightly brighter capsule that keeps the label legible; held
         // or dragged it clears up and bends harder, the way iOS lifts its selection drop.
         bevel = LiquidGlassNav.dpf(pill, 10f);
@@ -250,11 +264,11 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         float rowLeft = row.getLeft() + tabBar.getLeft();
         float rowRight = rowLeft + row.getWidth();
         boolean pastEdge = dragging && (fingerX < rowLeft || fingerX > rowRight);
-        float stretch = pastEdge ? 0f : Math.min(width * 0.12f, travel * 0.22f);
-        float grow = pastEdge ? 0f : lift * liftGrow * 0.45f;
+        float stretch = pastEdge ? 0f : stretch(width, travel);
+        float grow = pastEdge ? 0f : growth(lift, liftGrow);
         float l = left + padX - stretch / 2f - grow;
         float r = left + width - padX + stretch / 2f + grow;
-        float squeeze = Math.min(padY * 0.6f, stretch * 0.06f);
+        float squeeze = squeeze(padY, stretch);
         float t = padY + squeeze - grow * 0.8f;
         float b = host.getHeight() - padY - squeeze + grow * 0.8f;
         // Shift the whole lens into the host rather than clipping one end of the capsule.

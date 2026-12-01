@@ -75,13 +75,22 @@ public class LiquidGlassView extends FrameLayout {
     private View backdropSource;
     private boolean capturingBackdrop;
     private boolean sampleBelowSource;
+    private boolean sampleNearestSourceEdge;
 
     public void setSampleBelowSource(boolean enabled) {
         sampleBelowSource = enabled;
         invalidate();
     }
 
+    public void setSampleNearestSourceEdge(boolean enabled) {
+        sampleNearestSourceEdge = enabled;
+        invalidate();
+    }
+
     float backdropOffsetY(float offset) {
+        if (sampleNearestSourceEdge && backdropSource != null) {
+            return Math.max(0f, Math.min(offset, backdropSource.getHeight() - getHeight()));
+        }
         return sampleBelowSource ? Math.max(0f, offset) : offset;
     }
     private boolean dynamicBackground;
