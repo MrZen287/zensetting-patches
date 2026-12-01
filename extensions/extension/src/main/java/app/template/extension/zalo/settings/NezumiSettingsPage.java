@@ -396,7 +396,7 @@ public final class NezumiSettingsPage {
             android.widget.EditText input = new android.widget.EditText(context);
             input.setSingleLine(true);
             input.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
-            input.setText(prefs.getString("recording_filename_template", "{name}_{direction}_{date}"));
+            input.setText(prefs.getString("recording_filename_template", "Cuoc_goi_{name}_{date}_{direction}"));
             new android.app.AlertDialog.Builder(context)
                 .setTitle(vietnamese ? "Mẫu tên file ghi âm" : "Recording filename template")
                 .setMessage("{name} · " + (vietnamese ? "tên liên hệ" : "contact name") + "\n{direction} · in/out\n{date} · yyyyMMdd_HHmmss")

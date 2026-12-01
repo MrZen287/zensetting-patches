@@ -58,7 +58,8 @@ public final class RecordingShareProvider extends ContentProvider {
             File file = resolve(uri);
             Object[] row = new Object[columns.length];
             for (int i = 0; i < columns.length; i++) {
-                if (OpenableColumns.DISPLAY_NAME.equals(columns[i])) row[i] = file.getName();
+                if (OpenableColumns.DISPLAY_NAME.equals(columns[i])) row[i] = RecordingSaver.cleanExportName(file.getName()
+                    .replaceFirst("^ZC-[0-9a-fA-F-]{36}-", "").replaceFirst("^@(in|out)@", ""));
                 if (OpenableColumns.SIZE.equals(columns[i])) row[i] = file.length();
             }
             cursor.addRow(row);

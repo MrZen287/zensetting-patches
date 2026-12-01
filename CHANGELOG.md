@@ -1,3 +1,10 @@
+## [2.0.12](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.12) (2026-12-01)
+
+- Danh sách ghi âm có giao diện mới, chia sẻ toàn bộ, ô chọn bên trái, nút xóa bên phải và tên tệp tiếng Việt không dấu.
+- Danh bạ có thanh lọc kính, hiệu ứng kính ở hàng chữ cái ghim và nút Nhóm viền tròn.
+- Ô tìm kiếm và thanh tab cao 36 dp. Tab Tin nhắn đồng chiều rộng và mờ dần ở mép cuộn.
+- Hiện lại zCloud trong tab Tôi.
+
 ## [2.0.7](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.7) (2026-12-01) · Zalo Liquid Glass
 
 Zalo Liquid Glass cho Zalo 26.11.01 trên Android ARM64.

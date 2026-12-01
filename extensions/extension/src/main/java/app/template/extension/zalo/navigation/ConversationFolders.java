@@ -95,7 +95,8 @@ public final class ConversationFolders {
             });
             scroller.setFillViewport(true);
             scroller.setClipToPadding(true);
-            scroller.setHorizontalFadingEdgeEnabled(false);
+            scroller.setHorizontalFadingEdgeEnabled(true);
+            scroller.setFadingEdgeLength(dp(context, 14));
             scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
             watchUnread(scroller, screen, prefs);
             LinearLayout tabs = new LinearLayout(context);
@@ -110,7 +111,7 @@ public final class ConversationFolders {
             all.setText("Tất cả");
             all.setTag(ALL);
             all.setMinWidth(0);
-            all.setTextSize(13);
+
 
             all.setOnClickListener(view -> {
                 all.sparkle();
@@ -119,7 +120,7 @@ public final class ConversationFolders {
                 rebindColors(screen);
             });
             bindManage(all, prefs, ALL, () -> populateTabs(context, screen, prefs, tabs));
-            LinearLayout.LayoutParams allPlacement = new LinearLayout.LayoutParams(-2, dp(context, 34));
+            LinearLayout.LayoutParams allPlacement = new LinearLayout.LayoutParams(dp(context, 108), dp(context, 28));
             allPlacement.setMargins(dp(context, 2), 0, dp(context, 2), 0);
             tabBar.addView(all, allPlacement);
             tabBar.addView(scroller, new LinearLayout.LayoutParams(0, -1, 1));
@@ -163,7 +164,7 @@ public final class ConversationFolders {
                 glass.addView(tabBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
                 tabSurface = glass;
             }
-            LinearLayout.LayoutParams dockPlacement = new LinearLayout.LayoutParams(0, dp(context, 44), 6);
+            LinearLayout.LayoutParams dockPlacement = new LinearLayout.LayoutParams(0, dp(context, 36), 6);
             if (tabSurface instanceof TabDockGlass) {
                 dockPlacement.setMarginStart(dp(context, 8));
                 dockPlacement.setMarginEnd(dp(context, 8));
@@ -381,7 +382,7 @@ public final class ConversationFolders {
             tab.setMaxWidth(dp(context, 116));
             tab.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             tab.setContentDescription(name(prefs, folder));
-            tab.setTextSize(13);
+
             tab.setTextColor(0xFF22334A);
             tab.setText(name(prefs, folder));
             tab.setTag(folder + 2);
@@ -395,7 +396,7 @@ public final class ConversationFolders {
                 }
             });
             bindManage(tab, prefs, folder, () -> populateTabs(context, screen, prefs, tabs));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(context, 34), 1);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(context, 108), dp(context, 28));
             params.setMargins(dp(context, 2), Math.round(5 * density),
                 dp(context, 2), Math.round(5 * density));
             tabs.addView(tab, params);
@@ -418,7 +419,7 @@ public final class ConversationFolders {
         tab.setMinWidth(0);
         tab.setMaxLines(1);
         tab.setHorizontallyScrolling(false);
-        tab.setTextSize(13);
+
         tab.setText(name);
         tab.setTag(index);
         tab.setOnClickListener(view -> {
@@ -437,7 +438,7 @@ public final class ConversationFolders {
             } catch (ReflectiveOperationException | RuntimeException ignored) { }
         });
         bindManage(tab, prefs(context), index == 0 ? -3 : -4, () -> populateTabs(context, screen, prefs(context), tabs));
-        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, dp(context, 34));
+        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(dp(context, 108), dp(context, 28));
         placement.setMargins(dp(context, 2), 0, dp(context, 2), 0);
         tabs.addView(tab, placement);
     }
@@ -466,7 +467,7 @@ public final class ConversationFolders {
             }
             ((FolderTab) tab).applyFrost(key, active, dark);
             tab.setForeground(null);
-            tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            tab.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL), active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.bool(
                 tabs.getContext(), app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true);
             if (!dark) tab.setTextColor(android.graphics.Color.BLACK);
@@ -1026,7 +1027,7 @@ public final class ConversationFolders {
             shade = new int[] {(dark ? 0x1A000000 : 0x0C000000) | rgb, bottom | rgb};
         }
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, shade);
-        glass.setCornerRadius(dp(context, 22));
+        glass.setCornerRadius(dp(context, 18));
         glass.setStroke(dp(context, 1), dark ? (brightBlue ? 0x406EAAEF : 0x38000000 | rgb)
             : brightBlue ? 0x42FFFFFF : 0x39000000 | rgb);
         return new android.graphics.drawable.RippleDrawable(
@@ -1114,7 +1115,7 @@ public final class ConversationFolders {
 
         TabDockGlass(Context context) {
             super(context);
-            setCornerRadius(dp(context, 22));
+            setCornerRadius(dp(context, 18));
         }
 
         @Override protected void onAttachedToWindow() {
@@ -1141,6 +1142,12 @@ public final class ConversationFolders {
         FolderTab(Context context) {
             super(context, null, android.R.attr.borderlessButtonStyle);
             setGravity(android.view.Gravity.CENTER);
+            setSingleLine(true);
+            setEllipsize(android.text.TextUtils.TruncateAt.END);
+            int contactSize = context.getResources().getIdentifier("f5", "dimen", context.getPackageName());
+            if (contactSize != 0) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                context.getResources().getDimension(contactSize));
+            else setTextSize(13);
             int inset = dp(context, LABEL_PADDING_DP);
             setPadding(inset, 0, inset, 0);
         }

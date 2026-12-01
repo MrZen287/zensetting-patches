@@ -89,8 +89,12 @@ public final class LiquidGlassNav {
         header.setLensHairline(true);
         header.setBackdropBaseColor(dark ? 0xFF202124 : 0xFFFFFFFF);
         if ("zen_search_glass".equals(header.getTag())) {
+            header.setBackdropBaseColor(0);
+            int rgb = dark ? 0x001A2532 : 0x00FFFFFF;
+            header.setTints((Math.min(config.tintAlpha(dark), 135) << 24) | rgb,
+                (dark ? 0x42 : 0x4D) << 24 | rgb, dark ? 0x44FFFFFF : 0x4025374D);
             android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
-            outline.setCornerRadius(dp(header, 22));
+            outline.setCornerRadius(dp(header, 18));
             outline.setColor(android.graphics.Color.TRANSPARENT);
             outline.setStroke(dp(header, 1), dark ? 0x55FFFFFF : 0x4D25374D);
             header.setForeground(outline);
@@ -129,8 +133,8 @@ public final class LiquidGlassNav {
         }
         LiquidGlassView glass = new LiquidGlassView(search.getContext());
         glass.setTag("zen_search_glass");
-        glass.setCornerRadius(dp(search, 22));
-        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, dp(search, 44), Gravity.CENTER_VERTICAL);
+        glass.setCornerRadius(dp(search, 18));
+        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, dp(search, 36), Gravity.CENTER_VERTICAL);
         placement.leftMargin = dp(search, 8);
         placement.rightMargin = dp(search, 8);
         View pager = directChild(frame, id(frame, "pager"));
@@ -148,15 +152,19 @@ public final class LiquidGlassNav {
         boolean dark = ZaloUi.isDarkMode(search.getContext());
         tintSearchControls(actionBar, dark ? 0xFFF3F7FD : android.graphics.Color.BLACK);
         registerHeader(glass);
+        SearchButtonGlass groupGlass = new SearchButtonGlass(actionBar, pager, "action_bar_group_tab_btn", "action_bar_group_call_btn");
         SearchButtonGlass qrGlass = new SearchButtonGlass(actionBar, pager, "action_bar_qrcode");
-        SearchButtonGlass addGlass = new SearchButtonGlass(actionBar, pager, "action_bar_add_friend_btn", "action_bar_new_chat_btn");
+        SearchButtonGlass addGlass = new SearchButtonGlass(actionBar, pager, "action_bar_plus_btn", "action_bar_add_friend_btn", "action_bar_new_chat_btn");
+        SearchButtonGlass settingsGlass = new SearchButtonGlass(actionBar, pager, "action_bar_setting_btn");
         applySearchStatusBar(actionBar);
         final View statusAnchor = actionBar;
         ViewTreeObserver.OnPreDrawListener statusSync = new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 if (glass.isShown()) {
+                    groupGlass.update();
                     qrGlass.update();
                     addGlass.update();
+                    settingsGlass.update();
                     if (statusAnchor.hasWindowFocus()) applySearchStatusBar(statusAnchor);
                     if (!ZaloUi.isDarkMode(search.getContext())) ensureDarkSearchIcons(statusAnchor);
                 }

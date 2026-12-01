@@ -104,6 +104,39 @@ private object DockOrderFingerprint : Fingerprint(
     ),
 )
 
+private const val CONTACTS_GLASS = "Lapp/template/extension/zalo/navigation/ContactsGlass;"
+
+private object ContactsCreateFingerprint : Fingerprint(
+    definingClass = "Lcom/zing/zalo/zalocontact/ui/zaloview/ContactTabZaloView;",
+    returnType = "Landroid/view/View;",
+    parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
+    filters = listOf(fieldAccess(opcode = Opcode.SGET, name = "chip_tab_all")),
+)
+
+private object ContactAlphabetFingerprint : Fingerprint(
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SGET, name = "item_contact_tab_alphabet_header"),
+        methodCall(definingClass = "Landroid/view/LayoutInflater;", name = "inflate"),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+    ),
+)
+
+private object StickyAlphabetFillFingerprint : Fingerprint(
+    definingClass = "Lb26;",
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SGET, name = "item_contact_tab_alphabet_header"),
+        methodCall(definingClass = "Landroid/view/View;", name = "setBackgroundColor"),
+    ),
+)
+
+private object StickyAlphabetDrawFingerprint : Fingerprint(
+    definingClass = "Lb26;",
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/Canvas;", name = "translate"),
+        methodCall(definingClass = "Landroid/view/View;", name = "draw", location = MatchAfterImmediately()),
+    ),
+)
+
 @Suppress("unused")
 val liquidGlassNavigationBarPatch = bytecodePatch(
     name = "Thanh điều hướng kính lỏng",
@@ -207,6 +240,39 @@ val liquidGlassNavigationBarPatch = bytecodePatch(
             check(root < 16)
             method.addInstruction(returnIndex, "invoke-static {v$root}, $LIQUID_GLASS_NAV->wrap(Landroid/view/View;)V")
             registerHooks(PatchId.LIQUID_GLASS_NAVIGATION_BAR, method)
+        }
+
+        check(ContactsCreateFingerprint.matchAll(1..1).size == 1)
+        val contacts = ContactsCreateFingerprint.method
+        val contactReturns = contacts.implementation!!.instructions.withIndex()
+            .filter { it.value.opcode == Opcode.RETURN_OBJECT }
+        for ((index, instruction) in contactReturns.asReversed()) {
+            val root = (instruction as OneRegisterInstruction).registerA
+            contacts.addInstruction(index, "invoke-static/range {v$root .. v$root}, $CONTACTS_GLASS->attach(Landroid/view/View;)V")
+        }
+        for (match in ContactAlphabetFingerprint.matchAll(2..2)) {
+            val result = match.instructionMatches.last()
+            val header = result.getInstruction<OneRegisterInstruction>().registerA
+            match.method.addInstruction(result.index + 1,
+                "invoke-static/range {v$header .. v$header}, $CONTACTS_GLASS->styleAlphabet(Landroid/view/View;)V")
+        }
+
+        check(StickyAlphabetFillFingerprint.matchAll(1..1).size == 1)
+        StickyAlphabetFillFingerprint.let { fingerprint ->
+            val fill = fingerprint.instructionMatches.last()
+            val title = fill.getInstruction<FiveRegisterInstruction>().registerC
+            fingerprint.method.addInstruction(fill.index + 1,
+                "invoke-static/range {v$title .. v$title}, $CONTACTS_GLASS->clearAlphabetFill(Landroid/view/View;)V")
+        }
+
+        check(StickyAlphabetDrawFingerprint.matchAll(1..1).size == 1)
+        StickyAlphabetDrawFingerprint.let { fingerprint ->
+            val translate = fingerprint.instructionMatches[0].getInstruction<FiveRegisterInstruction>()
+            val draw = fingerprint.instructionMatches[1]
+            val call = draw.getInstruction<FiveRegisterInstruction>()
+            check(translate.registerCount == 3 && call.registerCount == 2 && translate.registerC == call.registerD)
+            fingerprint.method.replaceInstruction(draw.index,
+                "invoke-static {v${call.registerC}, v${call.registerD}, v${translate.registerE}}, $CONTACTS_GLASS->drawStickyAlphabet(Landroid/view/View;Landroid/graphics/Canvas;F)V")
         }
 
         attachNezumiSettings("attachLiquidGlassNav")
