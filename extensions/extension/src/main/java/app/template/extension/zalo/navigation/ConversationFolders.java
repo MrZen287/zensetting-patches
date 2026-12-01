@@ -87,11 +87,24 @@ public final class ConversationFolders {
             HorizontalScrollView scroller = new HorizontalScrollView(context);
             scroller.setTag(TAB_STRIP);
             scroller.setHorizontalScrollBarEnabled(false);
+            scroller.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+                if (x != oldX && view.getParent() != null
+                        && view.getParent().getParent() instanceof TabDockGlass) {
+                    ((TabDockGlass) view.getParent().getParent()).invalidate();
+                }
+            });
             scroller.setFillViewport(true);
+            scroller.setClipToPadding(true);
+            scroller.setHorizontalFadingEdgeEnabled(false);
+            scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
             watchUnread(scroller, screen, prefs);
             LinearLayout tabs = new LinearLayout(context);
+            tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            tabs.setClipChildren(true);
             scroller.addView(tabs, new android.widget.FrameLayout.LayoutParams(-2, -1));
             LinearLayout tabBar = new LinearLayout(context);
+            tabBar.setClipChildren(true);
+            tabBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
             FolderTab all = new FolderTab(context);
             all.setAllCaps(false);
             all.setText("Tất cả");
@@ -107,8 +120,8 @@ public final class ConversationFolders {
                 rebindColors(screen);
             });
             bindManage(all, prefs, ALL, () -> populateTabs(context, screen, prefs, tabs));
-            LinearLayout.LayoutParams allPlacement = new LinearLayout.LayoutParams(-2, -1);
-            allPlacement.setMargins(dp(context, 2), dp(context, 5), dp(context, 2), dp(context, 5));
+            LinearLayout.LayoutParams allPlacement = new LinearLayout.LayoutParams(-2, dp(context, 34));
+            allPlacement.setMargins(dp(context, 2), 0, dp(context, 2), 0);
             tabBar.addView(all, allPlacement);
             tabBar.addView(scroller, new LinearLayout.LayoutParams(0, -1, 1));
             Button add = new Button(context, null, android.R.attr.borderlessButtonStyle);
@@ -130,14 +143,40 @@ public final class ConversationFolders {
             tabBar.addView(add, new LinearLayout.LayoutParams(dp(context, 44), -1));
             ACTIVE.put(screen, ALL);
             populateTabs(context, screen, prefs, tabs);
-            strip.addView(tabBar, strip.indexOfChild(container) + 1,
-                new LinearLayout.LayoutParams(0, -1, 6));
+            View tabSurface = tabBar;
+            if (app.template.extension.zalo.settings.NezumiPrefs.bool(context,
+                    app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true)) {
+                TabDockGlass glass = new TabDockGlass(context);
+                allPlacement.setMarginStart(dp(context, 8));
+                strip.setBackground(null);
+                strip.setForeground(null);
+                strip.setClipChildren(false);
+                strip.setClipToPadding(false);
+                try {
+                    Object list = screen.getClass().getField("n2").get(screen);
+                    if (list instanceof View) {
+                        ((View) list).setOverScrollMode(View.OVER_SCROLL_NEVER);
+                        glass.setConversationBackdrop((View) list);
+                        glass.setSampleBelowSource(true);
+                        glass.setDynamicBackground(true);
+                    }
+                } catch (ReflectiveOperationException ignored) { }
+                glass.addView(tabBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                tabSurface = glass;
+            }
+            LinearLayout.LayoutParams dockPlacement = new LinearLayout.LayoutParams(0, dp(context, 44), 6);
+            if (tabSurface instanceof TabDockGlass) {
+                dockPlacement.setMarginStart(dp(context, 8));
+                dockPlacement.setMarginEnd(dp(context, 8));
+            }
+            strip.addView(tabSurface, strip.indexOfChild(container) + 1, dockPlacement);
             LinearLayout.LayoutParams placement = (LinearLayout.LayoutParams) container.getLayoutParams();
             placement.width = 0;
             placement.weight = 0;
             container.setLayoutParams(placement);
             bar.setVisibility(View.INVISIBLE);
             compactFilter(screen, strip);
+            updateTabSelection(screen, tabs);
             strip.setTranslationZ(Math.max(strip.getTranslationZ(), dp(context, 2)));
 
 
@@ -358,7 +397,7 @@ public final class ConversationFolders {
                 }
             });
             bindManage(tab, prefs, folder, () -> populateTabs(context, screen, prefs, tabs));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -1, 1);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(context, 34), 1);
             params.setMargins(dp(context, 2), Math.round(5 * density),
                 dp(context, 2), Math.round(5 * density));
             tabs.addView(tab, params);
@@ -401,8 +440,8 @@ public final class ConversationFolders {
             } catch (ReflectiveOperationException | RuntimeException ignored) { }
         });
         bindManage(tab, prefs(context), index == 0 ? -3 : -4, () -> populateTabs(context, screen, prefs(context), tabs));
-        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -1);
-        placement.setMargins(dp(context, 2), dp(context, 5), dp(context, 2), dp(context, 5));
+        LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, dp(context, 34));
+        placement.setMargins(dp(context, 2), 0, dp(context, 2), 0);
         tabs.addView(tab, placement);
     }
 
@@ -414,7 +453,7 @@ public final class ConversationFolders {
                 selected = (Integer) screen.getClass().getMethod("m7").invoke(screen);
             } catch (ReflectiveOperationException | RuntimeException ignored) { }
         }
-        boolean dark = ZaloUi.isDarkMode(tabs.getContext(), tabs);
+        boolean dark = ZaloUi.isDarkMode(tabs.getContext());
         for (int index = -1; index < tabs.getChildCount(); index++) {
             if (index == -1 && (!(tabs.getParent() instanceof View)
                     || !(((View) tabs.getParent()).getParent() instanceof LinearLayout))) continue;
@@ -424,22 +463,19 @@ public final class ConversationFolders {
             int key = (Integer) tab.getTag();
             boolean active = key == selected;
             tab.setSelected(active);
-            ((FolderTab) tab).applyFrost(key, active, dark);
-            if (active) {
-                int color = key == ALL ? (dark ? 0xFF6797CD : 0xFFFFFFFF)
-                    : key < 2 ? (dark ? 0xFF6797CD : 0xFF0058BC)
-                    : UNDERLINES[colorIndex(prefs(tabs.getContext()), key - 2)];
-                android.graphics.drawable.LayerDrawable underline = new android.graphics.drawable.LayerDrawable(
-                    new android.graphics.drawable.Drawable[] {rounded(tab.getContext(), color, 2)});
-                underline.setLayerHeight(0, dp(tab.getContext(), 2));
-                underline.setLayerGravity(0, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
-                underline.setLayerInset(0, dp(tab.getContext(), 7), 0, dp(tab.getContext(), 7), 0);
-                tab.setForeground(underline);
-            } else {
-                tab.setForeground(null);
+            if (active && tabs.getParent() != null && tabs.getParent().getParent() != null
+                    && tabs.getParent().getParent().getParent() instanceof TabDockGlass) {
+                ((TabDockGlass) tabs.getParent().getParent().getParent()).select(tab);
             }
+            ((FolderTab) tab).applyFrost(key, active, dark);
+            tab.setForeground(null);
             tab.setTypeface(null, active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-            if (key == ALL) tab.setTextColor(0xFFFFFFFF);
+            boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.bool(
+                tabs.getContext(), app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true);
+            if (!dark) tab.setTextColor(android.graphics.Color.BLACK);
+            else if (active && liquid) tab.setTextColor(0xFFFFFFFF);
+            else if (key == ALL) tab.setTextColor(!liquid ? 0xFFFFFFFF
+                : dark ? 0xFFE3E9F2 : 0xFF354457);
             else if (key >= 2) tab.setTextColor(dark ? BACKGROUNDS[colorIndex(prefs(tabs.getContext()), key - 2)] : 0xFF22334A);
             else if (key < 2) tab.setTextColor(active ? (dark ? 0xFF83BFFF : 0xFF0058BC)
                 : (dark ? 0xFFE3E9F2 : 0xFF354457));
@@ -1001,6 +1037,118 @@ public final class ConversationFolders {
             glass, null);
     }
 
+    private static final class TabDockGlass extends app.template.extension.zalo.navigation.liquidglass.LiquidGlassView {
+        private final android.graphics.Paint lens = new android.graphics.Paint(3);
+        private final android.graphics.Rect target = new android.graphics.Rect();
+        private final android.graphics.Rect viewportBounds = new android.graphics.Rect();
+        private final int[] dockPosition = new int[2];
+        private final int[] childPosition = new int[2];
+
+        private void locate(View child, android.graphics.Rect bounds) {
+            getLocationInWindow(dockPosition);
+            child.getLocationInWindow(childPosition);
+            int left = childPosition[0] - dockPosition[0];
+            int top = childPosition[1] - dockPosition[1];
+            bounds.set(left, top, left + child.getWidth(), top + child.getHeight());
+        }
+        private final android.graphics.RectF previous = new android.graphics.RectF();
+        private final android.graphics.RectF current = new android.graphics.RectF();
+        private View selected;
+        private View conversationBackdrop;
+        private boolean sampling;
+
+        void setConversationBackdrop(View backdrop) {
+            conversationBackdrop = backdrop;
+        }
+        private long changedAt;
+        private final int[] location = new int[2];
+        private final int[] rootLocation = new int[2];
+        private int pinnedY = Integer.MIN_VALUE;
+        private int rootWidth;
+        private final android.view.ViewTreeObserver.OnPreDrawListener pin = () -> {
+            boolean shouldSample = conversationBackdrop != null && conversationBackdrop.canScrollVertically(-1);
+            if (sampling != shouldSample) {
+                sampling = shouldSample;
+                setBackdropSource(sampling ? conversationBackdrop : null);
+            }
+            View root = getRootView();
+            getLocationInWindow(location);
+            root.getLocationInWindow(rootLocation);
+            int naturalY = location[1] - rootLocation[1] - Math.round(getTranslationY());
+            if (pinnedY == Integer.MIN_VALUE || rootWidth != root.getWidth()) {
+                rootWidth = root.getWidth();
+                pinnedY = naturalY;
+            }
+            float lift = Math.max(0, pinnedY - naturalY);
+            if (getTranslationY() != lift) setTranslationY(lift);
+            return true;
+        };
+
+        void select(View tab) {
+            if (selected == tab) return;
+            previous.set(current);
+            selected = tab;
+            changedAt = android.os.SystemClock.uptimeMillis();
+            if (tab.getParent() != null && tab.getParent().getParent() instanceof HorizontalScrollView) {
+                tab.requestRectangleOnScreen(new android.graphics.Rect(0, 0, tab.getWidth(), tab.getHeight()), false);
+            }
+            invalidate();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            if (selected == null || selected.getWidth() == 0 || !selected.isShown()) return;
+            locate(selected, target);
+            float progress = previous.isEmpty() || !android.animation.ValueAnimator.areAnimatorsEnabled()
+                ? 1f : Math.min(1f, (android.os.SystemClock.uptimeMillis() - changedAt) / 340f);
+            float eased = 1f - (1f - progress) * (1f - progress) * (1f - progress);
+            current.set(previous.left + (target.left - previous.left) * eased, target.top,
+                previous.right + (target.right - previous.right) * eased, target.bottom);
+            int state = canvas.save();
+            if (progress == 1f && selected.getParent().getParent() instanceof HorizontalScrollView) {
+                View viewport = (View) selected.getParent().getParent();
+                locate(viewport, viewportBounds);
+                canvas.clipRect(viewportBounds);
+            }
+            boolean dark = ZaloUi.isDarkMode(getContext());
+            float radius = current.height() / 2f;
+            lens.setStyle(android.graphics.Paint.Style.FILL);
+            lens.setColor(dark ? 0xB00755BE : 0x990068FF);
+            if (progress < 1f) {
+                lens.setColor(dark ? 0x337DC0FF : 0x553B95EC);
+                canvas.drawRoundRect(current.left, current.top + dp(getContext(), 2),
+                    current.right, current.bottom + dp(getContext(), 2), radius, radius, lens);
+                lens.setColor(dark ? 0xB00755BE : 0x990068FF);
+            }
+            canvas.drawRoundRect(current, radius, radius, lens);
+            lens.setStyle(android.graphics.Paint.Style.STROKE);
+            lens.setStrokeWidth(dp(getContext(), 1));
+            lens.setColor(dark ? 0x99A9D7FF : 0xBB99D0FF);
+            canvas.drawRoundRect(current, radius, radius, lens);
+            canvas.restoreToCount(state);
+            if (progress < 1f) postInvalidateOnAnimation();
+        }
+
+        TabDockGlass(Context context) {
+            super(context);
+            setCornerRadius(dp(context, 22));
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            LiquidGlassNav.registerHeader(this);
+            LiquidGlassNav.applyThemeEdge(this, ZaloUi.isDarkMode(getContext()));
+            getViewTreeObserver().addOnPreDrawListener(pin);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            getViewTreeObserver().removeOnPreDrawListener(pin);
+            pinnedY = Integer.MIN_VALUE;
+            setTranslationY(0);
+            super.onDetachedFromWindow();
+        }
+    }
+
     private static final class FolderTab extends Button {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private String badge = "";
@@ -1008,13 +1156,22 @@ public final class ConversationFolders {
         private long sparkleStart = -1;
         private final android.graphics.Path star = new android.graphics.Path();
 
-        FolderTab(Context context) { super(context, null, android.R.attr.borderlessButtonStyle); }
+        FolderTab(Context context) {
+            super(context, null, android.R.attr.borderlessButtonStyle);
+            setGravity(android.view.Gravity.LEFT | android.view.Gravity.CENTER_VERTICAL);
+        }
 
         void applyFrost(int key, boolean selected, boolean dark) {
             Context context = getContext();
-            int color = key == ALL ? 0xFF0068FF : key < 2 ? 0xFF53647A
+            boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.bool(context,
+                app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_NAV, true);
+            int color = key == ALL ? (liquid ? 0xFF8793A3 : 0xFF0068FF) : key < 2 ? 0xFF53647A
                 : UNDERLINES[colorIndex(prefs(context), key - 2)];
-            setBackground(frostedGlass(context, color, selected, dark, key == ALL));
+            if (selected && liquid) {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                return;
+            }
+            setBackground(frostedGlass(context, color, selected, dark, key == ALL && !liquid));
         }
 
         void setUnread(int unread) {
@@ -1024,7 +1181,7 @@ public final class ConversationFolders {
             setContentDescription(unread == 0 ? getText() : getText() + ", " + unread + " tin nhắn chưa đọc");
             if (originalEndPadding < 0) originalEndPadding = getPaddingEnd();
             setPaddingRelative(getPaddingStart(), getPaddingTop(),
-                badge.isEmpty() ? originalEndPadding : Math.max(originalEndPadding, dp(getContext(), 24)),
+                badge.isEmpty() ? originalEndPadding : Math.max(originalEndPadding, dp(getContext(), 28) + 3),
                 getPaddingBottom());
             invalidate();
         }
@@ -1074,7 +1231,7 @@ public final class ConversationFolders {
                 return;
             }
             float radius = dp(getContext(), 9);
-            float x = getWidth() - radius - dp(getContext(), 1), y = radius + dp(getContext(), 1);
+            float x = getWidth() - radius - dp(getContext(), 4) - 3, y = getHeight() / 2f;
             paint.setColor(0xFFD91F36);
             canvas.drawCircle(x, y, radius, paint);
             paint.setColor(0xFFFFFFFF);

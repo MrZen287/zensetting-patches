@@ -1,3 +1,14 @@
+## [2.0.7](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.7) (2026-12-01) · Zalo Liquid Glass
+
+Zalo Liquid Glass cho Zalo 26.11.01 trên Android ARM64.
+
+- Dock nổi căn giữa, thu còn khoảng 80% chiều rộng. Thứ tự Danh bạ → Tin nhắn → Khám phá → Tôi. Mở mặc định Tin nhắn.
+- Kính xanh trượt giữa các tab hội thoại. Dock có sao lấp lánh khi chạm hoặc kéo để đổi tab. Thêm kính cho thanh tìm kiếm chính, QR và dấu cộng.
+- Giữ huy hiệu số tin chưa đọc, bỏ quầng đỏ. Ẩn huy hiệu N đỏ ở Khám phá.
+- Thanh soạn xếp theo thứ tự … → Aa → mic → ảnh, giữ kích thước gốc của mic.
+- Mặc định kính mới gồm độ mờ 8 dp, khúc xạ 24 dp, độ phủ sáng 80% và ánh cầu vồng 100%.
+- Mục mời cà phê đồng màu nền với phần cài đặt và có sao lấp lánh.
+
 ## [2.0.6](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.6) (2026-12-01)
 
 ### Tính năng và sửa lỗi

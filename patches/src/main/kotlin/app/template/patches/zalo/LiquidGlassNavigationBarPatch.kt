@@ -6,6 +6,7 @@ import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -78,6 +79,31 @@ private object MainTabCreateViewFingerprint : Fingerprint(
     ),
 )
 
+private object DiscoveryNewBadgeFingerprint : Fingerprint(
+    definingClass = "Lcom/zing/zalo/ui/maintab/widget/CustomMainTab;",
+    returnType = "V",
+    parameters = listOf("I"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SGET, name = "numnotification", type = "I"),
+        string("N"),
+        methodCall(definingClass = "Landroid/widget/TextView;", name = "setText",
+            location = MatchAfterImmediately()),
+    ),
+)
+
+private object DockOrderFingerprint : Fingerprint(
+    definingClass = "Ly5f;",
+    name = "p",
+    returnType = "V",
+    parameters = emptyList(),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SGET_OBJECT, name = "MESSAGE"),
+        methodCall(definingClass = "Ljava/util/ArrayList;", name = "add", location = MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.SGET_OBJECT, name = "PHONEBOOK", location = MatchAfterImmediately()),
+        methodCall(definingClass = "Ljava/util/ArrayList;", name = "add", location = MatchAfterImmediately()),
+    ),
+)
+
 @Suppress("unused")
 val liquidGlassNavigationBarPatch = bytecodePatch(
     name = "Thanh điều hướng kính lỏng",
@@ -100,6 +126,33 @@ val liquidGlassNavigationBarPatch = bytecodePatch(
         check(MainTabFrameLayoutMeasureFingerprint.matchAll(1..1).size == 1)
         check(MainTabInsetsFingerprint.matchAll(1..1).size == 1)
         check(MainTabCreateViewFingerprint.matchAll(1..1).size == 1)
+
+        check(DiscoveryNewBadgeFingerprint.matchAll(1..1).size == 1)
+        DiscoveryNewBadgeFingerprint.let { fingerprint ->
+            val badgeText = fingerprint.instructionMatches[1]
+            val setText = fingerprint.instructionMatches[2]
+            val call = setText.getInstruction<FiveRegisterInstruction>()
+            val value = badgeText.getInstruction<OneRegisterInstruction>().registerA
+            check(call.registerCount == 2 && call.registerD == value)
+            fingerprint.method.replaceInstruction(badgeText.index, "const/4 v$value, 0x4")
+            fingerprint.method.replaceInstruction(setText.index,
+                "invoke-virtual {v${call.registerC}, v$value}, Landroid/view/View;->setVisibility(I)V")
+        }
+
+        check(DockOrderFingerprint.matchAll(1..1).size == 1)
+        DockOrderFingerprint.let { fingerprint ->
+            val first = fingerprint.instructionMatches[1]
+            val second = fingerprint.instructionMatches[3]
+            val messageAdd = first.getInstruction<FiveRegisterInstruction>()
+            val contactsAdd = second.getInstruction<FiveRegisterInstruction>()
+            val list = messageAdd.registerC
+            fingerprint.method.replaceInstruction(second.index,
+                "invoke-virtual {v$list, v${messageAdd.registerD}}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z")
+            fingerprint.method.replaceInstruction(first.index,
+                "nop")
+            fingerprint.method.addInstruction(second.index,
+                "invoke-virtual {v$list, v${contactsAdd.registerD}}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z")
+        }
 
         // 1. Pager height: before the pager's makeMeasureSpec(height, EXACTLY), let the extension
         //    give back the bar height and bottom spacing when this screen was wrapped.
