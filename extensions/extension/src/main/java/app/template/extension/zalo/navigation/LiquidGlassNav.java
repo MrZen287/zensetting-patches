@@ -239,14 +239,19 @@ public final class LiquidGlassNav {
                 circle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 host.addView(circle, 0, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT));
                 registerHeader(circle);
+                circle.setLensHairline(false);
             }
             if (circle.getVisibility() != View.VISIBLE) circle.setVisibility(View.VISIBLE);
             host.getLocationInWindow(hostPosition);
             button.getLocationInWindow(buttonPosition);
             float x = buttonPosition[0] - hostPosition[0] + (button.getWidth() - circle.getLayoutParams().width) / 2f;
             float y = buttonPosition[1] - hostPosition[1] + (button.getHeight() - circle.getLayoutParams().height) / 2f;
-            if (circle.getTranslationX() != x) circle.setTranslationX(x);
-            if (circle.getTranslationY() != y) circle.setTranslationY(y);
+            // ActionBar may lay out custom children with a vertical inset.
+            // Translation must be relative to the circle actual layout origin.
+            float translationX = x - circle.getLeft();
+            float translationY = y - circle.getTop();
+            if (circle.getTranslationX() != translationX) circle.setTranslationX(translationX);
+            if (circle.getTranslationY() != translationY) circle.setTranslationY(translationY);
         }
     }
     private static void applySearchStatusBar(View actionBar) {

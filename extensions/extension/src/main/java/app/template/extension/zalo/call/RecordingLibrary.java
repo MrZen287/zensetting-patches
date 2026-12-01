@@ -133,6 +133,29 @@ public final class RecordingLibrary {
         return rows;
     }
 
+    private static void shareRecordings(Activity activity, java.util.Set<Recording> selected) {
+        if (selected.isEmpty()) return;
+        ArrayList<Uri> streams = new ArrayList<>();
+        for (Recording row : selected) {
+            streams.add("file".equals(row.uri.getScheme())
+                ? RecordingShareProvider.uri(activity, new java.io.File(row.uri.getPath())) : row.uri);
+        }
+        android.content.Intent intent = new android.content.Intent(streams.size() == 1
+            ? android.content.Intent.ACTION_SEND : android.content.Intent.ACTION_SEND_MULTIPLE);
+        intent.setType("audio/*");
+        if (streams.size() == 1) intent.putExtra(android.content.Intent.EXTRA_STREAM, streams.get(0));
+        else intent.putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, streams);
+        android.content.ClipData clip = android.content.ClipData.newRawUri("Bản ghi cuộc gọi", streams.get(0));
+        for (int i = 1; i < streams.size(); i++) clip.addItem(new android.content.ClipData.Item(streams.get(i)));
+        intent.setClipData(clip);
+        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            activity.startActivity(android.content.Intent.createChooser(intent, "Chia sẻ bản ghi"));
+        } catch (RuntimeException failure) {
+            android.widget.Toast.makeText(activity, "Không thể chia sẻ bản ghi", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private static String durationText(long millis) {
         if (millis <= 0) return "—";
         long seconds = millis / 1000;
@@ -232,6 +255,11 @@ public final class RecordingLibrary {
             selectAll.setAllCaps(false);
             selectAll.setText("Chọn tất cả");
             actions.addView(selectAll);
+            Button share = new Button(activity, null, android.R.attr.borderlessButtonStyle);
+            share.setAllCaps(false);
+            share.setText("Chia sẻ");
+            share.setVisibility(View.GONE);
+            actions.addView(share);
             ImageButton trash = new ImageButton(activity, null, android.R.attr.borderlessButtonStyle);
             int trashIcon = activity.getResources().getIdentifier("zds_ic_delete_line_24", "drawable",
                 activity.getPackageName());
@@ -352,6 +380,7 @@ public final class RecordingLibrary {
                     button.setText(checked ? "●" : "○");
                     button.setTextColor(checked ? (dark ? 0xFF7EB3FF : 0xFF0068DF) : muted);
                     trash.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
+                    share.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
                     selectAll.setText(selected.size() == rows.size() ? "Bỏ chọn tất cả" : "Chọn tất cả");
                 });
                 card.addView(choice, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
@@ -398,6 +427,7 @@ public final class RecordingLibrary {
                 if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) exitSelection.run();
                 return true;
             });
+            share.setOnClickListener(view -> shareRecordings(activity, selected));
             trash.setOnClickListener(view -> {
                 if (!selected.isEmpty()) confirmDelete(activity, key, new ArrayList<>(selected), page);
             });
