@@ -110,7 +110,7 @@ public final class ConversationFolders {
             all.setText("Tất cả");
             all.setTag(ALL);
             all.setMinWidth(0);
-            all.setPadding(dp(context, 7), 0, dp(context, 7), 0);
+            all.setPadding(FolderTab.LABEL_LEFT_PX, 0, dp(context, 7), 0);
             all.setTextSize(13);
 
             all.setOnClickListener(view -> {
@@ -377,7 +377,7 @@ public final class ConversationFolders {
             FolderTab tab = new FolderTab(context);
             tab.setAllCaps(false);
             tab.setMinWidth(0);
-            tab.setPadding(dp(context, 3), 0, dp(context, 3), 0);
+            tab.setPadding(FolderTab.LABEL_LEFT_PX, 0, dp(context, 3), 0);
             tab.setMaxLines(1);
             tab.setHorizontallyScrolling(false);
             tab.setMaxWidth(dp(context, 116));
@@ -418,7 +418,7 @@ public final class ConversationFolders {
         FolderTab tab = new FolderTab(context);
         tab.setAllCaps(false);
         tab.setMinWidth(0);
-        tab.setPadding(dp(context, 6), 0, dp(context, 6), 0);
+        tab.setPadding(FolderTab.LABEL_LEFT_PX, 0, dp(context, 6), 0);
         tab.setMaxLines(1);
         tab.setHorizontallyScrolling(false);
         tab.setTextSize(13);
@@ -1150,6 +1150,7 @@ public final class ConversationFolders {
     }
 
     private static final class FolderTab extends Button {
+        private static final int LABEL_LEFT_PX = 4;
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private String badge = "";
         private int originalEndPadding = -1;
