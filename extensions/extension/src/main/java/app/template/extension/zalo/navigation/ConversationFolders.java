@@ -1058,26 +1058,12 @@ public final class ConversationFolders {
             conversationBackdrop = backdrop;
         }
         private long changedAt;
-        private final int[] location = new int[2];
-        private final int[] rootLocation = new int[2];
-        private int pinnedY = Integer.MIN_VALUE;
-        private int rootWidth;
-        private final android.view.ViewTreeObserver.OnPreDrawListener pin = () -> {
+        private final android.view.ViewTreeObserver.OnPreDrawListener syncBackdrop = () -> {
             boolean shouldSample = conversationBackdrop != null && conversationBackdrop.canScrollVertically(-1);
             if (sampling != shouldSample) {
                 sampling = shouldSample;
                 setBackdropSource(sampling ? conversationBackdrop : null);
             }
-            View root = getRootView();
-            getLocationInWindow(location);
-            root.getLocationInWindow(rootLocation);
-            int naturalY = location[1] - rootLocation[1] - Math.round(getTranslationY());
-            if (pinnedY == Integer.MIN_VALUE || rootWidth != root.getWidth()) {
-                rootWidth = root.getWidth();
-                pinnedY = naturalY;
-            }
-            float lift = Math.max(0, pinnedY - naturalY);
-            if (getTranslationY() != lift) setTranslationY(lift);
             return true;
         };
 
@@ -1135,13 +1121,11 @@ public final class ConversationFolders {
             super.onAttachedToWindow();
             LiquidGlassNav.registerHeader(this);
             LiquidGlassNav.applyThemeEdge(this, ZaloUi.isDarkMode(getContext()));
-            getViewTreeObserver().addOnPreDrawListener(pin);
+            getViewTreeObserver().addOnPreDrawListener(syncBackdrop);
         }
 
         @Override protected void onDetachedFromWindow() {
-            getViewTreeObserver().removeOnPreDrawListener(pin);
-            pinnedY = Integer.MIN_VALUE;
-            setTranslationY(0);
+            getViewTreeObserver().removeOnPreDrawListener(syncBackdrop);
             super.onDetachedFromWindow();
         }
     }
