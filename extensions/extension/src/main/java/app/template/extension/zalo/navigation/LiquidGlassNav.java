@@ -94,7 +94,7 @@ public final class LiquidGlassNav {
             header.setTints((Math.min(config.tintAlpha(dark), 135) << 24) | rgb,
                 (dark ? 0x42 : 0x4D) << 24 | rgb, dark ? 0x44FFFFFF : 0x4025374D);
             android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
-            outline.setCornerRadius(dp(header, 18));
+            outline.setCornerRadius((dp(header, 36) + 4) / 2f);
             outline.setColor(android.graphics.Color.TRANSPARENT);
             outline.setStroke(dp(header, 1), dark ? 0x55FFFFFF : 0x4D25374D);
             header.setForeground(outline);
@@ -134,7 +134,7 @@ public final class LiquidGlassNav {
         LiquidGlassView glass = new LiquidGlassView(search.getContext());
         glass.setTag("zen_search_glass");
         glass.setCornerRadius(dp(search, 18));
-        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, dp(search, 36), Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, dp(search, 36) + 4, Gravity.CENTER_VERTICAL);
         placement.leftMargin = dp(search, 8);
         placement.rightMargin = dp(search, 8);
         View pager = directChild(frame, id(frame, "pager"));
@@ -232,7 +232,7 @@ public final class LiquidGlassNav {
                     rim.setStroke(dp(button, 1), dark ? 0x88FFFFFF : 0x66354C66);
                     android.graphics.drawable.LayerDrawable centered = new android.graphics.drawable.LayerDrawable(
                         new android.graphics.drawable.Drawable[] {rim});
-                    centered.setLayerSize(0, dp(button, 36), dp(button, 36));
+                    centered.setLayerSize(0, dp(button, 36) + 4, dp(button, 36) + 4);
                     centered.setLayerGravity(0, Gravity.CENTER);
                     button.setForeground(centered);
                     for (android.view.ViewParent parent = button.getParent(); parent instanceof ViewGroup && parent != host;
@@ -249,7 +249,7 @@ public final class LiquidGlassNav {
                 return;
             }
             if (circle == null) {
-                int size = dp(host, 36);
+                int size = dp(host, 36) + 4;
                 circle = new LiquidGlassView(host.getContext());
                 circle.setCornerRadius(size / 2f);
                 circle.setBackdropSource(pager);

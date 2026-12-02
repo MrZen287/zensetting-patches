@@ -1,3 +1,8 @@
+## [2.0.29](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.29) (2026-12-02)
+
+- Lưới liên hệ đã tìm hiển thị tối đa 20 liên hệ trong 5 cột và 4 hàng.
+- Tăng chiều cao thanh tìm kiếm kính và đường kính các nút tròn đi kèm thêm 4 px.
+
 ## [2.0.28](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.28) (2026-12-02)
 
 - Thêm nhóm Liquid Glass trong Zen Setting với công tắc riêng cho dock, màn Tin nhắn và thanh tab.

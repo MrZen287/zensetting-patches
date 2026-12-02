@@ -333,7 +333,7 @@ public final class ChatScreenGlass {
 
         void search(View back, View input, View qr) {
             getLocationInWindow(origin);
-            int height = dp(36);
+            int height = dp(36) + 4;
             input.getLocationInWindow(position);
             int left = position[0] - origin[0];
             int centerY = position[1] - origin[1] + input.getHeight() / 2;
