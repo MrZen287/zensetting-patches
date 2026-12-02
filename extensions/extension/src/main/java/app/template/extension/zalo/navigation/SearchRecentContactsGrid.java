@@ -56,7 +56,8 @@ public final class SearchRecentContactsGrid {
         ViewGroup.LayoutParams cell = tile.getLayoutParams();
         if (cell != null) {
             cell.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            cell.height = Math.round(82 * density);
+            cell.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            tile.setMinimumHeight(Math.max(tile.getMinimumHeight(), Math.round(82 * density)));
             tile.setLayoutParams(cell);
         }
         View avatar = ChatScreenGlass.find(tile, "avatarImg");
@@ -68,6 +69,11 @@ public final class SearchRecentContactsGrid {
         View label = ChatScreenGlass.find(tile, "nameTxt");
         if (label instanceof TextView) {
             TextView name = (TextView) label;
+            ViewGroup.LayoutParams textBounds = name.getLayoutParams();
+            if (textBounds != null) {
+                textBounds.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                name.setLayoutParams(textBounds);
+            }
             name.setMaxLines(2);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }

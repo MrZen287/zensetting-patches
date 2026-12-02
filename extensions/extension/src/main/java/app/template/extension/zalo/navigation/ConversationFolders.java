@@ -29,6 +29,14 @@ import java.util.Set;
 
 public final class ConversationFolders {
     private static final String TAB_STRIP = "zen_folders";
+    public static final String METEOR_ENABLED = "zen_tab_meteor_enabled";
+    public static final String METEOR_COLOR = "zen_tab_meteor_color";
+    public static final String METEOR_TRANSPARENCY = "zen_tab_meteor_transparency";
+    public static final String METEOR_PERIOD = "zen_tab_meteor_period";
+    public static final int METEOR_DEFAULT_COLOR = 0xFF0068FF;
+    public static final int METEOR_DEFAULT_TRANSPARENCY = 70;
+    public static final int METEOR_DEFAULT_PERIOD = 5200;
+
     private static final int ALL = -2;
     private static final int COUNT = 8;
     private static final java.util.WeakHashMap<Object, Integer> ACTIVE = new java.util.WeakHashMap<>();
@@ -107,7 +115,7 @@ public final class ConversationFolders {
             tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
             tabs.setClipChildren(true);
             scroller.addView(tabs, new android.widget.FrameLayout.LayoutParams(-2, -1));
-            LinearLayout tabBar = new FolderTabBar(context, scroller);
+            FolderTabBar tabBar = new FolderTabBar(context, scroller);
             tabBar.setClipChildren(true);
             tabBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
             FolderTab all = new FolderTab(context);
@@ -125,7 +133,7 @@ public final class ConversationFolders {
             });
             bindManage(all, prefs, ALL, () -> populateTabs(context, screen, prefs, tabs));
             LinearLayout.LayoutParams allPlacement = new LinearLayout.LayoutParams(dp(context, 108), dp(context, 28));
-            allPlacement.setMargins(dp(context, 2), 0, dp(context, 2), 0);
+            allPlacement.setMargins(dp(context, 2) - 5, 0, dp(context, 2) + 5, 0);
             tabBar.addView(all, allPlacement);
             tabBar.addView(scroller, new LinearLayout.LayoutParams(0, -1, 1));
             Button add = new Button(context, null, android.R.attr.borderlessButtonStyle);
@@ -145,13 +153,14 @@ public final class ConversationFolders {
                 scroller.post(() -> scroller.smoothScrollTo(tabs.getWidth(), 0));
             });
             tabBar.addView(add, new LinearLayout.LayoutParams(dp(context, 44), -1));
+            tabBar.alignAddButton(add);
             ACTIVE.put(screen, ALL);
             populateTabs(context, screen, prefs, tabs);
             boolean blur = app.template.extension.zalo.settings.NezumiPrefs.softBlur(context);
             View tabSurface = tabBar;
             if (app.template.extension.zalo.settings.NezumiPrefs.surfaceEffect(context, app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS)) {
                 TabDockGlass glass = new TabDockGlass(context);
-                allPlacement.setMarginStart(dp(context, 8));
+                allPlacement.setMarginStart(dp(context, 8) - 5);
                 strip.setBackground(null);
                 strip.setForeground(null);
                 strip.setClipChildren(false);
@@ -530,11 +539,53 @@ public final class ConversationFolders {
         private boolean tracking, dragging;
         private float downX, downY;
         private int startScroll;
+        private android.view.VelocityTracker velocity;
+        private final int minFlingVelocity, maxFlingVelocity;
+        private final android.widget.OverScroller momentum;
+        private final Runnable advanceMomentum = this::advanceMomentum;
+
+        private final int[] addLocation = new int[2];
+        private Button addButton;
+        private int headerPlusId;
+        private final android.view.ViewTreeObserver.OnPreDrawListener alignPlus = () -> {
+            View headerPlus = getRootView().findViewById(headerPlusId);
+            if (headerPlus == null || !headerPlus.isShown() || headerPlus.getWidth() == 0
+                    || addButton.getWidth() == 0) return true;
+            headerPlus.getLocationInWindow(addLocation);
+            float targetCenter = addLocation[0] + headerPlus.getWidth() / 2f;
+            getLocationInWindow(addLocation);
+            float center = targetCenter - addLocation[0];
+            float buttonCenter = addButton.getLeft() + addButton.getWidth() / 2f;
+            float offset = center - buttonCenter;
+            if (addButton.getTranslationX() != offset) addButton.setTranslationX(offset);
+            return true;
+        };
+
+        void alignAddButton(Button button) {
+            addButton = button;
+            headerPlusId = getResources().getIdentifier("action_bar_plus_btn", "id", getContext().getPackageName());
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (headerPlusId != 0) getViewTreeObserver().addOnPreDrawListener(alignPlus);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (headerPlusId != 0) getViewTreeObserver().removeOnPreDrawListener(alignPlus);
+            stopMomentum();
+            if (velocity != null) { velocity.recycle(); velocity = null; }
+            super.onDetachedFromWindow();
+        }
 
         FolderTabBar(Context context, HorizontalScrollView scroller) {
             super(context);
             this.scroller = scroller;
-            touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+            momentum = new android.widget.OverScroller(context);
+            android.view.ViewConfiguration config = android.view.ViewConfiguration.get(context);
+            touchSlop = config.getScaledTouchSlop();
+            minFlingVelocity = config.getScaledMinimumFlingVelocity();
+            maxFlingVelocity = config.getScaledMaximumFlingVelocity();
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -542,13 +593,23 @@ public final class ConversationFolders {
             if (action == MotionEvent.ACTION_DOWN) {
                 downX = event.getX();
                 downY = event.getY();
+                stopMomentum();
+                View items = scroller.getChildAt(0);
+                items.animate().cancel();
+                items.setScaleX(1f);
+                items.setScaleY(1f);
+                if (velocity != null) velocity.recycle();
+                velocity = android.view.VelocityTracker.obtain();
                 startScroll = scroller.getScrollX();
                 tracking = true;
                 dragging = false;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
             }
+            if (velocity != null) velocity.addMovement(event);
             boolean handled = super.dispatchTouchEvent(event);
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (dragging) releaseScroll(action == MotionEvent.ACTION_UP);
+                if (velocity != null) { velocity.recycle(); velocity = null; }
                 tracking = false;
                 dragging = false;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
@@ -582,7 +643,42 @@ public final class ConversationFolders {
         }
 
         private void scrollWithFinger(float dx) {
-            scroller.scrollTo(startScroll - Math.round(dx), 0);
+            int target = startScroll - Math.round(dx);
+            scroller.scrollTo(target, 0);
+            View items = scroller.getChildAt(0);
+            int width = scroller.getWidth();
+            if (width == 0 || items.getHeight() == 0) return;
+            int residual = target - scroller.getScrollX();
+            float stretch = GlassTabIndicator.stretch(width, Math.abs((float) residual));
+            items.setPivotX(scroller.getScrollX() + (residual > 0 ? width : 0));
+            items.setPivotY(items.getHeight() / 2f);
+            items.setScaleX(1f + stretch / width);
+            items.setScaleY(1f - GlassTabIndicator.squeeze(items.getHeight() / 2f, stretch) / items.getHeight());
+        }
+
+        private void releaseScroll(boolean fling) {
+            scroller.getChildAt(0).animate().scaleX(1f).scaleY(1f).setDuration(220)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            if (!fling || velocity == null) return;
+            velocity.computeCurrentVelocity(1000, maxFlingVelocity);
+            float speed = -velocity.getXVelocity();
+            if (Math.abs(speed) < minFlingVelocity) return;
+            View items = scroller.getChildAt(0);
+            int end = Math.max(0, items.getWidth() - scroller.getWidth()
+                + scroller.getPaddingLeft() + scroller.getPaddingRight());
+            momentum.fling(scroller.getScrollX(), 0, Math.round(speed), 0, 0, end, 0, 0);
+            postOnAnimation(advanceMomentum);
+        }
+
+        private void advanceMomentum() {
+            if (!momentum.computeScrollOffset()) return;
+            scroller.scrollTo(momentum.getCurrX(), 0);
+            if (!momentum.isFinished()) postOnAnimation(advanceMomentum);
+        }
+
+        private void stopMomentum() {
+            removeCallbacks(advanceMomentum);
+            momentum.forceFinished(true);
         }
     }
 
@@ -875,6 +971,7 @@ public final class ConversationFolders {
                 ((TabDockGlass) tabs.getParent().getParent().getParent()).select(tab);
             }
             ((FolderTab) tab).applyFrost(key, active, dark);
+            ((FolderTab) tab).centerLabel();
             tab.setForeground(null);
             tab.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL), active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             boolean liquid = app.template.extension.zalo.settings.NezumiPrefs.glassEnabled(tabs.getContext(), app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS);
@@ -1613,11 +1710,13 @@ public final class ConversationFolders {
 
         FolderTab(Context context) {
             super(context, null, android.R.attr.borderlessButtonStyle);
+            meteorPrefs = app.template.extension.zalo.settings.NezumiPrefs.of(context);
             if (app.template.extension.zalo.settings.NezumiPrefs.softBlur(context)) {
                 setBackgroundTintList(null);
                 setStateListAnimator(null);
             }
             setGravity(android.view.Gravity.CENTER);
+            setIncludeFontPadding(false);
             setSingleLine(true);
             setEllipsize(android.text.TextUtils.TruncateAt.END);
             int contactSize = context.getResources().getIdentifier("f5", "dimen", context.getPackageName());
@@ -1672,9 +1771,13 @@ public final class ConversationFolders {
             if (badge.equals(value)) return;
             badge = value;
             setContentDescription(unread == 0 ? getText() : getText() + ", " + unread + " tin nhắn chưa đọc");
-            int inset = badge.isEmpty() ? dp(getContext(), LABEL_PADDING_DP) : dp(getContext(), 28) + 3;
-            setPadding(inset, getPaddingTop(), inset, getPaddingBottom());
+            centerLabel();
             invalidate();
+        }
+
+        void centerLabel() {
+            int inset = badge.isEmpty() ? dp(getContext(), LABEL_PADDING_DP) : dp(getContext(), 28) + 3;
+            setPadding(inset, 0, inset, 0);
         }
 
         void sparkle() {
@@ -1712,11 +1815,91 @@ public final class ConversationFolders {
             postInvalidateOnAnimation();
         }
 
+        private final android.graphics.PathMeasure meteorBorder = new android.graphics.PathMeasure();
+        private final float[] meteorPoint = new float[2];
+        private final int[] meteorLocation = new int[2];
+        private int meteorX = Integer.MIN_VALUE;
+        private long meteorStart;
+        private final SharedPreferences meteorPrefs;
+        private final SharedPreferences.OnSharedPreferenceChangeListener meteorListener = (prefs, key) -> {
+            if (key == null || key.startsWith("zen_tab_meteor_")) {
+                meteorStart = 0L;
+                if (isSelected()) invalidate();
+            }
+        };
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            meteorPrefs.registerOnSharedPreferenceChangeListener(meteorListener);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            meteorPrefs.unregisterOnSharedPreferenceChangeListener(meteorListener);
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            android.graphics.Path border = new android.graphics.Path();
+            float inset = dp(getContext(), 2);
+            float radius = (height - inset * 2f) / 2f;
+            if (width > inset * 2f && radius > 0f) {
+                border.addRoundRect(inset, inset, width - inset, height - inset, radius, radius,
+                    android.graphics.Path.Direction.CW);
+            }
+            meteorBorder.setPath(border, true);
+        }
+
+        private void drawMeteor(android.graphics.Canvas canvas) {
+            if (!isSelected() || !isShown() || !android.animation.ValueAnimator.areAnimatorsEnabled()
+                    || !meteorPrefs.getBoolean(METEOR_ENABLED, true)) {
+                meteorStart = 0L;
+                return;
+            }
+            long now = android.os.SystemClock.uptimeMillis();
+            getLocationInWindow(meteorLocation);
+            if (meteorStart == 0 || meteorLocation[0] != meteorX) {
+                meteorX = meteorLocation[0];
+                meteorStart = now + 150L;
+            }
+            long elapsed = now - meteorStart;
+            float length = meteorBorder.getLength();
+            if (elapsed >= 0 && length > 0f) {
+                int period = Math.max(1000, meteorPrefs.getInt(METEOR_PERIOD, METEOR_DEFAULT_PERIOD));
+                int color = meteorPrefs.getInt(METEOR_COLOR, METEOR_DEFAULT_COLOR);
+                int transparency = Math.max(0, Math.min(100,
+                    meteorPrefs.getInt(METEOR_TRANSPARENCY, METEOR_DEFAULT_TRANSPARENCY)));
+                float opacity = (100 - transparency) / 100f;
+                float progress = (elapsed % period) / (float) period;
+                for (int index = 11; index >= 0; index--) {
+                    float distance = (progress + 1f - index * .00865f) % 1f * length;
+                    if (!meteorBorder.getPosTan(distance, meteorPoint, null)) continue;
+                    float radius = dp(getContext(), 3) * (1f - index * .065f);
+                    paint.setColor(color);
+                    paint.setAlpha(Math.round((255 - index * 19) * opacity));
+                    canvas.drawCircle(meteorPoint[0], meteorPoint[1], radius, paint);
+                    if (index == 0) {
+                        star.reset();
+                        float x = meteorPoint[0], y = meteorPoint[1];
+                        float tip = dp(getContext(), 5);
+                        star.moveTo(x - tip, y);
+                        star.lineTo(x, y - tip);
+                        star.lineTo(x + tip, y);
+                        star.lineTo(x, y + tip);
+                        star.close();
+                        canvas.drawPath(star, paint);
+                    }
+                }
+            }
+            postInvalidateDelayed(32L);
+        }
+
         @Override protected void onDraw(android.graphics.Canvas canvas) {
             super.onDraw(canvas);
             int state = canvas.save();
             canvas.translate(getScrollX(), getScrollY());
             drawSparkles(canvas);
+            drawMeteor(canvas);
             if (badge.isEmpty()) {
                 canvas.restoreToCount(state);
                 return;

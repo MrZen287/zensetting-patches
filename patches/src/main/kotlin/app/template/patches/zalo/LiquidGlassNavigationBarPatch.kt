@@ -231,6 +231,15 @@ val liquidGlassNavigationBarPatch = bytecodePatch(
             val root = method.getInstruction<OneRegisterInstruction>(returnIndex).registerA
             check(root < 16)
             method.addInstruction(returnIndex, "invoke-static {v$root}, $LIQUID_GLASS_NAV->wrap(Landroid/view/View;)V")
+            // Capture the controller before its parameter register is reused for the returned View.
+            val rootStore = method.implementation!!.instructions.withIndex().single { (_, instruction) ->
+                instruction.opcode == Opcode.IPUT_OBJECT &&
+                    (instruction as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)?.reference.toString() ==
+                        "Lcom/zing/zalo/ui/maintab/MainTabView;->s1:Landroid/view/View;"
+            }
+            val store = rootStore.value as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+            method.addInstruction(rootStore.index + 1,
+                "invoke-static {v${store.registerA}, v${store.registerB}}, $LIQUID_GLASS_NAV->bindMainTab(Landroid/view/View;Ljava/lang/Object;)V")
             registerHooks(PatchId.LIQUID_GLASS_NAVIGATION_BAR, method)
         }
 

@@ -117,12 +117,12 @@ public final class LiquidGlassNav {
         return null;
     }
 
-    private static void installSearchGlass(ViewGroup frame) {
+    private static void installSearchGlass(ViewGroup frame, Object mainTab) {
         View search = findMainSearch(frame);
-        if (search != null) installSearchGlass(frame, search);
+        if (search != null) installSearchGlass(frame, search, mainTab);
     }
 
-    private static void installSearchGlass(ViewGroup frame, View search) {
+    private static void installSearchGlass(ViewGroup frame, View search, Object mainTab) {
         ViewGroup actionBar = null;
         for (android.view.ViewParent parent = search.getParent(); parent instanceof ViewGroup;
                 parent = parent.getParent()) {
@@ -133,7 +133,7 @@ public final class LiquidGlassNav {
         }
         if (actionBar == null) return;
         if (NezumiPrefs.softBlur(search.getContext())) {
-            installBlurProfile(frame, actionBar, search);
+            installBlurProfile(frame, actionBar, search, mainTab);
             return;
         }
         if (actionBar.findViewWithTag("zen_search_glass") != null) {
@@ -169,7 +169,7 @@ public final class LiquidGlassNav {
         SearchButtonGlass discoveryPostGlass = new SearchButtonGlass(actionBar, pager, "action_bar_new_post_btn");
         SearchButtonGlass discoveryNotificationGlass = new SearchButtonGlass(actionBar, pager, "imgButtonNewNotificationList");
         MessageProfileHeader profile = MessageProfileHeader.create(search, actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager,
-            actionBar, id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"));
+            actionBar, id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
         SearchButtonGlass compactSearchGlass = new SearchButtonGlass(actionBar, pager);
         applySearchStatusBar(actionBar);
         final View statusAnchor = actionBar;
@@ -205,11 +205,11 @@ public final class LiquidGlassNav {
         });
     }
 
-    private static void installBlurProfile(ViewGroup frame, ViewGroup actionBar, View search) {
+    private static void installBlurProfile(ViewGroup frame, ViewGroup actionBar, View search, Object mainTab) {
         View pager = directChild(frame, id(frame, "pager"));
         MessageProfileHeader profile = MessageProfileHeader.create(search,
             actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager, actionBar,
-            id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"));
+            id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
         if (profile == null) return;
         profile.useSolidBlueHeader();
         search.getViewTreeObserver().addOnPreDrawListener(() -> {
@@ -579,8 +579,17 @@ public final class LiquidGlassNav {
         }
     }
 
+    private static final java.util.WeakHashMap<View, java.lang.ref.WeakReference<Object>> MAIN_TAB_HOSTS =
+        new java.util.WeakHashMap<>();
+
+    public static void bindMainTab(View root, Object owner) {
+        MAIN_TAB_HOSTS.put(root, new java.lang.ref.WeakReference<>(owner));
+    }
+
     /** End of MainTabView.onCreateView; {@code root} is the inflated MainTabFrameLayout. */
     public static void wrap(View root) {
+        java.lang.ref.WeakReference<Object> owner = MAIN_TAB_HOSTS.remove(root);
+        Object mainTab = owner == null ? null : owner.get();
         try {
             if (!(root instanceof ViewGroup) || SCREENS.containsKey(root)) return;
 
@@ -601,7 +610,7 @@ public final class LiquidGlassNav {
             if (NezumiPrefs.surfaceEffect(root.getContext(), NezumiPrefs.LIQUID_GLASS_MESSAGES)) {
                 frame.post(() -> {
                     try {
-                        installSearchGlass(frame);
+                        installSearchGlass(frame, mainTab);
                     } catch (RuntimeException | LinkageError failure) {
                         NezumiLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "search setup failed", failure);
                     }

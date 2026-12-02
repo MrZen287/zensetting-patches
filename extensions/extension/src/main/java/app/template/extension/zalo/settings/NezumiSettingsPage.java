@@ -460,17 +460,23 @@ public final class NezumiSettingsPage {
             ZaloUi.addGroup(list, context, vietnamese ? "Hội thoại" : "Conversations", darkMode);
             boolean foldersEnabled = ConversationFolders.isEnabled(context);
             View[] swipeRow = {null};
+            LinearLayout meteor = new LinearLayout(context);
+            meteor.setOrientation(LinearLayout.VERTICAL);
             ZaloUi.toggleRow(list, context,
                 vietnamese ? "Tab hội thoại tùy chọn" : "Custom conversation tabs", "chat",
                 foldersEnabled, darkMode, (button, checked) -> {
                     ConversationFolders.setEnabled(context, checked);
                     swipeRow[0].setVisibility(checked ? View.VISIBLE : View.GONE);
+                    meteor.setVisibility(checked ? View.VISIBLE : View.GONE);
                 });
             swipeRow[0] = ZaloUi.toggleRow(list, context,
                 vietnamese ? "Lướt thanh tab" : "Swipe conversation tabs", "chat",
                 prefs.getBoolean(ConversationFolders.SWIPE_TABS, false), darkMode,
                 (button, checked) -> prefs.edit().putBoolean(ConversationFolders.SWIPE_TABS, checked).apply());
             swipeRow[0].setVisibility(foldersEnabled ? View.VISIBLE : View.GONE);
+            addTabMeteorOptions(meteor, context, prefs, darkMode, vietnamese);
+            meteor.setVisibility(foldersEnabled ? View.VISIBLE : View.GONE);
+            list.addView(meteor);
         }
         if (hasChatFeatures) ZaloUi.addGroup(list, context, vietnamese ? "Trò chuyện" : "Chat", darkMode);
         if ((features & FEATURE_ONLINE_STATUS) != 0) {
@@ -657,6 +663,56 @@ public final class NezumiSettingsPage {
         LinearLayout.LayoutParams position = new LinearLayout.LayoutParams(-1, -2);
         position.setMargins(inset, Math.round(10 * density), inset, inset);
         list.addView(card, position);
+    }
+
+    private static void addTabMeteorOptions(LinearLayout panel, Context context, SharedPreferences prefs,
+                                             boolean dark, boolean vi) {
+        LinearLayout options = new LinearLayout(context);
+        options.setOrientation(LinearLayout.VERTICAL);
+        boolean enabled = prefs.getBoolean(ConversationFolders.METEOR_ENABLED, true);
+        ZaloUi.toggleRow(panel, context, vi ? "Sao băng viền tab" : "Tab border comet",
+            "magic_stick", enabled, dark, (button, checked) -> {
+                prefs.edit().putBoolean(ConversationFolders.METEOR_ENABLED, checked).apply();
+                options.setVisibility(checked ? View.VISIBLE : View.GONE);
+            });
+        addMeteorChoice(options, prefs, dark, vi, vi ? "Màu sao băng" : "Comet color",
+            ConversationFolders.METEOR_COLOR, ConversationFolders.METEOR_DEFAULT_COLOR,
+            vi ? new String[]{"Xanh Zalo", "Trắng", "Vàng", "Hồng", "Tím", "Xanh ngọc"}
+                : new String[]{"Zalo blue", "White", "Gold", "Pink", "Purple", "Teal"},
+            new int[]{ConversationFolders.METEOR_DEFAULT_COLOR, 0xFFFFFFFF, 0xFFFFCF53, 0xFFFF7CB1, 0xFFAA87FF, 0xFF29D6C7});
+        addMeteorChoice(options, prefs, dark, vi, vi ? "Độ trong suốt" : "Transparency",
+            ConversationFolders.METEOR_TRANSPARENCY, ConversationFolders.METEOR_DEFAULT_TRANSPARENCY,
+            new String[]{"0%", "20%", "40%", "60%", "70%", "80%", "90%"},
+            new int[]{0, 20, 40, 60, 70, 80, 90});
+        addMeteorChoice(options, prefs, dark, vi, vi ? "Thời gian mỗi vòng" : "Time per lap",
+            ConversationFolders.METEOR_PERIOD, ConversationFolders.METEOR_DEFAULT_PERIOD,
+            vi ? new String[]{"2 giây", "3 giây", "4 giây", "5,2 giây", "6 giây", "8 giây", "10 giây"}
+                : new String[]{"2 seconds", "3 seconds", "4 seconds", "5.2 seconds", "6 seconds", "8 seconds", "10 seconds"},
+            new int[]{2000, 3000, 4000, 5200, 6000, 8000, 10000});
+        options.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        panel.addView(options);
+    }
+
+    private static void addMeteorChoice(LinearLayout options, SharedPreferences prefs, boolean dark,
+                                        boolean vi, String label, String key, int fallback,
+                                        String[] labels, int[] values) {
+        Context context = options.getContext();
+        View row = ZaloUi.row(context, label, ZaloUi.zdsIcon(context, "edit", dark), true, dark, null);
+        options.addView(row);
+        row.setOnClickListener(view -> {
+            int selected = -1;
+            int value = prefs.getInt(key, fallback);
+            for (int index = 0; index < values.length; index++) {
+                if (values[index] == value) selected = index;
+            }
+            new android.app.AlertDialog.Builder(context).setTitle(label)
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    prefs.edit().putInt(key, values[which]).apply();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(vi ? "Đóng" : "Close", null)
+                .show();
+        });
     }
 
     private static void showRecordingSettings(Context context, boolean darkMode, boolean vietnamese) {

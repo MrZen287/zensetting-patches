@@ -1,3 +1,13 @@
+## [2.0.41](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.41) (2026-12-02)
+
+- Chạm avatar trên tab Tin nhắn để mở trang cá nhân. Chạm tên tài khoản để mở **QR của tôi** theo luồng QR của Zalo. Bỏ hiệu ứng ba ngôi sao trên avatar.
+- Căn giữa chữ trong các tab hội thoại, chỉnh lề tab **Tất cả** và căn hai nút **+** thẳng hàng.
+- Vuốt thanh tab có quán tính, giảm tốc và co giãn ở mép. Vẫn có thể chạm để chọn tab.
+- Thêm công tắc **Sao băng viền tab** trong **Zen Setting → Hội thoại**, kèm tùy chỉnh màu, độ trong suốt và thời gian mỗi vòng. Mặc định bật, xanh Zalo, trong suốt 70%, 5,2 giây mỗi vòng.
+- Chỉnh chiều cao ô trong lưới **Liên hệ đã tìm** để tên hiển thị tối đa hai dòng.
+
+Hỗ trợ Zalo 26.11.01.
+
 ## [2.0.40](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.40) (2026-12-02)
 
 - Sửa lỗi công tắc **Chặn @All trong nhóm đã tắt thông báo** không hiện khi mở Zen Setting trực tiếp từ tab Cá nhân. Công tắc mặc định tắt.

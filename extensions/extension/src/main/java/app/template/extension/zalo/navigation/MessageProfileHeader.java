@@ -28,9 +28,6 @@ final class MessageProfileHeader {
     private final View prompts;
     private final LinearLayout identity;
     private final View avatar;
-    private final app.template.extension.zalo.settings.NezumiSettingsPage.GearStars avatarStars;
-    private final Runnable hideAvatarStars = this::hideStars;
-    private long avatarStarsUntil;
     private final TextView name;
     private final View pager;
     private final ViewGroup actionBar;
@@ -53,17 +50,17 @@ final class MessageProfileHeader {
     private long nextRefresh;
     private String avatarUrl;
 
-    static MessageProfileHeader create(View search, View button, View pager, ViewGroup actionBar, int qrId, int addId) {
+    static MessageProfileHeader create(View search, View button, View pager, ViewGroup actionBar, int qrId, int addId, Object mainTab) {
         if (!(search instanceof FrameLayout) || !(search.getParent() instanceof LinearLayout)
                 || button == null || button.getParent() != search.getParent() || pager == null) return null;
         try {
-            return new MessageProfileHeader((FrameLayout) search, button, pager, actionBar, qrId, addId);
+            return new MessageProfileHeader((FrameLayout) search, button, pager, actionBar, qrId, addId, mainTab);
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
             return null;
         }
     }
 
-    private MessageProfileHeader(FrameLayout search, View button, View pager, ViewGroup actionBar, int qrId, int addId) throws ReflectiveOperationException {
+    private MessageProfileHeader(FrameLayout search, View button, View pager, ViewGroup actionBar, int qrId, int addId, Object mainTab) throws ReflectiveOperationException {
         this.search = search;
         this.pager = pager;
         this.actionBar = actionBar;
@@ -89,6 +86,9 @@ final class MessageProfileHeader {
         int avatarSize = size(44);
         avatarClass.getMethod("setSizeAvatar", int.class).invoke(avatar, avatarSize);
         name = new TextView(context);
+        avatar.setContentDescription("Mở trang cá nhân");
+        avatar.setOnClickListener(view -> openAccountPage(mainTab, loader, false));
+        name.setOnClickListener(view -> openAccountPage(mainTab, loader, true));
         name.setTextSize(19);
         name.setShadowLayer(size(2), 0f, size(1), 0x40000000);
         name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -97,18 +97,78 @@ final class MessageProfileHeader {
         identity = new LinearLayout(context);
         identity.setGravity(Gravity.CENTER_VERTICAL);
         identity.setPadding(size(23.5f), 0, size(4), 0);
-        avatarStars = new app.template.extension.zalo.settings.NezumiSettingsPage.GearStars(
-            context, context.getResources().getDisplayMetrics().density);
         identity.addView(avatar, new LinearLayout.LayoutParams(avatarSize, avatarSize));
-        avatar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View view) {}
-            @Override public void onViewDetachedFromWindow(View view) { hideStars(); }
-        });
         LinearLayout.LayoutParams namePlacement = new LinearLayout.LayoutParams(0, -2, 1);
         namePlacement.leftMargin = size(9);
         identity.addView(name, namePlacement);
         identity.setVisibility(View.GONE);
         search.addView(identity, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private static void openAccountPage(Object mainTab, ClassLoader loader, boolean card) {
+        try {
+            if (mainTab == null) throw new IllegalStateException("MainTabView was not bound");
+            Field navigator = Class.forName("vrv", false, loader).getDeclaredField("l");
+            navigator.setAccessible(true);
+            Object host = navigator.get(mainTab);
+            if (host == null) throw new IllegalStateException("Main tab navigation is unavailable");
+            if (card) {
+                if (openScannerQrCard(mainTab, host, navigator, loader)) return;
+                // Open on the activity stack, as Zalo does for QR entry points outside the profile.
+                Object navigation = navigator.getType().getMethod("g").invoke(host);
+                if (navigation == null) throw new IllegalStateException("Root navigation is unavailable");
+                Class<?> qrMode = Class.forName("z8k", false, loader);
+                android.os.Bundle args = new android.os.Bundle();
+                args.putSerializable("qrcode_type_view",
+                    (java.io.Serializable) qrMode.getField("MY_QRCODE").get(null));
+                Class<?> page = Class.forName("com.zing.zalo.ui.zviews.QRCodeViewerView", false, loader);
+                navigation.getClass().getMethod("S0", Class.class, android.os.Bundle.class, int.class, boolean.class)
+                    .invoke(navigation, page, args, 0, false);
+            } else {
+                String uid = (String) Class.forName("com.zing.zalocore.CoreUtility", false, loader)
+                    .getField("i").get(null);
+                if (TextUtils.isEmpty(uid)) return;
+                Class.forName("cx10", false, loader).getMethod("l", navigator.getType(), String.class)
+                    .invoke(null, host, uid);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError | org.json.JSONException failure) {
+            app.template.extension.zalo.buglog.NezumiLog.swallowedOnce(
+                app.template.extension.zalo.buglog.Patch.LIQUID_GLASS_NAVIGATION_BAR, "MessageProfileHeader",
+                card ? "Could not open own QR card" : "Could not open own profile", failure);
+        }
+    }
+
+    private static boolean openScannerQrCard(Object mainTab, Object host, Field navigator, ClassLoader loader)
+            throws ReflectiveOperationException, org.json.JSONException {
+        Class<?> hostType = navigator.getType();
+        Method config = Class.forName("p9l", false, loader).getMethod("k", String.class, String.class);
+        String action = (String) config.invoke(null, "qr_scan_camera@my_qr@action", "");
+        if (!TextUtils.isEmpty(action)) {
+            String data = (String) config.invoke(null, "qr_scan_camera@my_qr@action_data", "");
+            Class.forName("ih", false, loader).getMethod("r0", String.class, int.class, hostType,
+                navigator.getDeclaringClass(), String.class, Class.forName("re", false, loader))
+                .invoke(null, action, 4, host, mainTab, data, null);
+            return true;
+        }
+        String url = (String) config.invoke(null, "qr_scan_camera@qr_wallet_url_my_qr",
+            "https://h5.zdn.vn/zapps/2646373759294038927/view-qrcard/zprofile/");
+        Object wallet = Class.forName("vsm", false, loader).getMethod("k").invoke(null);
+        if (wallet == null || TextUtils.isEmpty(url)) return false;
+        Field walletData = wallet.getClass().getDeclaredField("h");
+        walletData.setAccessible(true);
+        org.json.JSONObject defaults = (org.json.JSONObject) walletData.get(wallet);
+        if (defaults == null) return false;
+        org.json.JSONObject args = new org.json.JSONObject(defaults.toString());
+        args.put("mpUrl", url);
+        Class<?> miniApp = Class.forName("com.zing.zalo.libwebview.model.h5.MiniAppInfo", false, loader);
+        Class<?> webView = Class.forName("com.zing.zalo.ui.zviews.WebBaseView", false, loader);
+        Field companion = webView.getField("Companion");
+        Class<?> entry = Class.forName("h7o", false, loader);
+        companion.getType().getMethod("b", companion.getType(), hostType, miniApp, android.os.Bundle.class,
+            entry, int.class).invoke(null, companion.get(null), host,
+                miniApp.getConstructor(org.json.JSONObject.class).newInstance(args), null,
+                entry.getField("T").get(null), 16);
+        return true;
     }
 
     boolean update() {
@@ -146,29 +206,11 @@ final class MessageProfileHeader {
         }
         updateHeaderBackground(solidBlueHeader && compact && NezumiPrefs.softBlur(search.getContext())
             && !ZaloUi.isDarkMode(search.getContext()));
-        if (avatarStarsUntil > SystemClock.uptimeMillis() && compact && avatar.isShown() && avatar.getWidth() > 0
-                && search.getRootView() instanceof ViewGroup) {
-            avatarStars.anchor((ViewGroup) search.getRootView(), avatar, -1f);
-        } else {
-            avatarStars.detach();
-        }
         return compact;
     }
 
     void useSolidBlueHeader() {
         solidBlueHeader = true;
-        avatar.setOnClickListener(view -> {
-            avatarStarsUntil = SystemClock.uptimeMillis() + 10_000L;
-            avatar.removeCallbacks(hideAvatarStars);
-            avatar.postDelayed(hideAvatarStars, 10_000L);
-            avatar.invalidate();
-        });
-    }
-
-    private void hideStars() {
-        avatarStarsUntil = 0L;
-        avatar.removeCallbacks(hideAvatarStars);
-        avatarStars.detach();
     }
 
     private void updateHeaderBackground(boolean enabled) {
