@@ -79,8 +79,14 @@ public final class NezumiPrefs {
         }
     }
 
-    public static SharedPreferences of(Context context) {
-        return context.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+    public static synchronized SharedPreferences of(Context context) {
+        SharedPreferences preferences = context.getSharedPreferences(NAME, Context.MODE_PRIVATE);
+        String migration = "liquid_glass_default_off_2038";
+        if (!preferences.getBoolean(migration, false)) {
+            preferences.edit().putBoolean(LIQUID_GLASS_ENABLED, false)
+                .putBoolean(migration, true).commit();
+        }
+        return preferences;
     }
 
     /** Reads a boolean option; a missing context means the option is treated as off. */
