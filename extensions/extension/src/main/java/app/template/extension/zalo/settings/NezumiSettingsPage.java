@@ -384,6 +384,14 @@ public final class NezumiSettingsPage {
                     syncingModes[0] = false;
                     liquidGlassChanged[0] = true;
                 });
+            android.widget.TextView glassTitle = ZaloUi.rowTitle((View) modes[0].getParent().getParent());
+            if (glassTitle != null) {
+                String suffix = vietnamese ? "Thử nghiệm" : "Experimental";
+                android.text.SpannableString title = new android.text.SpannableString("Liquid Glass  " + suffix);
+                title.setSpan(new android.text.style.ForegroundColorSpan(darkMode ? 0xFFFF6969 : 0xFFD12532),
+                    title.length() - suffix.length(), title.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                glassTitle.setText(title);
+            }
             String[] labels = vietnamese ? new String[]{"Dock", "Chat", "Thanh tab", "Tin nhắn"}
                 : new String[]{"Dock", "Chat", "Tab bar", "Messages"};
             String[] icons = {"magic_stick", "chat", "grid_view", "chat"};
