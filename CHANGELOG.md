@@ -1,3 +1,7 @@
+## [2.0.36](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.36) (2026-12-02)
+
+Sửa cách Zen Setting đọc màu tiêu đề. Nếu giao diện Zalo cung cấp ảnh nền thay cho tài nguyên màu, Zen dùng màu dự phòng. Hỗ trợ Zalo 26.11.01 trên Android ARM64.
+
 ## [2.0.35](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.35) (2026-12-02)
 
 Sửa cách Zen Setting đọc màu tiêu đề. Khi giao diện Zalo cung cấp ảnh nền thay cho màu, Zen dùng màu dự phòng.
