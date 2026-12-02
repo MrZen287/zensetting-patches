@@ -143,6 +143,7 @@ public final class ConversationFolders {
             tabBar.addView(add, new LinearLayout.LayoutParams(dp(context, 44), -1));
             ACTIVE.put(screen, ALL);
             populateTabs(context, screen, prefs, tabs);
+            boolean blur = app.template.extension.zalo.settings.NezumiPrefs.softBlur(context);
             View tabSurface = tabBar;
             if (app.template.extension.zalo.settings.NezumiPrefs.surfaceEffect(context, app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS)) {
                 TabDockGlass glass = new TabDockGlass(context);
@@ -163,7 +164,14 @@ public final class ConversationFolders {
                 glass.addView(tabBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
                 tabSurface = glass;
             }
-            LinearLayout.LayoutParams dockPlacement = new LinearLayout.LayoutParams(0, dp(context, 36), 6);
+            LinearLayout.LayoutParams dockPlacement = blur
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 36))
+                : new LinearLayout.LayoutParams(0, dp(context, 36), 6);
+            if (blur) {
+                strip.setPaddingRelative(0, strip.getPaddingTop(), 0, strip.getPaddingBottom());
+                tabBar.setClipChildren(false);
+                tabs.setClipChildren(false);
+            }
             if (tabSurface instanceof TabDockGlass) {
                 dockPlacement.setMarginStart(dp(context, 8));
                 dockPlacement.setMarginEnd(dp(context, 8));
@@ -173,6 +181,10 @@ public final class ConversationFolders {
             LinearLayout.LayoutParams placement = (LinearLayout.LayoutParams) container.getLayoutParams();
             placement.width = 0;
             placement.weight = 0;
+            if (blur) {
+                placement.setMarginStart(0);
+                placement.setMarginEnd(0);
+            }
             container.setLayoutParams(placement);
             bar.setVisibility(View.INVISIBLE);
             compactFilter(screen, strip);
@@ -528,6 +540,11 @@ public final class ConversationFolders {
         LinearLayout.LayoutParams columnParams = (LinearLayout.LayoutParams) controls.getLayoutParams();
         columnParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
         columnParams.weight = 0;
+        if (app.template.extension.zalo.settings.NezumiPrefs.softBlur(strip.getContext())) {
+            columnParams.width = 0;
+            columnParams.setMarginStart(0);
+            columnParams.setMarginEnd(0);
+        }
         controls.setLayoutParams(columnParams);
     }
 
@@ -1500,6 +1517,7 @@ public final class ConversationFolders {
 
         TabDockGlass(Context context) {
             super(context);
+            setTag("zen_folder_tab_dock");
             setCornerRadius(dp(context, 18));
         }
 
@@ -1529,6 +1547,10 @@ public final class ConversationFolders {
 
         FolderTab(Context context) {
             super(context, null, android.R.attr.borderlessButtonStyle);
+            if (app.template.extension.zalo.settings.NezumiPrefs.softBlur(context)) {
+                setBackgroundTintList(null);
+                setStateListAnimator(null);
+            }
             setGravity(android.view.Gravity.CENTER);
             setSingleLine(true);
             setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1559,8 +1581,19 @@ public final class ConversationFolders {
             }
             if (app.template.extension.zalo.settings.NezumiPrefs.softBlur(context)) {
                 android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
-                int alpha = selected ? (dark ? 160 : 100) : (dark ? 78 : 46);
-                fill.setColor((alpha << 24) | (color & 0x00FFFFFF));
+                int alpha = dark ? 78 : 46;
+                if (selected) {
+                    int selectedLight = key >= 2 ? BACKGROUNDS[colorIndex(prefs(context), key - 2)] : 0xFFF0F8FF;
+                    int selectedDark = key >= 2 ? android.graphics.Color.rgb(
+                        (android.graphics.Color.red(color) + 73) / 2,
+                        (android.graphics.Color.green(color) + 92) / 2,
+                        (android.graphics.Color.blue(color) + 113) / 2) : 0xFF345A78;
+                    fill.setColor(dark ? selectedDark : selectedLight);
+                    fill.setStroke(dp(context, 1), (color & 0x00FFFFFF) | (dark ? 0xBB000000 : 0x99000000));
+                } else {
+                    fill.setColor((alpha << 24) | (color & 0x00FFFFFF));
+                }
+                setElevation(selected ? dp(context, 3) : 0f);
                 fill.setCornerRadius(dp(context, 16));
                 setBackground(fill);
             } else {

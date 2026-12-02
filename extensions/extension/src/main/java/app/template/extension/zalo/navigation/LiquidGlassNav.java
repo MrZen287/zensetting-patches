@@ -85,6 +85,10 @@ public final class LiquidGlassNav {
 
     private static void applyHeaderLook(LiquidGlassView header, GlassConfig config) {
         boolean dark = ZaloUi.isDarkMode(header.getContext());
+        if (NezumiPrefs.softBlur(header.getContext()) && "zen_folder_tab_dock".equals(header.getTag())) {
+            applyDockLook(header, header.getContext(), config, dark);
+            return;
+        }
         applyLook(header, header.getContext(), config, dark);
         if (NezumiPrefs.softBlur(header.getContext())) return;
         header.setLensHairline(true);

@@ -1,4 +1,67 @@
-## [2.0.32](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.32) (2026-12-02)
+## [2.0.33](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.33) (2026-12-02)
+
+### Giao diện
+
+- **Blur nhẹ bật mặc định.** Vào Zen Setting → Giao diện để chọn Blur nhẹ, Liquid Glass hoặc giao diện Zalo mặc định.
+- Thanh phân loại dùng chung màu nền, mức mờ, viền và bóng với dock Blur. Tab đang chọn có viền và bóng riêng. Hai mép khung thanh tab cách đều nhau.
+- Dock Blur có icon chưa chọn màu đen ở giao diện sáng và màu trắng ở giao diện tối. Huy hiệu Tin nhắn có quầng đỏ nháy chậm đến khi hết tin chưa đọc.
+- Đầu màn Tin nhắn có avatar, tên và ba nút Tìm kiếm, QR và dấu cộng. Chạm avatar để hiện ba sao trong 10 giây.
+- Tab hội thoại hỗ trợ đổi tên, kéo thả, chuyển hội thoại và đếm tin chưa đọc. Global Search V3 hiện tối đa 10 liên hệ gần đây.
+
+Hỗ trợ **Zalo 26.11.01 trên Android ARM64**.
+
+### Danh sách 48 bản vá
+
+- **Biểu tượng tìm kiếm lấp lánh** — Đổi hiệu ứng kính lúp khi có tin nhắn ẩn.
+- **Bảng chọn cảm xúc** — Mở rộng lựa chọn cảm xúc cho tin nhắn.
+- **Bỏ giới hạn tin nhắn nhanh** — Bỏ giới hạn số lượng mẫu tin nhắn nhanh.
+- **Bỏ giới hạn tuổi media khi sao lưu** — Bỏ giới hạn theo thời gian của tệp media khi sao lưu.
+- **Bỏ quyền mã quảng cáo** — Xóa quyền truy cập mã quảng cáo Android.
+- **Chặn quảng cáo** — Tắt các vị trí quảng cáo được bản vá hỗ trợ.
+- **Cửa sổ chat nổi** — Hiện cửa sổ chat nổi thay cho bong bóng Android.
+- **Ghi âm cuộc gọi** — Ghi âm tự động hoặc chạm nút ghi âm tròn trên màn hình cuộc gọi để ghi thủ công. Mở bản ghi từ hội thoại.
+- **Giữ quyền mở media hết hạn** — Giữ khả năng mở ảnh và video còn lưu trên máy.
+- **Giữ tin nhắn đã thu hồi** — Giữ bản tin nhắn đã nhận trên thiết bị khi người gửi thu hồi.
+- **Gửi ảnh chất lượng gốc** — Thêm tùy chọn gửi ảnh dưới dạng tệp gốc.
+- **Lưu ảnh và video** — Thêm tùy chọn lưu ảnh và video từ các màn hình được hỗ trợ.
+- **Lưới liên hệ đã tìm** — Hiển thị tối đa 10 liên hệ đã tìm trong Global Search V3 theo lưới 5 cột × 2 hàng, giữ thao tác mở liên hệ và sửa lịch sử.
+- **Lọc thông báo khuyến mãi** — Ẩn các thông báo quảng bá được nhận diện.
+- **Menu hội thoại kính lỏng** — Làm mờ nền menu khi nhấn giữ một hội thoại. Dùng cùng công tắc Kính lỏng trong Zen Setting.
+- **Màn chat kính lỏng** — Áp dụng kính lỏng cho thanh đầu cuộc trò chuyện và thanh soạn tin và màn tìm kiếm, dùng chung thông số với dock trong Zen Setting.
+- **Mời Zen một ly cà phê** — Thêm mã QR ủng hộ vào Zen Setting.
+- **Mở liên kết bằng trình duyệt ngoài** — Mở liên kết trong trình duyệt của thiết bị.
+- **Nhật ký lỗi Zen** — Ghi lỗi và cho phép xuất nhật ký trong Zen Setting.
+- **Nền đen màn hình gọi** — Thêm tùy chọn nền đen khi gọi ở chế độ tối.
+- **Sao lưu Drive qua microG** — Hỗ trợ đăng nhập và sao lưu Google Drive khi dùng microG.
+- **Tab hội thoại tùy chọn** — Ghim tab Tất cả để xem mọi hội thoại theo màu nhóm. Tạo tối đa 8 tab tùy chỉnh, có huy hiệu đỏ báo tin chưa đọc riêng và tổng số ở Tất cả. Nhấn giữ tab để đổi tên, kéo thả sắp xếp hoặc chọn xóa nhiều tab. Nhấn giữ hội thoại rồi chọn Chuyển sang tab… để mở bảng thư mục trượt bên phải và chuyển ngay khi chạm tên tab. Chạm ngoài để lùi từng tầng. Thanh tab và các bảng chọn dùng kính nhẹ theo chế độ sáng hoặc tối. Bấm tab để hiện sao vàng trong 3 giây. Khi bật tính năng, ẩn tab Khác, mục Chuyển sang Khác và nút phễu. Bật hoặc tắt trong Zen Setting → Hội thoại, rồi khởi động lại Zalo.
+- **Thanh điều hướng kính lỏng** — Biến thanh tab thành dock nổi, làm mờ nội dung cuộn phía sau. Có thể bật, tắt và tùy chỉnh trong Zen Setting.
+- **Thông báo tin nhắn người lạ** — Cho phép nhận thông báo khi người lạ nhắn tin.
+- **Tùy chỉnh bảo vệ trò chuyện** — Thêm tùy chọn điều chỉnh giới hạn bảo vệ trong hội thoại.
+- **Tùy chỉnh âm báo** — Đổi âm báo tin nhắn và nhạc chuông cuộc gọi.
+- **Tương thích chữ ký APK** — Bản vá phụ thuộc cho APK Zalo được ký lại bằng Morphe.
+- **Tạo bản Zalo thứ hai** — Đổi tên gói để cài song song với Zalo hiện có.
+- **Tắt thu thập dữ liệu chẩn đoán** — Tắt gửi dữ liệu đo lường và báo cáo lỗi tự động.
+- **Viền sao băng cho avatar** — Thêm viền ánh sáng chuyển động và tùy chọn màu.
+- **Xem trạng thái hoạt động riêng tư** — Tùy chỉnh việc chia sẻ trạng thái hoạt động của bạn.
+- **Đánh dấu đã đọc từ thông báo** — Thêm thao tác đánh dấu đã đọc ngay trên thông báo.
+- **Định dạng chữ trong tin nhắn** — Thêm nút Aa để in đậm, nghiêng, gạch chân, đổi cỡ chữ, màu và tạo danh sách ngay trong ô soạn tin.
+- **Đổi biểu tượng Zalo** — Chọn biểu tượng Gốc, Thiên nhiên, Glitch, Pixel hoặc dùng ảnh của bạn. Biểu tượng màn hình mở và thông báo thay đổi theo lựa chọn.
+- **Đổi phông chữ** — Dùng phông chữ tùy chọn trong Zalo.
+- **Ẩn Business Box** — Ẩn Business Box trong tab Tin nhắn.
+- **Ẩn Media Box** — Ẩn Media Box trong tab Tin nhắn.
+- **Ẩn hội thoại zStyle** — Ẩn hội thoại zStyle khỏi danh sách tin nhắn.
+- **Ẩn nội dung tài trợ** — Ẩn các vị trí nội dung tài trợ được nhận diện.
+- **Ẩn quảng cáo Nhật ký** — Ẩn quảng cáo trên trang Nhật ký.
+- **Ẩn quảng cáo trong Tin nhắn** — Ẩn vị trí quảng cáo trong danh sách hội thoại.
+- **Ẩn tab điều hướng** — Chọn các tab muốn ẩn trên thanh điều hướng.
+- **Ẩn thông báo kết thúc cuộc gọi** — Ẩn thông báo nhỏ khi bên kia kết thúc cuộc gọi.
+- **Ẩn trạng thái đang nhập** — Thêm tùy chọn ẩn báo hiệu đang nhập tin nhắn.
+- **Ẩn trạng thái đã nhận** — Thêm tùy chọn ẩn xác nhận đã nhận tin.
+- **Ẩn trạng thái đã xem** — Thêm tùy chọn ẩn xác nhận đã xem tin nhắn.
+- **Ẩn tài khoản OA** — Tùy chỉnh hiển thị hội thoại OA trong tab Tin nhắn.
+- **Ẩn zBusiness và zStyle** — Ẩn zBusiness và zStyle trong tab Cá nhân và thêm lối vào Zen Setting.
+
+## [2.0.32](https://github.com/MrZen287/zensetting-patches/tree/v2.0.32) (2026-12-02)
 
 ### Giao diện và cách dùng
 
@@ -61,25 +124,25 @@ Hỗ trợ **Zalo 26.11.01 trên Android ARM64**.
 - **Ẩn tài khoản OA** — Tùy chỉnh hiển thị hội thoại OA trong tab Tin nhắn.
 - **Ẩn zBusiness và zStyle** — Ẩn zBusiness và zStyle trong tab Cá nhân và thêm lối vào Zen Setting.
 
-## [2.0.31](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.31) (2026-12-02)
+## [2.0.31](https://github.com/MrZen287/zensetting-patches/tree/v2.0.31) (2026-12-02)
 
 - Blur nhẹ bật mặc định. Có công tắc riêng để chọn Liquid Glass hoặc giao diện Zalo mặc định.
 - Đầu màn Tin nhắn có avatar, tên và cụm nút Tìm kiếm, QR và dấu cộng. Chạm avatar để hiện ba ngôi sao trong 10 giây.
 - Dock Blur gọn, có viền mỏng và nền nổi cho tab đang chọn. Huy hiệu Tin nhắn có quầng đỏ nháy nhẹ đến khi đọc hết.
 - Thanh phân loại giữ màu từng tab. Global Search V3 hiển thị tối đa 10 liên hệ gần đây.
 
-## [2.0.30](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.30) (2026-12-02)
+## [2.0.30](https://github.com/MrZen287/zensetting-patches/tree/v2.0.30) (2026-12-02)
 
 - Đưa avatar và tên hồ sơ lên đầu màn Tin nhắn.
 - Thu gọn tìm kiếm thành nút kính lúp, căn đều với QR và dấu cộng.
 - Thêm bóng nhẹ cho tên hồ sơ.
 
-## [2.0.29](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.29) (2026-12-02)
+## [2.0.29](https://github.com/MrZen287/zensetting-patches/tree/v2.0.29) (2026-12-02)
 
 - Lưới liên hệ đã tìm hiển thị tối đa 20 liên hệ trong 5 cột và 4 hàng.
 - Tăng chiều cao thanh tìm kiếm kính và đường kính các nút tròn đi kèm thêm 4 px.
 
-## [2.0.28](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.28) (2026-12-02)
+## [2.0.28](https://github.com/MrZen287/zensetting-patches/tree/v2.0.28) (2026-12-02)
 
 - Thêm nhóm Liquid Glass trong Zen Setting với công tắc riêng cho dock, màn Tin nhắn và thanh tab.
 - Áp dụng kính cho đầu cuộc trò chuyện, ô soạn tin và màn tìm kiếm. Căn lại tên, trạng thái truy cập, nút ảnh và khoảng cách các cụm điều khiển.
