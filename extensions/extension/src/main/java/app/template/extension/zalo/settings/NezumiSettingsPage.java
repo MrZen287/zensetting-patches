@@ -426,6 +426,7 @@ public final class NezumiSettingsPage {
                     liquidGlassChanged[0] = true;
                 });
             setAppearanceOptions(options, glass, prefs, keys, toggles);
+            addProfileShadowOptions(effects, context, prefs, darkMode, vietnamese);
         }
 
         if ("installed".equals(app.template.extension.zalo.chat.MuteMentionAll.installedMarker())) {
@@ -665,6 +666,26 @@ public final class NezumiSettingsPage {
         list.addView(card, position);
     }
 
+    private static void addProfileShadowOptions(LinearLayout effects, Context context, SharedPreferences prefs,
+                                                boolean dark, boolean vi) {
+        LinearLayout options = new LinearLayout(context);
+        options.setOrientation(LinearLayout.VERTICAL);
+        boolean enabled = prefs.getBoolean(NezumiPrefs.PROFILE_HEADER_SHADOW, true);
+        ZaloUi.toggleRow(effects, context, vi ? "Bóng đổ avatar và tên" : "Avatar and name shadow",
+            "user_status", enabled, dark, (button, checked) -> {
+                prefs.edit().putBoolean(NezumiPrefs.PROFILE_HEADER_SHADOW, checked).apply();
+                options.setVisibility(checked ? View.VISIBLE : View.GONE);
+            });
+        addAppearanceChoice(options, prefs, dark, vi, vi ? "Độ đậm bóng" : "Shadow opacity",
+            NezumiPrefs.PROFILE_HEADER_SHADOW_OPACITY, NezumiPrefs.PROFILE_SHADOW_DEFAULT_OPACITY,
+            new String[]{"15%", "25%", "40%", "60%", "80%"}, new int[]{15, 25, 40, 60, 80});
+        addAppearanceChoice(options, prefs, dark, vi, vi ? "Độ mờ bóng" : "Shadow blur",
+            NezumiPrefs.PROFILE_HEADER_SHADOW_BLUR, NezumiPrefs.PROFILE_SHADOW_DEFAULT_BLUR,
+            new String[]{"1 dp", "2 dp", "4 dp", "6 dp", "8 dp"}, new int[]{1, 2, 4, 6, 8});
+        options.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        effects.addView(options);
+    }
+
     private static void addTabMeteorOptions(LinearLayout panel, Context context, SharedPreferences prefs,
                                              boolean dark, boolean vi) {
         LinearLayout options = new LinearLayout(context);
@@ -675,16 +696,16 @@ public final class NezumiSettingsPage {
                 prefs.edit().putBoolean(ConversationFolders.METEOR_ENABLED, checked).apply();
                 options.setVisibility(checked ? View.VISIBLE : View.GONE);
             });
-        addMeteorChoice(options, prefs, dark, vi, vi ? "Màu sao băng" : "Comet color",
+        addAppearanceChoice(options, prefs, dark, vi, vi ? "Màu sao băng" : "Comet color",
             ConversationFolders.METEOR_COLOR, ConversationFolders.METEOR_DEFAULT_COLOR,
             vi ? new String[]{"Xanh Zalo", "Trắng", "Vàng", "Hồng", "Tím", "Xanh ngọc"}
                 : new String[]{"Zalo blue", "White", "Gold", "Pink", "Purple", "Teal"},
             new int[]{ConversationFolders.METEOR_DEFAULT_COLOR, 0xFFFFFFFF, 0xFFFFCF53, 0xFFFF7CB1, 0xFFAA87FF, 0xFF29D6C7});
-        addMeteorChoice(options, prefs, dark, vi, vi ? "Độ trong suốt" : "Transparency",
+        addAppearanceChoice(options, prefs, dark, vi, vi ? "Độ trong suốt" : "Transparency",
             ConversationFolders.METEOR_TRANSPARENCY, ConversationFolders.METEOR_DEFAULT_TRANSPARENCY,
             new String[]{"0%", "20%", "40%", "60%", "70%", "80%", "90%"},
             new int[]{0, 20, 40, 60, 70, 80, 90});
-        addMeteorChoice(options, prefs, dark, vi, vi ? "Thời gian mỗi vòng" : "Time per lap",
+        addAppearanceChoice(options, prefs, dark, vi, vi ? "Thời gian mỗi vòng" : "Time per lap",
             ConversationFolders.METEOR_PERIOD, ConversationFolders.METEOR_DEFAULT_PERIOD,
             vi ? new String[]{"2 giây", "3 giây", "4 giây", "5,2 giây", "6 giây", "8 giây", "10 giây"}
                 : new String[]{"2 seconds", "3 seconds", "4 seconds", "5.2 seconds", "6 seconds", "8 seconds", "10 seconds"},
@@ -693,7 +714,7 @@ public final class NezumiSettingsPage {
         panel.addView(options);
     }
 
-    private static void addMeteorChoice(LinearLayout options, SharedPreferences prefs, boolean dark,
+    private static void addAppearanceChoice(LinearLayout options, SharedPreferences prefs, boolean dark,
                                         boolean vi, String label, String key, int fallback,
                                         String[] labels, int[] values) {
         Context context = options.getContext();

@@ -49,6 +49,35 @@ public final class ConversationFolders {
         return context.getSharedPreferences("zen_conversation_folders", Context.MODE_PRIVATE);
     }
 
+    private static synchronized SharedPreferences prefs(Context context) {
+        String account = ZaloEnv.currentAccount(app.template.extension.zalo.buglog.Patch.CORE);
+        boolean signedIn = account != null && account.matches("[1-9][0-9]*");
+        SharedPreferences scoped = context.getSharedPreferences(
+            signedIn ? "zen_conversation_folders_" + account : "zen_conversation_folders_signed_out",
+            Context.MODE_PRIVATE);
+        if (!signedIn || scoped.getBoolean("migration_complete", false)) return scoped;
+        SharedPreferences legacy = globalPrefs(context);
+        String owner = legacy.getString("migration_owner", null);
+        if (owner == null && legacy.edit().putString("migration_owner", account).commit()) owner = account;
+        SharedPreferences.Editor target = scoped.edit();
+        if (account.equals(owner)) {
+            for (java.util.Map.Entry<String, ?> entry : legacy.getAll().entrySet()) {
+                String key = entry.getKey();
+                if (key.equals("migration_owner") || key.equals(ENABLED_KEY) || scoped.contains(key)) continue;
+                Object value = entry.getValue();
+                if (value instanceof String) target.putString(key, (String) value);
+                else if (value instanceof Integer) target.putInt(key, (Integer) value);
+                else if (value instanceof Set<?>) {
+                    Set<String> strings = new HashSet<>();
+                    for (Object item : (Set<?>) value) if (item instanceof String) strings.add((String) item);
+                    target.putStringSet(key, strings);
+                }
+            }
+        }
+        if (owner != null) target.putBoolean("migration_complete", true).apply();
+        return scoped;
+    }
+
     private static String name(SharedPreferences prefs, int index) {
         return prefs.getString("folder:" + index, "Tùy chọn " + (index + 1));
     }
@@ -63,14 +92,14 @@ public final class ConversationFolders {
     }
 
     public static boolean isEnabled(Context context) {
-        boolean enabled = prefs(context).getBoolean(ENABLED_KEY, true);
+        boolean enabled = globalPrefs(context).getBoolean(ENABLED_KEY, true);
         app.template.extension.zalo.settings.RestartPrompt.track(ENABLED_KEY, enabled);
         return enabled;
     }
 
     public static void setEnabled(Context context, boolean enabled) {
         startupEnabled(context);
-        prefs(context).edit().putBoolean(ENABLED_KEY, enabled).apply();
+        globalPrefs(context).edit().putBoolean(ENABLED_KEY, enabled).apply();
         app.template.extension.zalo.settings.RestartPrompt.changed(ENABLED_KEY, enabled);
     }
 
@@ -233,7 +262,7 @@ public final class ConversationFolders {
     public static final String SWIPE_TABS = "zen_swipe_conversation_tabs";
 
     public static int folderSwipe(View pager, android.view.MotionEvent event, boolean intercepted) {
-        if (!prefs(pager.getContext()).getBoolean(ENABLED_KEY, true)
+        if (!globalPrefs(pager.getContext()).getBoolean(ENABLED_KEY, true)
                 || !app.template.extension.zalo.settings.NezumiPrefs.bool(pager.getContext(), SWIPE_TABS, false)) return -1;
         FolderSwipe gesture = FOLDER_SWIPES.get(pager);
         return gesture == null ? -1 : gesture.handle(event, intercepted);

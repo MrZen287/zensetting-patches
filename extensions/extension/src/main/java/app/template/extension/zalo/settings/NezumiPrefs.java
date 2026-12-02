@@ -47,6 +47,11 @@ public final class NezumiPrefs {
     public static final String LIQUID_GLASS_ENABLED = "liquid_glass_enabled";
     public static final String STOCK_APPEARANCE = "stock_appearance";
     public static final String SOFT_BLUR = "soft_blur";
+    public static final String PROFILE_HEADER_SHADOW = "profile_header_shadow";
+    public static final String PROFILE_HEADER_SHADOW_OPACITY = "profile_header_shadow_opacity";
+    public static final String PROFILE_HEADER_SHADOW_BLUR = "profile_header_shadow_blur";
+    public static final int PROFILE_SHADOW_DEFAULT_OPACITY = 25;
+    public static final int PROFILE_SHADOW_DEFAULT_BLUR = 2;
     public static final String LIQUID_GLASS_MESSAGES = "liquid_glass_messages";
     public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
     public static final String LIQUID_GLASS_CHAT = "liquid_glass_chat";

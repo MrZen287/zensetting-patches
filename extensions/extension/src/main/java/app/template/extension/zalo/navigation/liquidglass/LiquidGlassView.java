@@ -108,6 +108,7 @@ public class LiquidGlassView extends FrameLayout {
     private boolean lensHairline;
     private boolean blurOnly;
     private OnTouchListener touchObserver;
+    private boolean observerCapturedTouch;
     /** Straight-alpha ARGB over the glass on API 31+. */
     private int glassTint = 0x24FFFFFF;
     /** Straight-alpha ARGB fill below API 31. */
@@ -425,7 +426,15 @@ public class LiquidGlassView extends FrameLayout {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (touchObserver != null) touchObserver.onTouch(this, event);
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) observerCapturedTouch = false;
+        boolean consumed = touchObserver != null && touchObserver.onTouch(this, event);
+        if (consumed && !observerCapturedTouch) {
+            observerCapturedTouch = true;
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+        }
         if (pressEffect && isEnabled()) {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -448,7 +457,7 @@ public class LiquidGlassView extends FrameLayout {
                     break;
             }
         }
-        return super.dispatchTouchEvent(event);
+        return observerCapturedTouch || super.dispatchTouchEvent(event);
     }
 
     private void animatePress(boolean down) {

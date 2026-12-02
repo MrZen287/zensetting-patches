@@ -1,3 +1,13 @@
+## [2.0.42](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.42) (2026-12-02)
+
+- Dock Blur giữ tâm icon cố định, căn vùng chạm theo từng icon và ẩn nhãn dưới icon. Vuốt trong dock dùng hiệu ứng kính di chuyển, co giãn nhẹ và giữ đích khi thả. Vuốt trong vùng nội dung Tin nhắn vẫn chuyển tab hội thoại khi bật Lướt thanh tab.
+- Thêm công tắc bóng đổ avatar và tên tài khoản trong Zen Setting, kèm tùy chỉnh độ đậm và độ mờ.
+- Ghi âm tự động thử lại khi khởi động thất bại. Nếu bộ mã hóa ngừng trả dữ liệu, bản ghi được lưu dưới dạng WAV.
+- Tab hội thoại lưu riêng theo tài khoản. Cấu hình cũ được chuyển cho tài khoản đầu tiên dùng tính năng sau cập nhật.
+- Quy trình phát hành yêu cầu unit test đạt trước khi ký và phát hành.
+
+Hỗ trợ Zalo 26.11.01.
+
 ## [2.0.41](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.41) (2026-12-02)
 
 - Chạm avatar trên tab Tin nhắn để mở trang cá nhân. Chạm tên tài khoản để mở **QR của tôi** theo luồng QR của Zalo. Bỏ hiệu ứng ba ngôi sao trên avatar.

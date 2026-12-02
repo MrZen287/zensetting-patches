@@ -95,7 +95,6 @@ public final class CallRecorder {
                     if (autoCheck != this) return;
                     if (!autoStarted && autoEnabled(app)
                             && confirmConnected() && peerHandle() != null) {
-                        autoStarted = true;
                         start(app);
                     }
                     if (!autoStarted && --remaining > 0) MAIN.postDelayed(this, 250);
