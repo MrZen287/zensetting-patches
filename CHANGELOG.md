@@ -1,4 +1,8 @@
-## [2.0.34](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.34) (2026-12-02)
+## [2.0.35](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.35) (2026-12-02)
+
+Avatar đầu màn Tin nhắn có kích thước 44 dp và được căn lại theo cột avatar hội thoại. Blur nhẹ bật mặc định. Hỗ trợ Zalo 26.11.01 trên Android ARM64.
+
+## [2.0.34](https://github.com/MrZen287/zensetting-patches/tree/v2.0.34) (2026-12-02)
 
 ### Thay đổi trong 2.0.34
 

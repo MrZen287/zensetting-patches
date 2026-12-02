@@ -86,6 +86,8 @@ final class MessageProfileHeader {
         Class<?> avatarClass = Class.forName("com.zing.zalo.zdesign.component.Avatar", false, loader);
         bindAvatar = avatarClass.getMethod("g", List.class);
         avatar = (View) avatarClass.getConstructor(Context.class).newInstance(context);
+        int avatarSize = size(44);
+        avatarClass.getMethod("setSizeAvatar", int.class).invoke(avatar, avatarSize);
         name = new TextView(context);
         name.setTextSize(19);
         name.setShadowLayer(size(2), 0f, size(1), 0x40000000);
@@ -94,10 +96,10 @@ final class MessageProfileHeader {
         name.setEllipsize(TextUtils.TruncateAt.END);
         identity = new LinearLayout(context);
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        identity.setPadding(size(10), 0, size(4), 0);
+        identity.setPadding(size(23.5f), 0, size(4), 0);
         avatarStars = new app.template.extension.zalo.settings.NezumiSettingsPage.GearStars(
             context, context.getResources().getDisplayMetrics().density);
-        identity.addView(avatar, new LinearLayout.LayoutParams(size(34), size(34)));
+        identity.addView(avatar, new LinearLayout.LayoutParams(avatarSize, avatarSize));
         avatar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View view) {}
             @Override public void onViewDetachedFromWindow(View view) { hideStars(); }
@@ -135,7 +137,10 @@ final class MessageProfileHeader {
                 if (name.getCurrentTextColor() != color) name.setTextColor(color);
             }
             setCompact(messages);
-            if (compact) alignSearchButton();
+            if (compact) {
+                alignAvatar();
+                alignSearchButton();
+            }
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
             setCompact(false);
         }
@@ -190,6 +195,17 @@ final class MessageProfileHeader {
         identity.setVisibility(enabled ? View.VISIBLE : View.GONE);
     }
 
+    private void alignAvatar() {
+        boolean rtl = actionBar.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        actionBar.getLocationInWindow(location);
+        int headerStart = location[0] + (rtl ? actionBar.getWidth() : 0);
+        identity.getLocationInWindow(location);
+        int identityStart = location[0] + (rtl ? identity.getWidth() : 0);
+        // Align to the rendered conversation-avatar column, including the list inset.
+        int start = Math.max(0, size(23.5f) + (rtl ? identityStart - headerStart : headerStart - identityStart));
+        if (identity.getPaddingStart() != start) identity.setPaddingRelative(start, 0, size(4), 0);
+    }
+
     private void alignSearchButton() {
         View qr = actionBar.findViewById(qrId);
         View add = actionBar.findViewById(addId);
@@ -205,7 +221,7 @@ final class MessageProfileHeader {
         return location[0] + view.getWidth() / 2f;
     }
 
-    private int size(int dp) {
+    private int size(float dp) {
         return Math.round(dp * search.getResources().getDisplayMetrics().density);
     }
 }
