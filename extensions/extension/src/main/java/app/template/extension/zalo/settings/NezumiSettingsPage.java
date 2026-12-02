@@ -74,7 +74,6 @@ public final class NezumiSettingsPage {
     static final int FEATURE_RICH_TEXT = 1 << 20;
     static final int FEATURE_APP_ICON = 1 << 21;
     static final int FEATURE_LIQUID_GLASS_NAV = 1 << 22;
-    static final int FEATURE_MUTE_MENTION_ALL = 1 << 24;
     static final int FEATURE_CONVERSATION_FOLDERS = 1 << 23;
 
     static void attach(View root, View anchor, int feature) {
@@ -429,7 +428,7 @@ public final class NezumiSettingsPage {
             setAppearanceOptions(options, glass, prefs, keys, toggles);
         }
 
-        if ((features & FEATURE_MUTE_MENTION_ALL) != 0) {
+        if ("installed".equals(app.template.extension.zalo.chat.MuteMentionAll.installedMarker())) {
             ZaloUi.toggleRow(list, context, vietnamese ? "Chặn @All trong nhóm đã tắt thông báo" : "Block @All in muted chats",
                 "mentioned_message", app.template.extension.zalo.chat.MuteMentionAll.isEnabledGlobally(context),
                 darkMode, (button, checked) -> app.template.extension.zalo.chat.MuteMentionAll.setEnabledGlobally(context, checked));

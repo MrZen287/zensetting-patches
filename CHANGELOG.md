@@ -1,3 +1,7 @@
+## [2.0.40](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.40) (2026-12-02)
+
+- Sửa lỗi công tắc **Chặn @All trong nhóm đã tắt thông báo** không hiện khi mở Zen Setting trực tiếp từ tab Cá nhân. Công tắc mặc định tắt.
+
 ## [2.0.39](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.39) (2026-12-02)
 
 - Chặn quảng cáo Zalo Video mặc định, không cần bật công tắc.

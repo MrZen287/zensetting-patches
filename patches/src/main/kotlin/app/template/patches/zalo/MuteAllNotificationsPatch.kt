@@ -526,6 +526,6 @@ val muteAllNotificationsPatch = bytecodePatch(
         """.trimIndent(), ExternalLabel("nezumi_original_v2_option", v2ClickFirst))
 
         registerHooks(PatchId.MUTE_ALL_NOTIFICATIONS, notification, options, click, v2Items, v2Click)
-        attachNezumiSettings("attachMuteMentionAll")
+        bakeStringStub(MUTE_MENTION_ALL, "installedMarker", "installed")
     }
 }

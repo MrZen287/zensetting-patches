@@ -26,6 +26,8 @@ import app.template.extension.zalo.shared.ZaloEnv;
 public final class MuteMentionAll {
     private MuteMentionAll() { }
 
+    public static String installedMarker() { return ""; }
+
     private static final Patch PATCH = Patch.MUTE_ALL_NOTIFICATIONS;
     private static final String TAG = "MuteMentionAll";
     private static final String GROUP_PREFIX = "group_";

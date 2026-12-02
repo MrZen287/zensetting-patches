@@ -104,7 +104,4 @@ public final class NezumiSettings {
     public static void attachBugLog(View root, View anchor) {
         NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_BUG_LOG);
     }
-    public static void attachMuteMentionAll(View root, View anchor) {
-        NezumiSettingsPage.attach(root, anchor, NezumiSettingsPage.FEATURE_MUTE_MENTION_ALL);
-    }
 }
