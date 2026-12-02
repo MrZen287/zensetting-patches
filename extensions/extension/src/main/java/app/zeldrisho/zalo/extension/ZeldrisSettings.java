@@ -25,6 +25,7 @@ public final class ZeldrisSettings {
   private ZeldrisSettings() {}
 
   public static boolean isDiscoveryHidden(Context context) {
+    app.template.extension.zalo.settings.NezumiPrefs.of(context);
     return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(DISCOVERY, false);
   }
 

@@ -559,11 +559,11 @@ public final class LiquidGlassNav {
     // ==================== hooks ====================
 
     public static void orderDockTabs(ArrayList<?> tabs) {
-        if (!NezumiPrefs.stockAppearance()) java.util.Collections.swap(tabs, tabs.size() - 2, tabs.size() - 1);
+        if (!NezumiPrefs.nativeNavigation() && tabs.size() >= 2) java.util.Collections.swap(tabs, tabs.size() - 2, tabs.size() - 1);
     }
 
     public static void showDiscoveryBadge(android.widget.TextView badge, CharSequence text) {
-        if (NezumiPrefs.stockAppearance(badge.getContext())) badge.setText(text);
+        if (NezumiPrefs.nativeNavigation(badge.getContext())) badge.setText(text);
         else badge.setVisibility(View.INVISIBLE);
     }
 
@@ -591,7 +591,7 @@ public final class LiquidGlassNav {
                 NezumiLog.w(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "tab bar or pager not found, keeping the original bar");
                 return;
             }
-            if (NezumiPrefs.stockAppearance(root.getContext())) return;
+            if (NezumiPrefs.nativeNavigation(root.getContext())) return;
             selectInitialMessages(pager);
             if (NezumiPrefs.surfaceEffect(root.getContext(), NezumiPrefs.LIQUID_GLASS_NAV)) {
                 Screen screen = new Screen(frame, tab, pager);

@@ -37,6 +37,7 @@ public final class ConversationFolders {
     private ConversationFolders() {}
 
     private static SharedPreferences prefs(Context context) {
+        app.template.extension.zalo.settings.NezumiPrefs.of(context);
         return context.getSharedPreferences("zen_conversation_folders", Context.MODE_PRIVATE);
     }
 
