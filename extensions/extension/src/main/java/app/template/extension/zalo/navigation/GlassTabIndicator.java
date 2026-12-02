@@ -34,6 +34,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private final ViewGroup tabBar;
     private final Host host;
     private final LiquidGlassView drop;
+    private final boolean blurMode;
     private final int touchSlop;
     private final float padX;
     private final float padY;
@@ -104,6 +105,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         flatTint = dark ? 0x40FFFFFF : 0xC0FFFFFF;
         hairline = dark ? 0x33FFFFFF : 0x1A000000;
 
+        blurMode = app.template.extension.zalo.settings.NezumiPrefs.softBlur(pill.getContext());
         drop = new LiquidGlassView(pill.getContext());
         drop.setBackdropSource(pager);
         drop.setBackdropBaseColor(baseColor);
@@ -145,9 +147,9 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     }
 
     void applyConfig(LiquidGlassNav.GlassConfig config) {
-        setDropEnabled(config.drop);
-        setDragEnabled(config.drag);
-        setPressLift(config.press);
+        setDropEnabled(blurMode || config.drop);
+        setDragEnabled(!blurMode && config.drag);
+        setPressLift(!blurMode && config.press);
     }
 
     /** Off: the drop is hidden and touches are ignored (the tabs still get them). */
@@ -287,7 +289,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
 
     @Override
     public boolean onTouch(View view, MotionEvent event) {
-        if (!dropEnabled) return false;
+        if (blurMode || !dropEnabled) return false;
         LinearLayout row = tabsRow(tabBar);
         if (row == null) return false;
         switch (event.getActionMasked()) {
@@ -331,6 +333,12 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private void applyLift(float value) {
         if (Math.abs(value - appliedLift) < 0.005f) return;
         appliedLift = value;
+        if (blurMode) {
+            LiquidGlassNav.applySoftBlur(drop, false);
+            drop.setElevation(0f);
+            drop.setTints(0xDDF6FBFF, 0xFFF6FBFF, android.graphics.Color.TRANSPARENT);
+            return;
+        }
         drop.setBlurRadius(restBlur * (1f - value));
         drop.setLens(bevel * (1f + 0.3f * value), lerp(refract, liftRefract, value), 1.2f, dispersion * (1f + 1.5f * value));
         int alpha = Math.round(lerp(restAlpha, liftAlpha, value));

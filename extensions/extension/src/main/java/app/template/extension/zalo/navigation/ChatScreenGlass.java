@@ -20,7 +20,7 @@ public final class ChatScreenGlass {
     }
 
     private static void attach(View root, Object chat, java.lang.reflect.Field drawerField) {
-        if (root == null || !NezumiPrefs.glassEnabled(root.getContext(), NezumiPrefs.LIQUID_GLASS_CHAT)) return;
+        if (root == null || !NezumiPrefs.surfaceEffect(root.getContext(), NezumiPrefs.LIQUID_GLASS_CHAT)) return;
         View backdrop = find(root, "chatlinelist");
         View header = find(root, "zds_action_bar");
         View composer = find(root, "chat_input_bar_container");
@@ -248,12 +248,15 @@ public final class ChatScreenGlass {
                 glass.setDynamicBackground(true);
                 glass.setCornerRadius(dp(24));
                 glass.setVisibility(INVISIBLE);
+                if (index != 1 && NezumiPrefs.softBlur(getContext())) glass.setAlpha(0f);
                 pieces[index] = glass;
                 addView(glass, new LayoutParams(0, 0));
+                if (index == 1 && "zen_chat_header_glass".equals(tag)) glass.setTag("zen_chat_title_glass");
+                if (index == 1 && "zen_chat_composer_glass".equals(tag)) glass.setTag("zen_chat_editor_blur");
                 LiquidGlassNav.registerHeader(glass);
                 boolean dark = ZaloUi.isDarkMode(getContext());
                 LiquidGlassNav.applyThemeEdge(glass, dark);
-                if (!dark || (index == 1 && "zen_search_page_glass".equals(tag))) {
+                if (!NezumiPrefs.softBlur(getContext()) && (!dark || (index == 1 && "zen_search_page_glass".equals(tag)))) {
                     android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
                     rim.setColor(android.graphics.Color.TRANSPARENT);
                     rim.setCornerRadius(dp(18));

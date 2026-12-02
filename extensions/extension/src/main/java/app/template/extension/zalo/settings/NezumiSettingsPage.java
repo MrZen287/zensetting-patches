@@ -314,7 +314,12 @@ public final class NezumiSettingsPage {
         Dialog page = ZaloUi.page(context, "Zen Setting", darkMode);
         boolean[] liquidGlassChanged = { false };
         boolean[] discoveryChanged = { false };
+        boolean originalStockAppearance = NezumiPrefs.stockAppearance(context);
         page.setOnDismissListener(dialog -> {
+            if (originalStockAppearance != NezumiPrefs.stockAppearance(context)) {
+                RestartPrompt.restart(context);
+                return;
+            }
             Runnable rebuildTabs = () -> {
                 if (discoveryChanged[0]) DiscoveryTab.recreateAfterChange(context);
                 else if (liquidGlassChanged[0]) app.template.extension.zalo.navigation.LiquidGlassNav.recreateAfterChange(context);
@@ -344,37 +349,68 @@ public final class NezumiSettingsPage {
         }
 
         if (NezumiLog.hasApplied(Patch.LIQUID_GLASS_NAVIGATION_BAR)) {
-            ZaloUi.addGroup(list, context, "Liquid Glass", darkMode);
-            boolean dockEnabled = prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_NAV, true);
-            ZaloUi.toggleRow(list, context, vietnamese ? "Thanh dock Glass" : "Glass dock",
-                "magic_stick", dockEnabled, darkMode, (button, checked) -> {
-                    SharedPreferences.Editor edit = prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_NAV, checked);
-                    if (!prefs.contains(NezumiPrefs.LIQUID_GLASS_CHAT)) {
-                        edit.putBoolean(NezumiPrefs.LIQUID_GLASS_CHAT, dockEnabled);
-                    }
-                    if (!prefs.contains(NezumiPrefs.LIQUID_GLASS_TABS)) {
-                        edit.putBoolean(NezumiPrefs.LIQUID_GLASS_TABS, dockEnabled);
-                    }
+            ZaloUi.addGroup(list, context, vietnamese ? "Giao diện" : "Appearance", darkMode);
+            LinearLayout effects = new LinearLayout(context);
+            effects.setOrientation(LinearLayout.VERTICAL);
+            ZaloUi.toggleRow(list, context, vietnamese ? "Giao diện Zalo mặc định" : "Default Zalo appearance",
+                "grid_view", originalStockAppearance, darkMode, (button, checked) -> {
+                    prefs.edit().putBoolean(NezumiPrefs.STOCK_APPEARANCE, checked).apply();
+                    effects.setVisibility(checked ? View.GONE : View.VISIBLE);
+                });
+            list.addView(effects);
+            effects.setVisibility(originalStockAppearance ? View.GONE : View.VISIBLE);
+            boolean blur = prefs.getBoolean(NezumiPrefs.SOFT_BLUR, true);
+            boolean glass = prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_ENABLED, false) && !blur;
+            android.widget.CompoundButton[] modes = new android.widget.CompoundButton[2];
+            LinearLayout options = new LinearLayout(context);
+            options.setOrientation(LinearLayout.VERTICAL);
+            String[] keys = {NezumiPrefs.LIQUID_GLASS_NAV, NezumiPrefs.LIQUID_GLASS_CHAT,
+                NezumiPrefs.LIQUID_GLASS_TABS, NezumiPrefs.LIQUID_GLASS_MESSAGES};
+            android.widget.CompoundButton[] toggles = new android.widget.CompoundButton[keys.length];
+            boolean[] syncingModes = {false};
+            modes[0] = appearanceToggle(effects, context, "Liquid Glass", "magic_stick", glass, darkMode,
+                (button, checked) -> {
+                    if (syncingModes[0]) return;
+                    SharedPreferences.Editor edit = prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_ENABLED, checked);
+                    if (checked) edit.putBoolean(NezumiPrefs.SOFT_BLUR, false);
                     edit.apply();
+                    syncingModes[0] = true;
+                    if (checked) modes[1].setChecked(false);
+                    setAppearanceOptions(options, checked, prefs, keys, toggles);
+                    syncingModes[0] = false;
                     liquidGlassChanged[0] = true;
                 });
-            ZaloUi.toggleRow(list, context, vietnamese ? "Tin nhắn Glass" : "Glass chat",
-                "chat", prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_CHAT, dockEnabled), darkMode,
-                (button, checked) -> {
-                    prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_CHAT, checked).apply();
-                    liquidGlassChanged[0] = true;
-                });
-            ZaloUi.toggleRow(list, context, vietnamese ? "Thanh tab Glass" : "Glass conversation tabs",
-                "grid_view", prefs.getBoolean(NezumiPrefs.LIQUID_GLASS_TABS, dockEnabled), darkMode,
-                (button, checked) -> {
-                    prefs.edit().putBoolean(NezumiPrefs.LIQUID_GLASS_TABS, checked).apply();
-                    liquidGlassChanged[0] = true;
-                });
+            String[] labels = vietnamese ? new String[]{"Dock", "Chat", "Thanh tab", "Tin nhắn"}
+                : new String[]{"Dock", "Chat", "Tab bar", "Messages"};
+            String[] icons = {"magic_stick", "chat", "grid_view", "chat"};
+            for (int index = 0; index < keys.length; index++) {
+                String key = keys[index];
+                toggles[index] = appearanceToggle(options, context, labels[index], icons[index], glass && prefs.getBoolean(key, true), darkMode,
+                    (button, checked) -> {
+                        if (syncingModes[0]) return;
+                        prefs.edit().putBoolean(key, checked).apply();
+                        liquidGlassChanged[0] = true;
+                    });
+            }
             View customize = ZaloUi.row(context, vietnamese ? "Tùy chỉnh kính lỏng" : "Customize Liquid Glass",
                 ZaloUi.gearIcon(context), true, darkMode, null);
             customize.setOnClickListener(view ->
                 app.template.extension.zalo.navigation.LiquidGlassDialog.show(context, darkMode, vietnamese, () -> {}));
-            list.addView(customize);
+            options.addView(customize);
+            effects.addView(options);
+            modes[1] = appearanceToggle(effects, context, vietnamese ? "Blur nhẹ" : "Soft blur", "magic_stick", blur, darkMode,
+                (button, checked) -> {
+                    if (syncingModes[0]) return;
+                    SharedPreferences.Editor edit = prefs.edit().putBoolean(NezumiPrefs.SOFT_BLUR, checked);
+                    if (checked) edit.putBoolean(NezumiPrefs.LIQUID_GLASS_ENABLED, false);
+                    edit.apply();
+                    syncingModes[0] = true;
+                    if (checked) modes[0].setChecked(false);
+                    setAppearanceOptions(options, modes[0].isChecked(), prefs, keys, toggles);
+                    syncingModes[0] = false;
+                    liquidGlassChanged[0] = true;
+                });
+            setAppearanceOptions(options, glass, prefs, keys, toggles);
         }
 
         if ((features & FEATURE_ZELDRIS) != 0) {
@@ -697,5 +733,32 @@ public final class NezumiSettingsPage {
             update.run();
         });
         list.addView(reset);
+    }
+
+    private static android.widget.CompoundButton appearanceToggle(LinearLayout list, Context context,
+            String label, String icon, boolean checked, boolean darkMode,
+            android.widget.CompoundButton.OnCheckedChangeListener listener) {
+        ViewGroup wrapper = (ViewGroup) ZaloUi.toggleRow(list, context, label, icon, checked, darkMode, listener);
+        ViewGroup row = (ViewGroup) wrapper.getChildAt(0);
+        return (android.widget.CompoundButton) row.getChildAt(row.getChildCount() - 1);
+    }
+
+    private static void setAppearanceOptions(LinearLayout options, boolean enabled,
+            SharedPreferences prefs, String[] keys, android.widget.CompoundButton[] toggles) {
+        for (int index = 0; index < toggles.length; index++) {
+            toggles[index].setChecked(enabled && prefs.getBoolean(keys[index], true));
+        }
+        options.setAlpha(enabled ? 1f : 0.45f);
+        setAppearanceEnabled(options, enabled);
+    }
+
+    private static void setAppearanceEnabled(View view, boolean enabled) {
+        view.setEnabled(enabled);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                setAppearanceEnabled(group.getChildAt(index), enabled);
+            }
+        }
     }
 }

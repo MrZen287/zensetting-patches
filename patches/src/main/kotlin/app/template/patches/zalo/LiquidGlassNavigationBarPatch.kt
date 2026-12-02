@@ -167,24 +167,16 @@ val liquidGlassNavigationBarPatch = bytecodePatch(
             val call = setText.getInstruction<FiveRegisterInstruction>()
             val value = badgeText.getInstruction<OneRegisterInstruction>().registerA
             check(call.registerCount == 2 && call.registerD == value)
-            fingerprint.method.replaceInstruction(badgeText.index, "const/4 v$value, 0x4")
             fingerprint.method.replaceInstruction(setText.index,
-                "invoke-virtual {v${call.registerC}, v$value}, Landroid/view/View;->setVisibility(I)V")
+                "invoke-static {v${call.registerC}, v$value}, $LIQUID_GLASS_NAV->showDiscoveryBadge(Landroid/widget/TextView;Ljava/lang/CharSequence;)V")
         }
 
         check(DockOrderFingerprint.matchAll(1..1).size == 1)
         DockOrderFingerprint.let { fingerprint ->
-            val first = fingerprint.instructionMatches[1]
             val second = fingerprint.instructionMatches[3]
-            val messageAdd = first.getInstruction<FiveRegisterInstruction>()
-            val contactsAdd = second.getInstruction<FiveRegisterInstruction>()
-            val list = messageAdd.registerC
-            fingerprint.method.replaceInstruction(second.index,
-                "invoke-virtual {v$list, v${messageAdd.registerD}}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z")
-            fingerprint.method.replaceInstruction(first.index,
-                "nop")
-            fingerprint.method.addInstruction(second.index,
-                "invoke-virtual {v$list, v${contactsAdd.registerD}}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z")
+            val list = second.getInstruction<FiveRegisterInstruction>().registerC
+            fingerprint.method.addInstruction(second.index + 1,
+                "invoke-static {v$list}, $LIQUID_GLASS_NAV->orderDockTabs(Ljava/util/ArrayList;)V")
         }
 
         // 1. Pager height: before the pager's makeMeasureSpec(height, EXACTLY), let the extension

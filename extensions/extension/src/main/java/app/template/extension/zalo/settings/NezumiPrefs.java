@@ -42,6 +42,10 @@ public final class NezumiPrefs {
     /** Cache of the selected launcher icon key (original, nature, glitch, pixel, custom); the enabled alias is the source of truth. */
     public static final String APP_ICON = "app_icon";
     /** Liquid glass navigation bar; default on. Read when the main screen is created (the Activity is recreated on change). */
+    public static final String LIQUID_GLASS_ENABLED = "liquid_glass_enabled";
+    public static final String STOCK_APPEARANCE = "stock_appearance";
+    public static final String SOFT_BLUR = "soft_blur";
+    public static final String LIQUID_GLASS_MESSAGES = "liquid_glass_messages";
     public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
     public static final String LIQUID_GLASS_CHAT = "liquid_glass_chat";
     public static final String LIQUID_GLASS_TABS = "liquid_glass_tabs";
@@ -80,11 +84,35 @@ public final class NezumiPrefs {
     }
 
     /** Reads a boolean option; a missing context means the option is treated as off. */
+    public static boolean stockAppearance(Context context) {
+        return bool(context, STOCK_APPEARANCE, false);
+    }
+
+    public static boolean stockAppearance() {
+        return stockAppearance(app.template.extension.zalo.shared.ZaloEnv.appContext(
+            app.template.extension.zalo.buglog.Patch.LIQUID_GLASS_NAVIGATION_BAR));
+    }
+
     public static boolean glassEnabled(Context context, String key) {
-        return bool(context, key, bool(context, LIQUID_GLASS_NAV, true));
+        return !stockAppearance(context) && bool(context, LIQUID_GLASS_ENABLED, false) && !softBlur(context)
+            && bool(context, key, true);
+    }
+
+    public static boolean softBlur(Context context) {
+        return !stockAppearance(context) && bool(context, SOFT_BLUR, true);
+    }
+
+    public static boolean surfaceEffect(Context context, String key) {
+        return softBlur(context) || glassEnabled(context, key);
+    }
+
+    private static boolean ofStockAppearance(Context context) {
+        return context != null && of(context).getBoolean(STOCK_APPEARANCE, false);
     }
 
     public static boolean bool(Context context, String key, boolean fallback) {
+        if ((key.equals(RICH_TEXT) || key.equals(TRUE_BLACK_CALL_SCREEN) || key.equals(HIDE_DISCOVERY))
+                && ofStockAppearance(context)) return false;
         switch (key) {
             case REACTION:
             case BYPASS_CONVERSATION_PROTECTION:

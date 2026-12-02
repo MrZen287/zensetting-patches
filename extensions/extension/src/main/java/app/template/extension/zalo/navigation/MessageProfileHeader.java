@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 
 import app.template.extension.zalo.ui.ZaloUi;
+import app.template.extension.zalo.settings.NezumiPrefs;
 
 final class MessageProfileHeader {
     final View searchButton;
@@ -43,6 +44,9 @@ final class MessageProfileHeader {
     private final int buttonIndex;
     private final boolean searchClickable;
     private boolean compact;
+    private boolean blueHeader;
+    private View blurHeader;
+    private android.graphics.drawable.Drawable originalHeaderBackground;
     private long nextRefresh;
     private String avatarUrl;
 
@@ -114,7 +118,11 @@ final class MessageProfileHeader {
                 }
             }
             if (messages) {
-                int color = ZaloUi.isDarkMode(search.getContext()) ? 0xFFF3F7FD : Color.BLACK;
+                boolean dark = ZaloUi.isDarkMode(search.getContext());
+                boolean blur = blurHeader != null && !dark;
+                int color = dark || blur ? 0xFFFFFFFF : Color.BLACK;
+                int shadow = blur ? 0xC0000000 : 0x40000000;
+                if (name.getShadowColor() != shadow) name.setShadowLayer(size(2), 0f, size(1), shadow);
                 if (name.getCurrentTextColor() != color) name.setTextColor(color);
             }
             setCompact(messages);
@@ -122,7 +130,27 @@ final class MessageProfileHeader {
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
             setCompact(false);
         }
+        updateHeaderBackground(blurHeader != null && compact && NezumiPrefs.softBlur(search.getContext())
+            && !ZaloUi.isDarkMode(search.getContext()));
         return compact;
+    }
+
+    void setBlurHeader(View header) {
+        blurHeader = header;
+    }
+
+    private void updateHeaderBackground(boolean enabled) {
+        if (blueHeader == enabled) return;
+        blueHeader = enabled;
+        if (enabled) {
+            originalHeaderBackground = actionBar.getBackground();
+            actionBar.setBackground(null);
+            blurHeader.setVisibility(View.VISIBLE);
+        } else {
+            blurHeader.setVisibility(View.GONE);
+            actionBar.setBackground(originalHeaderBackground);
+            originalHeaderBackground = null;
+        }
     }
 
     private void setCompact(boolean enabled) {

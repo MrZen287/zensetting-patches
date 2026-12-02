@@ -106,6 +106,7 @@ public class LiquidGlassView extends FrameLayout {
     private float specStrength = 1f;
     private boolean adaptiveLens = true;
     private boolean lensHairline;
+    private boolean blurOnly;
     private OnTouchListener touchObserver;
     /** Straight-alpha ARGB over the glass on API 31+. */
     private int glassTint = 0x24FFFFFF;
@@ -211,6 +212,11 @@ public class LiquidGlassView extends FrameLayout {
     }
 
     /** Also strokes the hairline over the lens; on light backgrounds the white rim alone vanishes. */
+    public void setBlurOnly(boolean enabled) {
+        blurOnly = enabled;
+        invalidate();
+    }
+
     public void setLensHairline(boolean enabled) {
         lensHairline = enabled;
         invalidate();
@@ -322,7 +328,7 @@ public class LiquidGlassView extends FrameLayout {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (getWidth() <= 0 || getHeight() <= 0) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && tryDrawLens(canvas)) {
+        if (!blurOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && tryDrawLens(canvas)) {
             if (lensHairline) drawHairline(canvas);
             return;
         }

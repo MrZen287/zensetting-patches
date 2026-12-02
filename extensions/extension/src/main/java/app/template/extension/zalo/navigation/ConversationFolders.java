@@ -81,7 +81,7 @@ public final class ConversationFolders {
             if (!(container.getLayoutParams() instanceof LinearLayout.LayoutParams)) return;
             Context context = bar.getContext();
             app.template.extension.zalo.settings.NezumiSettings.attachConversationFolders(bar, bar);
-            enabledForProcess = startupEnabled(context);
+            enabledForProcess = !app.template.extension.zalo.settings.NezumiPrefs.stockAppearance(context) && startupEnabled(context);
             if (!enabledForProcess) return;
             SharedPreferences prefs = prefs(context);
             HorizontalScrollView scroller = new HorizontalScrollView(context);
@@ -144,7 +144,7 @@ public final class ConversationFolders {
             ACTIVE.put(screen, ALL);
             populateTabs(context, screen, prefs, tabs);
             View tabSurface = tabBar;
-            if (app.template.extension.zalo.settings.NezumiPrefs.glassEnabled(context, app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS)) {
+            if (app.template.extension.zalo.settings.NezumiPrefs.surfaceEffect(context, app.template.extension.zalo.settings.NezumiPrefs.LIQUID_GLASS_TABS)) {
                 TabDockGlass glass = new TabDockGlass(context);
                 allPlacement.setMarginStart(dp(context, 8));
                 strip.setBackground(null);
@@ -321,6 +321,7 @@ public final class ConversationFolders {
                 // The preview starts below the header, so it does not need the live list header inset.
                 incoming.setPadding(source.getPaddingLeft(), 0,
                     source.getPaddingRight(), source.getPaddingBottom());
+                ((ViewGroup) incoming).setClipToPadding(((ViewGroup) source).getClipToPadding());
                 incoming.setElevation(0f);
                 incoming.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
 
@@ -1556,7 +1557,14 @@ public final class ConversationFolders {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT);
                 return;
             }
-            setBackground(frostedGlass(context, color, selected, dark, key == ALL && !liquid));
+            if (app.template.extension.zalo.settings.NezumiPrefs.softBlur(context)) {
+                android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
+                fill.setColor(selected ? (dark ? 0xB0008BFF : 0xFFB5DCFF) : (dark ? 0x38425162 : 0x160053A3));
+                fill.setCornerRadius(dp(context, 16));
+                setBackground(fill);
+            } else {
+                setBackground(frostedGlass(context, color, selected, dark, key == ALL && !liquid));
+            }
         }
 
         void setUnread(int unread) {

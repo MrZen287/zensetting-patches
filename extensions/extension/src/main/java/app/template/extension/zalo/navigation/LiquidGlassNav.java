@@ -86,6 +86,12 @@ public final class LiquidGlassNav {
     private static void applyHeaderLook(LiquidGlassView header, GlassConfig config) {
         boolean dark = ZaloUi.isDarkMode(header.getContext());
         applyLook(header, header.getContext(), config, dark);
+        if (NezumiPrefs.softBlur(header.getContext())) {
+            if ((!dark && "zen_chat_title_glass".equals(header.getTag())) || "zen_chat_editor_blur".equals(header.getTag())) {
+                applyBlueBlurTint(header);
+            }
+            return;
+        }
         header.setLensHairline(true);
         header.setBackdropBaseColor(dark ? 0xFF202124 : 0xFFFFFFFF);
         if ("zen_search_glass".equals(header.getTag())) {
@@ -127,6 +133,10 @@ public final class LiquidGlassNav {
             }
         }
         if (actionBar == null) return;
+        if (NezumiPrefs.softBlur(search.getContext())) {
+            installBlurProfile(frame, actionBar, search);
+            return;
+        }
         if (actionBar.findViewWithTag("zen_search_glass") != null) {
             applySearchStatusBar(actionBar);
             return;
@@ -193,6 +203,28 @@ public final class LiquidGlassNav {
                 ViewTreeObserver observer = view.getViewTreeObserver();
                 if (observer.isAlive()) observer.removeOnPreDrawListener(statusSync);
             }
+        });
+    }
+
+    private static void installBlurProfile(ViewGroup frame, ViewGroup actionBar, View search) {
+        View pager = directChild(frame, id(frame, "pager"));
+        MessageProfileHeader profile = MessageProfileHeader.create(search,
+            actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager, actionBar,
+            id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"));
+        if (profile == null) return;
+        LiquidGlassView backdrop = new LiquidGlassView(search.getContext());
+        backdrop.setBackdropSource(pager);
+        backdrop.setSampleBelowSource(true);
+        backdrop.setDynamicBackground(true);
+        backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        applySoftBlur(backdrop, false);
+        applyBlueBlurTint(backdrop);
+        backdrop.setVisibility(View.GONE);
+        actionBar.addView(backdrop, 0, new FrameLayout.LayoutParams(-1, -1));
+        profile.setBlurHeader(backdrop);
+        search.getViewTreeObserver().addOnPreDrawListener(() -> {
+            profile.update();
+            return true;
         });
     }
 
@@ -478,6 +510,11 @@ public final class LiquidGlassNav {
 
     /** Blur, lens, saturation, press effect and tint from {@code config}; same for the real bar and the preview. */
     static void applyLook(LiquidGlassView view, Context themed, GlassConfig config, boolean dark) {
+        if (NezumiPrefs.softBlur(themed)) {
+            applySoftBlur(view, dark);
+            return;
+        }
+        view.setBlurOnly(false);
         view.setPressEffect(config.press);
         // A clear lens: light blur so the content behind stays legible while it bends at the rim.
         view.setAdaptiveLens(false);
@@ -491,7 +528,33 @@ public final class LiquidGlassNav {
      * Light theme: a white pill over white content needs an edge and a soft shadow to read as a
      * separate layer (the lens rim highlight is white too).
      */
+    private static void applyDockLook(LiquidGlassView view, Context context, GlassConfig config, boolean dark) {
+        applyLook(view, context, config, dark);
+        if (NezumiPrefs.softBlur(context)) {
+            applyBlueBlurTint(view);
+        }
+    }
+
+    private static void applyBlueBlurTint(LiquidGlassView view) {
+        view.setTints(0xCB008BFF, 0xFF008BFF, Color.TRANSPARENT);
+    }
+
+    static void applySoftBlur(LiquidGlassView view, boolean dark) {
+        view.setBlurOnly(true);
+        view.setPressEffect(false);
+        view.setAdaptiveLens(false);
+        view.setLensHairline(false);
+        view.setForeground(null);
+        view.setBlurRadius(dpf(view, 3f));
+        view.setLens(0f, 0f, LENS_FALLOFF, 0f);
+        view.setSaturation(100f);
+        view.setSpecular(0f);
+        view.setTints(dark ? 0x80202429 : 0x80FFFFFF,
+            dark ? 0xF0202429 : 0xF0FFFFFF, Color.TRANSPARENT);
+    }
+
     static void applyThemeEdge(LiquidGlassView view, boolean dark) {
+        if (NezumiPrefs.softBlur(view.getContext())) return;
         if (dark) return;
         view.setLensHairline(true);
         view.setElevation(dp(view, LIGHT_ELEVATION_DP));
@@ -502,6 +565,15 @@ public final class LiquidGlassNav {
     }
 
     // ==================== hooks ====================
+
+    public static void orderDockTabs(ArrayList<?> tabs) {
+        if (!NezumiPrefs.stockAppearance()) java.util.Collections.swap(tabs, tabs.size() - 2, tabs.size() - 1);
+    }
+
+    public static void showDiscoveryBadge(android.widget.TextView badge, CharSequence text) {
+        if (NezumiPrefs.stockAppearance(badge.getContext())) badge.setText(text);
+        else badge.setVisibility(View.INVISIBLE);
+    }
 
     private static void selectInitialMessages(View pager) {
         try {
@@ -527,18 +599,22 @@ public final class LiquidGlassNav {
                 NezumiLog.w(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "tab bar or pager not found, keeping the original bar");
                 return;
             }
+            if (NezumiPrefs.stockAppearance(root.getContext())) return;
             selectInitialMessages(pager);
-            if (!NezumiPrefs.bool(root.getContext(), NezumiPrefs.LIQUID_GLASS_NAV, true)) return;
-            Screen screen = new Screen(frame, tab, pager);
-            screen.install();
-            SCREENS.put(root, screen);
-            frame.post(() -> {
-                try {
-                    installSearchGlass(frame);
-                } catch (RuntimeException | LinkageError failure) {
-                    NezumiLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "search glass setup failed", failure);
-                }
-            });
+            if (NezumiPrefs.surfaceEffect(root.getContext(), NezumiPrefs.LIQUID_GLASS_NAV)) {
+                Screen screen = new Screen(frame, tab, pager);
+                screen.install();
+                SCREENS.put(root, screen);
+            }
+            if (NezumiPrefs.surfaceEffect(root.getContext(), NezumiPrefs.LIQUID_GLASS_MESSAGES)) {
+                frame.post(() -> {
+                    try {
+                        installSearchGlass(frame);
+                    } catch (RuntimeException | LinkageError failure) {
+                        NezumiLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "search setup failed", failure);
+                    }
+                });
+            }
         } catch (RuntimeException | LinkageError failure) {
             NezumiLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "wrap failed, keeping the original bar", failure);
         }
@@ -620,7 +696,7 @@ public final class LiquidGlassNav {
             view.setDynamicBackground(true);
             boolean dark = ZaloUi.isDarkMode(tab.getContext());
             GlassConfig config = GlassConfig.fromPrefs(context);
-            applyLook(view, tab.getContext(), config, dark);
+            applyDockLook(view, tab.getContext(), config, dark);
             applyThemeEdge(view, dark);
 
             FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(
@@ -682,7 +758,7 @@ public final class LiquidGlassNav {
         /** Live update from the customize dialog. */
         void applyConfig(GlassConfig config) {
             if (glass == null) return;
-            applyLook(glass, tab.getContext(), config, ZaloUi.isDarkMode(tab.getContext()));
+            applyDockLook(glass, tab.getContext(), config, ZaloUi.isDarkMode(tab.getContext()));
             if (indicator != null) indicator.applyConfig(config);
         }
 

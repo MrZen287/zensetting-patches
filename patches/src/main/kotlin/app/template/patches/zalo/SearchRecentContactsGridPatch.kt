@@ -54,8 +54,8 @@ val searchRecentContactsGridPatch = bytecodePatch(
         check(returns.isNotEmpty())
         for (index in returns.asReversed()) {
             val register = (storageCode[index] as OneRegisterInstruction).registerA
-            storageLimit.replaceInstruction(index, "const/16 v$register, 0x14")
-            storageLimit.addInstructions(index + 1, "return v$register")
+            storageLimit.replaceInstruction(index, "invoke-static/range {v$register .. v$register}, $GRID->contactLimit(I)I")
+            storageLimit.addInstructions(index + 1, "move-result v$register\nreturn v$register")
         }
 
         val displayLimit = RecentContactsDisplayLimit.matchAll(1..1).single().method
@@ -71,10 +71,12 @@ val searchRecentContactsGridPatch = bytecodePatch(
         val items = (displayCode[take] as FiveRegisterInstruction).registerC
         val result = (displayCode[take + 1] as OneRegisterInstruction).registerA
         check(displayCode[take + 1].opcode == Opcode.MOVE_RESULT_OBJECT)
-        displayLimit.replaceInstruction(take, "const/16 v$count, 0x14")
-        displayLimit.replaceInstruction(take + 1,
-            "invoke-static {v$items, v$count}, Lr75;->T0(Ljava/lang/Iterable;I)Ljava/util/List;")
-        displayLimit.addInstructions(take + 2, "move-result-object v$result")
+        displayLimit.replaceInstruction(take, "invoke-static/range {v$count .. v$count}, $GRID->contactLimit(I)I")
+        displayLimit.replaceInstruction(take + 1, "move-result v$count")
+        displayLimit.addInstructions(take + 2, """
+            invoke-static {v$items, v$count}, Lr75;->T0(Ljava/lang/Iterable;I)Ljava/util/List;
+            move-result-object v$result
+        """.trimIndent())
         val section = RecentContactSection.matchAll(1..1).single().method
         val setup = checkNotNull(section.implementation).instructions.toList()
         val decoration = setup.indices.single {

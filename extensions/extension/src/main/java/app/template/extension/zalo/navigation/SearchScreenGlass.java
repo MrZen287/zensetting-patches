@@ -13,7 +13,7 @@ public final class SearchScreenGlass {
     private SearchScreenGlass() {}
 
     public static void attach(View root) {
-        if (root == null || !NezumiPrefs.glassEnabled(root.getContext(), NezumiPrefs.LIQUID_GLASS_CHAT)) return;
+        if (root == null || !NezumiPrefs.glassEnabled(root.getContext(), NezumiPrefs.LIQUID_GLASS_MESSAGES)) return;
         View header = ChatScreenGlass.find(root, "zds_action_bar");
         View legacy = ChatScreenGlass.find(root, "search_content");
         boolean v3 = legacy == null;

@@ -18,6 +18,10 @@ public final class SearchRecentContactsGrid {
     public static void install(View recycler, Object decoration, Object adapter) {
         ClassLoader loader = recycler.getClass().getClassLoader();
         try {
+            if (app.template.extension.zalo.settings.NezumiPrefs.stockAppearance(recycler.getContext())) {
+                restoreDecoration(recycler, decoration, loader);
+                return;
+            }
             Class<?> managerType = Class.forName("androidx.recyclerview.widget.k", false, loader);
             Class<?> gridType = Class.forName("androidx.recyclerview.widget.GridLayoutManager", false, loader);
             Object grid = gridType.getConstructor(int.class, int.class).newInstance(COLUMNS, 1);
@@ -27,14 +31,23 @@ public final class SearchRecentContactsGrid {
             recycler.setOverScrollMode(View.OVER_SCROLL_NEVER);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             try {
-                Class<?> decorationType = Class.forName("androidx.recyclerview.widget.h", false, loader);
-                recycler.getClass().getMethod("C", decorationType).invoke(recycler, decoration);
+                restoreDecoration(recycler, decoration, loader);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
         }
     }
 
+    private static void restoreDecoration(View recycler, Object decoration, ClassLoader loader)
+            throws ReflectiveOperationException {
+        Class<?> decorationType = Class.forName("androidx.recyclerview.widget.h", false, loader);
+        recycler.getClass().getMethod("C", decorationType).invoke(recycler, decoration);
+    }
+
+    public static int contactLimit(int original) {
+        return app.template.extension.zalo.settings.NezumiPrefs.stockAppearance() ? original : MAX_CONTACTS;
+    }
+
     public static List<?> firstTwenty(List<?> contacts) {
-        return contacts.size() <= MAX_CONTACTS ? contacts : new ArrayList<>(contacts.subList(0, MAX_CONTACTS));
+        return app.template.extension.zalo.settings.NezumiPrefs.stockAppearance() || contacts.size() <= MAX_CONTACTS ? contacts : new ArrayList<>(contacts.subList(0, MAX_CONTACTS));
     }
 
     public static void fitTile(Object adapter, View tile) {
