@@ -38,6 +38,15 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private final int[] tabLocation = new int[2];
     private final int[] iconLocation = new int[2];
     private final int[] hostLocation = new int[2];
+    static final int UNREAD_COLOR = 0xFFFF454F;
+    static final int UNREAD_DIAMETER_DP = 18;
+    static final int UNREAD_TEXT_DP = 10;
+
+    static float unreadPulse() {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return .55f;
+        float phase = (SystemClock.uptimeMillis() % 2250L) / 2250f;
+        return .5f - .5f * (float) Math.cos(phase * Math.PI * 2);
+    }
     private android.graphics.drawable.GradientDrawable unreadBadgeFill;
     private java.lang.reflect.Field dockLabel;
     private java.lang.reflect.Field dockIconGroup;
@@ -236,7 +245,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         if (row == null || pill.getVisibility() != View.VISIBLE || host.getHeight() <= 0) return;
         int count = row.getChildCount();
         if (count == 0) return;
-        if (blurMode) updateBlurIcons(row);
+        updateDockIcons(row);
 
         float slotWidth = row.getWidth() / (float) count;
         boolean compactMotion = blurMode || dragging || lift > 0.01f;
@@ -364,11 +373,11 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                     if (target >= 0 && row.getChildAt(target).performClick()) {
                         releaseTab = target;
                         releaseStarted = SystemClock.uptimeMillis();
-                        host.sparkle();
+                        if (!blurMode) host.sparkle();
                     }
                 }
                 if (touching && !dragging && tabAt(row, event.getX()) == downTab) {
-                    host.sparkle();
+                    if (!blurMode) host.sparkle();
                     if (blurMode && downTab >= 0 && downTab < row.getChildCount()) {
                         int target = downTab;
                         handled = true;
@@ -390,7 +399,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         return handled;
     }
 
-    private void updateBlurIcons(LinearLayout row) {
+    private void updateDockIcons(LinearLayout row) {
         int inactiveColor = app.template.extension.zalo.ui.ZaloUi.isDarkMode(pill.getContext())
             ? android.graphics.Color.WHITE : android.graphics.Color.BLACK;
         int messages = resourceId("maintab_message");
@@ -413,7 +422,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 View iconGroup = (View) dockIconGroup.get(tab);
                 ((ViewGroup) tab).setClipChildren(false);
                 View icon = tab.findViewById(iconId);
-                if (icon instanceof android.widget.ImageView) {
+                if (blurMode && icon instanceof android.widget.ImageView) {
                     android.widget.ImageView inactive = (android.widget.ImageView) icon;
                     android.content.res.ColorStateList tint = inactive.getImageTintList();
                     if (tint == null || tint.getDefaultColor() != inactiveColor) {
@@ -423,7 +432,8 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 if (icon != null && icon.getHeight() > 0 && tab.getHeight() > 0) {
                     tab.getLocationInWindow(tabLocation);
                     icon.getLocationInWindow(iconLocation);
-                    float slotCenter = rowLeft + (index + .5f) * row.getWidth() / row.getChildCount();
+                    float slotCenter = blurMode ? rowLeft + (index + .5f) * row.getWidth() / row.getChildCount()
+                        : tabLocation[0] + tab.getWidth() / 2f;
                     float currentCenter = iconLocation[0] + icon.getWidth() / 2f;
                     float horizontalOffset = slotCenter - currentCenter + iconGroup.getTranslationX();
                     if (Math.abs(horizontalOffset - iconGroup.getTranslationX()) >= 1f) {
@@ -448,13 +458,30 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
             int left = unreadBadge.getPaddingLeft(), top = unreadBadge.getPaddingTop();
             int right = unreadBadge.getPaddingRight(), bottom = unreadBadge.getPaddingBottom();
             unreadBadgeFill = new android.graphics.drawable.GradientDrawable();
-            unreadBadgeFill.setColor(0xFFFF454F);
-            unreadBadgeFill.setCornerRadius(LiquidGlassNav.dpf(pill, 24f));
+            unreadBadgeFill.setColor(UNREAD_COLOR);
+            if (blurMode) unreadBadgeFill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            else unreadBadgeFill.setCornerRadius(LiquidGlassNav.dpf(pill, 24f));
             unreadBadge.setBackground(unreadBadgeFill);
             unreadBadge.setPadding(left, top, right, bottom);
         }
         host.getLocationInWindow(hostLocation);
         unreadBadge.getLocationInWindow(iconLocation);
+        android.view.ViewGroup.LayoutParams badgeSize = unreadBadge.getLayoutParams();
+        int diameter = Math.round(LiquidGlassNav.dpf(pill, UNREAD_DIAMETER_DP));
+        if (blurMode && badgeSize != null && (badgeSize.width != diameter || badgeSize.height != diameter)) {
+            badgeSize.width = badgeSize.height = diameter;
+            unreadBadge.setLayoutParams(badgeSize);
+        }
+        if (blurMode && unreadBadge instanceof android.widget.TextView) {
+            android.widget.TextView badge = (android.widget.TextView) unreadBadge;
+            float textSize = LiquidGlassNav.dpf(pill, UNREAD_TEXT_DP);
+            if (badge.getTextSize() != textSize) {
+                badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize);
+                badge.setGravity(android.view.Gravity.CENTER);
+                badge.setIncludeFontPadding(false);
+                badge.setPadding(0, 0, 0, 0);
+            }
+        }
         host.setUnreadGlow(iconLocation[0] - hostLocation[0] + unreadBadge.getWidth() / 2f,
             iconLocation[1] - hostLocation[1] + unreadBadge.getHeight() / 2f,
             Math.max(unreadBadge.getWidth(), unreadBadge.getHeight()) * 1.10f);
@@ -559,7 +586,6 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         private android.graphics.RadialGradient unreadGlow;
         private float glowX, glowY, glowRadius;
         private final android.graphics.Paint glowPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private long sparkleStart = -1;
 
         void setUnreadGlow(float x, float y, float radius) {
             if (x == glowX && y == glowY && radius == glowRadius) return;
@@ -571,6 +597,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 android.graphics.Shader.TileMode.CLAMP) : null;
             invalidate();
         }
+        private long sparkleStart = -1;
         private final android.graphics.Paint sparklePaint = new android.graphics.Paint(3);
         private final android.graphics.Path star = new android.graphics.Path();
 
@@ -585,8 +612,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
             if (unreadGlow != null) {
                 glowPaint.setShader(unreadGlow);
                 boolean animate = android.animation.ValueAnimator.areAnimatorsEnabled();
-                float phase = (SystemClock.uptimeMillis() % 2250L) / 2250f;
-                float pulse = animate ? 0.5f - 0.5f * (float) Math.cos(phase * Math.PI * 2) : 0.55f;
+                float pulse = unreadPulse();
                 float scale = 0.90f + 0.30f * pulse;
                 glowPaint.setAlpha(Math.round(34f + 221f * pulse));
                 int state = canvas.save();
