@@ -559,7 +559,10 @@ public final class LiquidGlassNav {
     // ==================== hooks ====================
 
     public static void orderDockTabs(ArrayList<?> tabs) {
-        if (!NezumiPrefs.stockAppearance()) java.util.Collections.swap(tabs, tabs.size() - 2, tabs.size() - 1);
+        Context context = app.template.extension.zalo.shared.ZaloEnv.appContext(Patch.LIQUID_GLASS_NAVIGATION_BAR);
+        if (context != null && tabs.size() >= 2 && NezumiPrefs.glassEnabled(context, NezumiPrefs.LIQUID_GLASS_NAV)) {
+            java.util.Collections.swap(tabs, tabs.size() - 2, tabs.size() - 1);
+        }
     }
 
     public static void showDiscoveryBadge(android.widget.TextView badge, CharSequence text) {
@@ -677,7 +680,7 @@ public final class LiquidGlassNav {
             // height_tab_main is exactly what onMeasure subtracts; the XML height is the same dimen.
             nativeBarHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
                 : params != null && params.height > 0 ? params.height : dp(frame, 52);
-            barHeight = nativeBarHeight + (NezumiPrefs.softBlur(frame.getContext()) ? dp(frame, 4) : 0);
+            barHeight = NezumiPrefs.softBlur(frame.getContext()) ? dp(frame, 52) : nativeBarHeight;
             sideMargin = dp(frame, SIDE_MARGIN_DP);
             bottomGap = dp(frame, BOTTOM_GAP_DP);
             actionDeleteId = id(frame, "action_delete");

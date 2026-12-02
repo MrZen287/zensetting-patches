@@ -28,6 +28,7 @@ final class MessageProfileHeader {
     private final View prompts;
     private final LinearLayout identity;
     private final View avatar;
+    private final HeaderAvatarGif.AvatarSlot avatarSlot;
     private final TextView name;
     private final View pager;
     private final ViewGroup actionBar;
@@ -49,9 +50,6 @@ final class MessageProfileHeader {
     private android.graphics.drawable.Drawable originalHeaderBackground;
     private long nextRefresh;
     private String avatarUrl;
-    private final android.content.SharedPreferences appearancePrefs;
-    private int shadowOpacity = -1;
-    private int shadowBlur = -1;
 
     static MessageProfileHeader create(View search, View button, View pager, ViewGroup actionBar, int qrId, int addId, Object mainTab) {
         if (!(search instanceof FrameLayout) || !(search.getParent() instanceof LinearLayout)
@@ -75,7 +73,6 @@ final class MessageProfileHeader {
         searchClickable = search.isClickable();
         prompts = search.getChildAt(0);
         Context context = search.getContext();
-        appearancePrefs = NezumiPrefs.of(context);
         ClassLoader loader = search.getClass().getClassLoader();
         Class<?> tabs = Class.forName("y5f", false, loader);
         tabModel = tabs.getMethod("h").invoke(null);
@@ -90,8 +87,13 @@ final class MessageProfileHeader {
         int avatarSize = size(44);
         avatarClass.getMethod("setSizeAvatar", int.class).invoke(avatar, avatarSize);
         name = new TextView(context);
-        avatar.setContentDescription("Mở trang cá nhân");
-        avatar.setOnClickListener(view -> openAccountPage(mainTab, loader, false));
+        avatarSlot = new HeaderAvatarGif.AvatarSlot(avatar, avatarSize);
+        avatarSlot.setContentDescription("Mở trang cá nhân. Nhấn giữ để đổi avatar GIF");
+        avatarSlot.setOnLongClickListener(view -> {
+            HeaderAvatarGif.showOptions(view, avatarSlot::refresh);
+            return true;
+        });
+        avatarSlot.setOnClickListener(view -> openAccountPage(mainTab, loader, false));
         name.setOnClickListener(view -> openAccountPage(mainTab, loader, true));
         name.setTextSize(19);
         name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -99,16 +101,8 @@ final class MessageProfileHeader {
         name.setEllipsize(TextUtils.TruncateAt.END);
         identity = new LinearLayout(context);
         identity.setGravity(Gravity.CENTER_VERTICAL);
-        identity.setClipChildren(false);
-        avatar.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View view, android.graphics.Outline outline) {
-                if (view.getWidth() <= 0 || view.getHeight() <= 0) return;
-                outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                outline.setAlpha(Math.max(0, shadowOpacity) / 100f);
-            }
-        });
         identity.setPadding(size(23.5f), 0, size(4), 0);
-        identity.addView(avatar, new LinearLayout.LayoutParams(avatarSize, avatarSize));
+        identity.addView(avatarSlot, new LinearLayout.LayoutParams(avatarSize, avatarSize));
         LinearLayout.LayoutParams namePlacement = new LinearLayout.LayoutParams(0, -2, 1);
         namePlacement.leftMargin = size(9);
         identity.addView(name, namePlacement);
@@ -192,6 +186,7 @@ final class MessageProfileHeader {
                 String url = profile == null ? null : (String) accountAvatar.get(profile);
                 messages = !TextUtils.isEmpty(title);
                 if (messages) {
+                    avatarSlot.refresh();
                     if (!TextUtils.equals(name.getText(), title)) name.setText(title);
                     if (!Objects.equals(avatarUrl, url)) {
                         bindAvatar.invoke(avatar, TextUtils.isEmpty(url) ? Collections.emptyList() : Collections.singletonList(url));
@@ -203,7 +198,6 @@ final class MessageProfileHeader {
                 boolean dark = ZaloUi.isDarkMode(search.getContext());
                 boolean solidHeader = solidBlueHeader;
                 int color = dark || solidHeader ? 0xFFFFFFFF : Color.BLACK;
-                updateIdentityShadow();
                 if (name.getCurrentTextColor() != color) name.setTextColor(color);
             }
             setCompact(messages);
@@ -217,21 +211,6 @@ final class MessageProfileHeader {
         updateHeaderBackground(solidBlueHeader && compact && NezumiPrefs.softBlur(search.getContext())
             && !ZaloUi.isDarkMode(search.getContext()));
         return compact;
-    }
-
-    private void updateIdentityShadow() {
-        int opacity = appearancePrefs.getBoolean(NezumiPrefs.PROFILE_HEADER_SHADOW, true)
-            ? Math.max(0, Math.min(100, appearancePrefs.getInt(NezumiPrefs.PROFILE_HEADER_SHADOW_OPACITY,
-                NezumiPrefs.PROFILE_SHADOW_DEFAULT_OPACITY))) : 0;
-        int blur = Math.max(1, Math.min(8, appearancePrefs.getInt(NezumiPrefs.PROFILE_HEADER_SHADOW_BLUR,
-            NezumiPrefs.PROFILE_SHADOW_DEFAULT_BLUR)));
-        if (opacity == shadowOpacity && blur == shadowBlur) return;
-        shadowOpacity = opacity;
-        shadowBlur = blur;
-        if (opacity == 0) name.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT);
-        else name.setShadowLayer(size(blur), 0f, size(1), Math.round(opacity * 255f / 100f) << 24);
-        avatar.setElevation(opacity == 0 ? 0f : size(blur * 1.5f));
-        avatar.invalidateOutline();
     }
 
     void useSolidBlueHeader() {

@@ -514,14 +514,15 @@ public final class ZaloUi {
         page.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout screen = new LinearLayout(context);
         screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(headerColor(context, darkMode));
+        int header = headerColor(context, darkMode);
+        screen.setBackgroundColor(header);
         screen.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(0, insets.getSystemWindowInsetTop(), 0, 0);
             return insets;
         });
         LinearLayout bar = new LinearLayout(context);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(headerColor(context, darkMode));
+        bar.setBackgroundColor(header);
         ImageView back = new ImageView(context);
         int backId = context.getResources().getIdentifier(
             "zds_ic_arrow_left_line_24", "drawable", context.getPackageName());
@@ -530,6 +531,7 @@ public final class ZaloUi {
             back.setImageDrawable(new LineIcon(0xFFFFFFFF, 1));
             back.setRotation(180f);
         }
+        back.setBackgroundColor(header);
         back.setImageTintList(ColorStateList.valueOf(0xFFFFFFFF));
         back.setScaleType(ImageView.ScaleType.CENTER);
         back.setPadding(dp(context, 16), 0, dp(context, 16), 0);

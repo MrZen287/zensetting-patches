@@ -1,3 +1,13 @@
+## [2.0.43](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.43) (2026-12-02)
+
+- Tách giao diện thanh tab và dock giữa Blur nhẹ và Liquid Glass. Dock hiển thị icon căn giữa.
+- Đưa phễu sang trái ở cả hai giao diện, căn icon theo tab Tất cả và giữ kết quả lọc của Zalo.
+- Hiện nhãn màu trên hội thoại đã phân loại. Chạm lại tab đang chọn để đổi màu bằng bảng vạch màu.
+- Giữ avatar ở đầu tab Tin nhắn để chọn GIF cục bộ hoặc dùng lại avatar Zalo.
+- Đồng bộ nền nút quay lại trong Zen Setting và chỉnh dấu cộng cuối thanh tab.
+
+Hỗ trợ Zalo 26.11.01.
+
 ## [2.0.42](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.42) (2026-12-02)
 
 - Dock Blur giữ tâm icon cố định, căn vùng chạm theo từng icon và ẩn nhãn dưới icon. Vuốt trong dock dùng hiệu ứng kính di chuyển, co giãn nhẹ và giữ đích khi thả. Vuốt trong vùng nội dung Tin nhắn vẫn chuyển tab hội thoại khi bật Lướt thanh tab.
