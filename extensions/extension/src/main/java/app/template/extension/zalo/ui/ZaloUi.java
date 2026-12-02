@@ -101,9 +101,14 @@ public final class ZaloUi {
     private static int themeColor(Context context, int attribute, int fallback) {
         TypedValue color = new TypedValue();
         if (!context.getTheme().resolveAttribute(attribute, color, true)) return fallback;
+        if (color.type >= TypedValue.TYPE_FIRST_COLOR_INT && color.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+            return color.data;
+        }
+        if (color.resourceId == 0) return fallback;
         try {
-            return color.resourceId != 0
-                    ? context.getColorStateList(color.resourceId).getDefaultColor() : color.data;
+            if (!"color".equals(context.getResources().getResourceTypeName(color.resourceId))) return fallback;
+            android.content.res.ColorStateList colors = context.getColorStateList(color.resourceId);
+            return colors == null ? fallback : colors.getDefaultColor();
         } catch (RuntimeException failure) {
             NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "theme color unavailable, using fallback", failure);
             return fallback;
