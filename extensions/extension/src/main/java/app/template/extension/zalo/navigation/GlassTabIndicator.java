@@ -336,6 +336,8 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     }
 
     private void updateBlurIcons(LinearLayout row) {
+        int inactiveColor = app.template.extension.zalo.ui.ZaloUi.isDarkMode(pill.getContext())
+            ? android.graphics.Color.WHITE : android.graphics.Color.BLACK;
         int messages = resourceId("maintab_message");
         int badgeId = resourceId("numnotification");
         int iconId = resourceId("icon");
@@ -355,8 +357,8 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 if (icon instanceof android.widget.ImageView) {
                     android.widget.ImageView inactive = (android.widget.ImageView) icon;
                     android.content.res.ColorStateList tint = inactive.getImageTintList();
-                    if (tint == null || tint.getDefaultColor() != android.graphics.Color.WHITE) {
-                        inactive.setImageTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
+                    if (tint == null || tint.getDefaultColor() != inactiveColor) {
+                        inactive.setImageTintList(android.content.res.ColorStateList.valueOf(inactiveColor));
                     }
                 }
                 if (icon != null && icon.getHeight() > 0 && tab.getHeight() > 0) {
