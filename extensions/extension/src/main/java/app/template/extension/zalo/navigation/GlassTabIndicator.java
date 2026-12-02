@@ -205,11 +205,25 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     @Override
     public boolean onPreDraw() {
         try {
+            scaleSelectedIcons();
             step();
         } catch (RuntimeException ignored) {
             // Geometry is best effort; never break the window's draw.
         }
         return true;
+    }
+
+    private void scaleSelectedIcons() {
+        LinearLayout row = tabsRow(tabBar);
+        if (row == null) return;
+        int activeIconId = resourceId("iconActive");
+        if (activeIconId == 0) return;
+        for (int index = 0; index < row.getChildCount(); index++) {
+            View icon = row.getChildAt(index).findViewById(activeIconId);
+            if (icon == null || icon.getScaleX() == 1.25f) continue;
+            icon.setScaleX(1.25f);
+            icon.setScaleY(1.25f);
+        }
     }
 
     private void step() {

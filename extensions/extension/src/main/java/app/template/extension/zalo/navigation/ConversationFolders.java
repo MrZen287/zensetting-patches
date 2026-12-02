@@ -95,6 +95,9 @@ public final class ConversationFolders {
             });
             scroller.setFillViewport(true);
             scroller.setClipToPadding(true);
+            scroller.setClipChildren(true);
+            scroller.setOutlineProvider(android.view.ViewOutlineProvider.BOUNDS);
+            scroller.setClipToOutline(true);
             scroller.setHorizontalFadingEdgeEnabled(true);
             scroller.setFadingEdgeLength(dp(context, 14));
             scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -103,7 +106,7 @@ public final class ConversationFolders {
             tabs.setGravity(android.view.Gravity.CENTER_VERTICAL);
             tabs.setClipChildren(true);
             scroller.addView(tabs, new android.widget.FrameLayout.LayoutParams(-2, -1));
-            LinearLayout tabBar = new LinearLayout(context);
+            LinearLayout tabBar = new FolderTabBar(context, scroller);
             tabBar.setClipChildren(true);
             tabBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
             FolderTab all = new FolderTab(context);
@@ -169,8 +172,7 @@ public final class ConversationFolders {
                 : new LinearLayout.LayoutParams(0, dp(context, 36), 6);
             if (blur) {
                 strip.setPaddingRelative(0, strip.getPaddingTop(), 0, strip.getPaddingBottom());
-                tabBar.setClipChildren(false);
-                tabs.setClipChildren(false);
+
             }
             if (tabSurface instanceof TabDockGlass) {
                 dockPlacement.setMarginStart(dp(context, 8));
@@ -267,8 +269,9 @@ public final class ConversationFolders {
                 restingX = source.getTranslationX();
                 horizontal = false;
                 vertical = false;
-                tracking = source.isShown() && toolbar.isShown() && source.getGlobalVisibleRect(bounds)
-                    && bounds.contains((int) x, (int) y);
+                boolean onToolbar = toolbar.getGlobalVisibleRect(bounds) && bounds.contains((int) x, (int) y);
+                tracking = !onToolbar && source.isShown() && toolbar.isShown()
+                    && source.getGlobalVisibleRect(bounds) && bounds.contains((int) x, (int) y);
             }
             if (!tracking) return -1;
             float dx = event.getRawX() - x;
@@ -520,6 +523,68 @@ public final class ConversationFolders {
             return null;
         }
     }
+    private static final class FolderTabBar extends LinearLayout {
+        private final HorizontalScrollView scroller;
+        private final int touchSlop;
+        private boolean tracking, dragging;
+        private float downX, downY;
+        private int startScroll;
+
+        FolderTabBar(Context context, HorizontalScrollView scroller) {
+            super(context);
+            this.scroller = scroller;
+            touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
+        }
+
+        @Override public boolean dispatchTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                downX = event.getX();
+                downY = event.getY();
+                startScroll = scroller.getScrollX();
+                tracking = true;
+                dragging = false;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            boolean handled = super.dispatchTouchEvent(event);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                tracking = false;
+                dragging = false;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+            }
+            return handled;
+        }
+
+        @Override public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+            if (!tracking) super.requestDisallowInterceptTouchEvent(disallowIntercept);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+            if (!tracking || event.getActionMasked() != MotionEvent.ACTION_MOVE) return super.onInterceptTouchEvent(event);
+            float dx = event.getX() - downX;
+            if (Math.abs(dx) <= touchSlop || Math.abs(dx) <= Math.abs(event.getY() - downY)) return false;
+            dragging = true;
+            scrollWithFinger(dx);
+            return true;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if (!tracking) return super.onTouchEvent(event);
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                float dx = event.getX() - downX;
+                if (dragging || (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(event.getY() - downY))) {
+                    dragging = true;
+                    scrollWithFinger(dx);
+                }
+            }
+            return true;
+        }
+
+        private void scrollWithFinger(float dx) {
+            scroller.scrollTo(startScroll - Math.round(dx), 0);
+        }
+    }
+
     private static void compactFilter(Object screen, LinearLayout strip) throws ReflectiveOperationException {
         View filter = (View) screen.getClass().getField("S1").get(screen);
         if (filter == null || !(filter.getParent() instanceof View)) return;
