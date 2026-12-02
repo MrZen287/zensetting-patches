@@ -37,7 +37,7 @@ private object RecentContactsDisplayLimit : Fingerprint(
 @Suppress("unused")
 val searchRecentContactsGridPatch = bytecodePatch(
     name = "Lưới liên hệ đã tìm",
-    description = "Hiển thị tối đa 20 liên hệ đã tìm trong Global Search V3 theo lưới 5 cột × 4 hàng, giữ thao tác mở liên hệ và sửa lịch sử.",
+    description = "Hiển thị tối đa 10 liên hệ đã tìm trong Global Search V3 theo lưới 5 cột × 2 hàng, giữ thao tác mở liên hệ và sửa lịch sử.",
     default = true,
 ) {
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
@@ -98,7 +98,7 @@ val searchRecentContactsGridPatch = bytecodePatch(
         }
         val list = (binds[submit] as FiveRegisterInstruction).registerD
         binding.replaceInstruction(submit,
-            "invoke-static {v$list}, $GRID->firstTwenty(Ljava/util/List;)Ljava/util/List;")
+            "invoke-static {v$list}, $GRID->firstTen(Ljava/util/List;)Ljava/util/List;")
         val original = binds[submit] as FiveRegisterInstruction
         binding.addInstructions(submit + 1, """
             move-result-object v$list

@@ -207,7 +207,7 @@ public final class NezumiSettingsPage {
         if (personal.isAttachedToWindow()) personal.getViewTreeObserver().addOnPreDrawListener(sync);
     }
 
-    private static final class GearStars extends View {
+    public static final class GearStars extends View {
         private static final float[] OFFSET = {-8f, 0f, 8f};
         private static final float[] HANG = {8f, 13f, 10f};
         private static final float[] SIZE = {4f, 5f, 3.8f};
@@ -218,13 +218,17 @@ public final class NezumiSettingsPage {
         private final int[] targetPosition = new int[2];
         private ViewGroup host;
 
-        GearStars(Context context, float density) {
+        public GearStars(Context context, float density) {
             super(context);
             this.density = density;
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
         void anchor(ViewGroup root, View target) {
+            anchor(root, target, 15f - target.getHeight() / (2f * density));
+        }
+
+        public void anchor(ViewGroup root, View target, float bottomOffsetDp) {
             if (host != root) {
                 detach();
                 root.getOverlay().add(this);
@@ -235,7 +239,7 @@ public final class NezumiSettingsPage {
             int width = Math.round(36 * density);
             int height = Math.round(28 * density);
             int left = targetPosition[0] - hostPosition[0] + target.getWidth() / 2 - Math.round(18 * density);
-            int top = targetPosition[1] - hostPosition[1] + target.getHeight() / 2 + Math.round(15 * density);
+            int top = targetPosition[1] - hostPosition[1] + target.getHeight() + Math.round(bottomOffsetDp * density);
             if (getLeft() != left || getTop() != top || getWidth() != width || getHeight() != height) {
                 measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
@@ -243,7 +247,7 @@ public final class NezumiSettingsPage {
             }
         }
 
-        void detach() {
+        public void detach() {
             if (host == null) return;
             host.getOverlay().remove(this);
             host = null;

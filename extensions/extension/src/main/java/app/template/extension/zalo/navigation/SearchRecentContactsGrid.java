@@ -10,7 +10,7 @@ import java.util.WeakHashMap;
 
 public final class SearchRecentContactsGrid {
     private static final int COLUMNS = 5;
-    private static final int MAX_CONTACTS = COLUMNS * 4;
+    private static final int MAX_CONTACTS = COLUMNS * 2;
     private static final WeakHashMap<Object, Boolean> GRID_ADAPTERS = new WeakHashMap<>();
 
     private SearchRecentContactsGrid() {}
@@ -46,7 +46,7 @@ public final class SearchRecentContactsGrid {
         return app.template.extension.zalo.settings.NezumiPrefs.stockAppearance() ? original : MAX_CONTACTS;
     }
 
-    public static List<?> firstTwenty(List<?> contacts) {
+    public static List<?> firstTen(List<?> contacts) {
         return app.template.extension.zalo.settings.NezumiPrefs.stockAppearance() || contacts.size() <= MAX_CONTACTS ? contacts : new ArrayList<>(contacts.subList(0, MAX_CONTACTS));
     }
 

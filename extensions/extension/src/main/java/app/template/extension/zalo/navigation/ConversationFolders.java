@@ -495,7 +495,7 @@ public final class ConversationFolders {
 
         private View adjacentTab(LinearLayout toolbar, LinearLayout strip, float dx) {
             List<View> ordered = new ArrayList<>();
-            ordered.add(toolbar.getChildAt(0));
+            ordered.add(toolbar.findViewWithTag(ALL));
             for (int i = 0; i < strip.getChildCount(); i++) {
                 View tab = strip.getChildAt(i);
                 if (tab.getVisibility() == View.VISIBLE) ordered.add(tab);
@@ -780,7 +780,7 @@ public final class ConversationFolders {
         for (int index = -1; index < tabs.getChildCount(); index++) {
             if (index == -1 && (!(tabs.getParent() instanceof View)
                     || !(((View) tabs.getParent()).getParent() instanceof LinearLayout))) continue;
-            Button tab = index == -1 ? (Button) ((LinearLayout) ((View) tabs.getParent()).getParent()).getChildAt(0)
+            Button tab = index == -1 ? (Button) ((LinearLayout) ((View) tabs.getParent()).getParent()).findViewWithTag(ALL)
                 : (Button) tabs.getChildAt(index);
             if (!(tab.getTag() instanceof Integer)) continue;
             int key = (Integer) tab.getTag();
@@ -1336,7 +1336,7 @@ public final class ConversationFolders {
     private static void applyUnreadCounts(HorizontalScrollView strip, int[] totals) {
         LinearLayout tabs = (LinearLayout) strip.getChildAt(0);
         LinearLayout bar = (LinearLayout) strip.getParent();
-        ((FolderTab) bar.getChildAt(0)).setUnread(totals[COUNT + 2]);
+        ((FolderTab) bar.findViewWithTag(ALL)).setUnread(totals[COUNT + 2]);
         for (int index = 0; index < tabs.getChildCount(); index++) {
             if (!(tabs.getChildAt(index) instanceof FolderTab)) continue;
             FolderTab tab = (FolderTab) tabs.getChildAt(index);
@@ -1559,7 +1559,8 @@ public final class ConversationFolders {
             }
             if (app.template.extension.zalo.settings.NezumiPrefs.softBlur(context)) {
                 android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
-                fill.setColor(selected ? (dark ? 0xB0008BFF : 0xFFB5DCFF) : (dark ? 0x38425162 : 0x160053A3));
+                int alpha = selected ? (dark ? 160 : 100) : (dark ? 78 : 46);
+                fill.setColor((alpha << 24) | (color & 0x00FFFFFF));
                 fill.setCornerRadius(dp(context, 16));
                 setBackground(fill);
             } else {
@@ -1660,7 +1661,8 @@ public final class ConversationFolders {
         android.graphics.drawable.Drawable mark = new android.graphics.drawable.Drawable() {
             final android.graphics.Paint paint = new android.graphics.Paint();
             @Override public void draw(android.graphics.Canvas canvas) {
-                paint.setColor((color & 0x00FFFFFF) | 0x11000000);
+                int alpha = app.template.extension.zalo.settings.NezumiPrefs.softBlur(row.getContext()) ? 0x1C : 0x11;
+                paint.setColor((color & 0x00FFFFFF) | (alpha << 24));
                 int state = canvas.save();
                 canvas.clipRect(0, 0, row.getWidth(), row.getHeight());
                 canvas.drawRect(0, 0, row.getWidth(), row.getHeight(), paint);

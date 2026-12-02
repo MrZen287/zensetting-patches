@@ -13,7 +13,7 @@ public final class ConversationGlass {
     private ConversationGlass() {}
 
     public static void attach(View popup) {
-        if (!NezumiPrefs.surfaceEffect(popup.getContext(), NezumiPrefs.LIQUID_GLASS_MESSAGES)) return;
+        if (!NezumiPrefs.glassEnabled(popup.getContext(), NezumiPrefs.LIQUID_GLASS_MESSAGES)) return;
         try {
             View content = (View) popup.getClass().getMethod("getMainPopupView").invoke(popup);
             if (content == null || !(content.getParent() instanceof FrameLayout)) return;
@@ -27,7 +27,6 @@ public final class ConversationGlass {
             glass.setPressEffect(false);
             glass.setTints(dark ? 0xDC15263B : 0xDEF7FAFF,
                 dark ? 0xFF172638 : 0xFFF7FAFF, dark ? 0x55FFFFFF : 0xDFFFFFFF);
-            if (NezumiPrefs.softBlur(popup.getContext())) LiquidGlassNav.applySoftBlur(glass, dark);
             glass.setBackdropBaseColor(dark ? 0xFF172638 : 0xFFF7FAFF);
             int index = parent.indexOfChild(content);
             ViewGroup.LayoutParams placement = content.getLayoutParams();

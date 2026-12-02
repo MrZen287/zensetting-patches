@@ -28,6 +28,9 @@ final class MessageProfileHeader {
     private final View prompts;
     private final LinearLayout identity;
     private final View avatar;
+    private final app.template.extension.zalo.settings.NezumiSettingsPage.GearStars avatarStars;
+    private final Runnable hideAvatarStars = this::hideStars;
+    private long avatarStarsUntil;
     private final TextView name;
     private final View pager;
     private final ViewGroup actionBar;
@@ -44,8 +47,8 @@ final class MessageProfileHeader {
     private final int buttonIndex;
     private final boolean searchClickable;
     private boolean compact;
-    private boolean blueHeader;
-    private View blurHeader;
+    private boolean solidHeaderVisible;
+    private boolean solidBlueHeader;
     private android.graphics.drawable.Drawable originalHeaderBackground;
     private long nextRefresh;
     private String avatarUrl;
@@ -92,7 +95,13 @@ final class MessageProfileHeader {
         identity = new LinearLayout(context);
         identity.setGravity(Gravity.CENTER_VERTICAL);
         identity.setPadding(size(10), 0, size(4), 0);
+        avatarStars = new app.template.extension.zalo.settings.NezumiSettingsPage.GearStars(
+            context, context.getResources().getDisplayMetrics().density);
         identity.addView(avatar, new LinearLayout.LayoutParams(size(34), size(34)));
+        avatar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {}
+            @Override public void onViewDetachedFromWindow(View view) { hideStars(); }
+        });
         LinearLayout.LayoutParams namePlacement = new LinearLayout.LayoutParams(0, -2, 1);
         namePlacement.leftMargin = size(9);
         identity.addView(name, namePlacement);
@@ -119,9 +128,9 @@ final class MessageProfileHeader {
             }
             if (messages) {
                 boolean dark = ZaloUi.isDarkMode(search.getContext());
-                boolean blur = blurHeader != null && !dark;
-                int color = dark || blur ? 0xFFFFFFFF : Color.BLACK;
-                int shadow = blur ? 0xC0000000 : 0x40000000;
+                boolean solidHeader = solidBlueHeader;
+                int color = dark || solidHeader ? 0xFFFFFFFF : Color.BLACK;
+                int shadow = solidHeader ? Color.TRANSPARENT : 0x40000000;
                 if (name.getShadowColor() != shadow) name.setShadowLayer(size(2), 0f, size(1), shadow);
                 if (name.getCurrentTextColor() != color) name.setTextColor(color);
             }
@@ -130,24 +139,40 @@ final class MessageProfileHeader {
         } catch (ReflectiveOperationException | RuntimeException unavailable) {
             setCompact(false);
         }
-        updateHeaderBackground(blurHeader != null && compact && NezumiPrefs.softBlur(search.getContext())
+        updateHeaderBackground(solidBlueHeader && compact && NezumiPrefs.softBlur(search.getContext())
             && !ZaloUi.isDarkMode(search.getContext()));
+        if (avatarStarsUntil > SystemClock.uptimeMillis() && compact && avatar.isShown() && avatar.getWidth() > 0
+                && search.getRootView() instanceof ViewGroup) {
+            avatarStars.anchor((ViewGroup) search.getRootView(), avatar, -1f);
+        } else {
+            avatarStars.detach();
+        }
         return compact;
     }
 
-    void setBlurHeader(View header) {
-        blurHeader = header;
+    void useSolidBlueHeader() {
+        solidBlueHeader = true;
+        avatar.setOnClickListener(view -> {
+            avatarStarsUntil = SystemClock.uptimeMillis() + 10_000L;
+            avatar.removeCallbacks(hideAvatarStars);
+            avatar.postDelayed(hideAvatarStars, 10_000L);
+            avatar.invalidate();
+        });
+    }
+
+    private void hideStars() {
+        avatarStarsUntil = 0L;
+        avatar.removeCallbacks(hideAvatarStars);
+        avatarStars.detach();
     }
 
     private void updateHeaderBackground(boolean enabled) {
-        if (blueHeader == enabled) return;
-        blueHeader = enabled;
+        if (solidHeaderVisible == enabled) return;
+        solidHeaderVisible = enabled;
         if (enabled) {
             originalHeaderBackground = actionBar.getBackground();
-            actionBar.setBackground(null);
-            blurHeader.setVisibility(View.VISIBLE);
+            actionBar.setBackgroundColor(0xFF008FF3);
         } else {
-            blurHeader.setVisibility(View.GONE);
             actionBar.setBackground(originalHeaderBackground);
             originalHeaderBackground = null;
         }

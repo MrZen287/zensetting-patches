@@ -86,12 +86,7 @@ public final class LiquidGlassNav {
     private static void applyHeaderLook(LiquidGlassView header, GlassConfig config) {
         boolean dark = ZaloUi.isDarkMode(header.getContext());
         applyLook(header, header.getContext(), config, dark);
-        if (NezumiPrefs.softBlur(header.getContext())) {
-            if ((!dark && "zen_chat_title_glass".equals(header.getTag())) || "zen_chat_editor_blur".equals(header.getTag())) {
-                applyBlueBlurTint(header);
-            }
-            return;
-        }
+        if (NezumiPrefs.softBlur(header.getContext())) return;
         header.setLensHairline(true);
         header.setBackdropBaseColor(dark ? 0xFF202124 : 0xFFFFFFFF);
         if ("zen_search_glass".equals(header.getTag())) {
@@ -212,16 +207,7 @@ public final class LiquidGlassNav {
             actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager, actionBar,
             id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"));
         if (profile == null) return;
-        LiquidGlassView backdrop = new LiquidGlassView(search.getContext());
-        backdrop.setBackdropSource(pager);
-        backdrop.setSampleBelowSource(true);
-        backdrop.setDynamicBackground(true);
-        backdrop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        applySoftBlur(backdrop, false);
-        applyBlueBlurTint(backdrop);
-        backdrop.setVisibility(View.GONE);
-        actionBar.addView(backdrop, 0, new FrameLayout.LayoutParams(-1, -1));
-        profile.setBlurHeader(backdrop);
+        profile.useSolidBlueHeader();
         search.getViewTreeObserver().addOnPreDrawListener(() -> {
             profile.update();
             return true;
@@ -531,12 +517,14 @@ public final class LiquidGlassNav {
     private static void applyDockLook(LiquidGlassView view, Context context, GlassConfig config, boolean dark) {
         applyLook(view, context, config, dark);
         if (NezumiPrefs.softBlur(context)) {
-            applyBlueBlurTint(view);
+            view.setTints(dark ? 0xE52A2D33 : 0xE8DFE3E8,
+                dark ? 0xFF2C2F35 : 0xFFE1E5EA, dark ? 0x66FFFFFF : 0x554A5665);
+            view.setElevation(dark ? 0f : dp(view, 5));
+            if (!dark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                view.setOutlineAmbientShadowColor(0x2D19283A);
+                view.setOutlineSpotShadowColor(0x5019283A);
+            }
         }
-    }
-
-    private static void applyBlueBlurTint(LiquidGlassView view) {
-        view.setTints(0xCB008BFF, 0xFF008BFF, Color.TRANSPARENT);
     }
 
     static void applySoftBlur(LiquidGlassView view, boolean dark) {
@@ -639,7 +627,7 @@ public final class LiquidGlassNav {
     public static int pagerHeight(View frame, int height) {
         Screen screen = SCREENS.get(frame);
         if (screen == null) return height;
-        return height + screen.barHeight + bottomSpacing(frame, screen.inset);
+        return height + screen.nativeBarHeight + bottomSpacing(frame, screen.inset);
     }
 
     // ==================== screen state ====================
@@ -648,6 +636,7 @@ public final class LiquidGlassNav {
         private final ViewGroup frame;
         private final View tab;
         private final View pager;
+        private final int nativeBarHeight;
         private final int barHeight;
         private final int sideMargin;
         private final int bottomGap;
@@ -673,8 +662,9 @@ public final class LiquidGlassNav {
             int dimen = res.getIdentifier("height_tab_main", "dimen", frame.getContext().getPackageName());
             ViewGroup.LayoutParams params = tab.getLayoutParams();
             // height_tab_main is exactly what onMeasure subtracts; the XML height is the same dimen.
-            barHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
+            nativeBarHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
                 : params != null && params.height > 0 ? params.height : dp(frame, 52);
+            barHeight = nativeBarHeight + (NezumiPrefs.softBlur(frame.getContext()) ? dp(frame, 4) : 0);
             sideMargin = dp(frame, SIDE_MARGIN_DP);
             bottomGap = dp(frame, BOTTOM_GAP_DP);
             actionDeleteId = id(frame, "action_delete");
@@ -785,8 +775,9 @@ public final class LiquidGlassNav {
 
         private int dockWidth() {
             int available = frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight();
+            float widthFraction = NezumiPrefs.softBlur(frame.getContext()) ? 0.75f : DOCK_WIDTH_FRACTION;
             return available > sideMargin * 2
-                ? Math.min(Math.round(available * DOCK_WIDTH_FRACTION), available - sideMargin * 2)
+                ? Math.min(Math.round(available * widthFraction), available - sideMargin * 2)
                 : ViewGroup.LayoutParams.MATCH_PARENT;
         }
 

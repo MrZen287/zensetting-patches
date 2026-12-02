@@ -1,3 +1,10 @@
+## [2.0.31](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.31) (2026-12-02)
+
+- Blur nhẹ bật mặc định. Có công tắc riêng để chọn Liquid Glass hoặc giao diện Zalo mặc định.
+- Đầu màn Tin nhắn có avatar, tên và cụm nút Tìm kiếm, QR và dấu cộng. Chạm avatar để hiện ba ngôi sao trong 10 giây.
+- Dock Blur gọn, có viền mỏng và nền nổi cho tab đang chọn. Huy hiệu Tin nhắn có quầng đỏ nháy nhẹ đến khi đọc hết.
+- Thanh phân loại giữ màu từng tab. Global Search V3 hiển thị tối đa 10 liên hệ gần đây.
+
 ## [2.0.30](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.30) (2026-12-02)
 
 - Đưa avatar và tên hồ sơ lên đầu màn Tin nhắn.
