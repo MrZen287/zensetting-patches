@@ -112,12 +112,12 @@ public final class LiquidGlassNav {
         return null;
     }
 
-    private static void installSearchGlass(ViewGroup frame, Object mainTab) {
+    private static void installSearchGlass(ViewGroup frame) {
         View search = findMainSearch(frame);
-        if (search != null) installSearchGlass(frame, search, mainTab);
+        if (search != null) installSearchGlass(frame, search);
     }
 
-    private static void installSearchGlass(ViewGroup frame, View search, Object mainTab) {
+    private static void installSearchGlass(ViewGroup frame, View search) {
         ViewGroup actionBar = null;
         for (android.view.ViewParent parent = search.getParent(); parent instanceof ViewGroup;
                 parent = parent.getParent()) {
@@ -160,7 +160,7 @@ public final class LiquidGlassNav {
         SearchButtonGlass discoveryPostGlass = new SearchButtonGlass(actionBar, pager, "action_bar_new_post_btn");
         SearchButtonGlass discoveryNotificationGlass = new SearchButtonGlass(actionBar, pager, "imgButtonNewNotificationList");
         MessageProfileHeader profile = MessageProfileHeader.create(search, actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager,
-            actionBar, id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
+            actionBar, id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"));
         SearchButtonGlass compactSearchGlass = new SearchButtonGlass(actionBar, pager);
         applySearchStatusBar(actionBar);
         final View statusAnchor = actionBar;
@@ -516,7 +516,7 @@ public final class LiquidGlassNav {
     }
 
     /** End of MainTabView.onCreateView; {@code root} is the inflated MainTabFrameLayout. */
-    public static void wrap(View root, Object mainTab) {
+    public static void wrap(View root) {
         try {
             if (!(root instanceof ViewGroup) || SCREENS.containsKey(root)) return;
 
@@ -534,7 +534,7 @@ public final class LiquidGlassNav {
             SCREENS.put(root, screen);
             frame.post(() -> {
                 try {
-                    installSearchGlass(frame, mainTab);
+                    installSearchGlass(frame);
                 } catch (RuntimeException | LinkageError failure) {
                     NezumiLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "search glass setup failed", failure);
                 }
