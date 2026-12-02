@@ -332,6 +332,8 @@ public final class NezumiSettingsPage {
             else rebuildTabs.run();
         });
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
+        ZenSupport.addRow(list, context, darkMode);
+        addPatchInfo(list, context, darkMode, vietnamese);
         if ((features & FEATURE_CALL_RECORDING) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
             View recordings = ZaloUi.row(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings",
@@ -598,9 +600,57 @@ public final class NezumiSettingsPage {
             addBugLogRows(list, context, darkMode, vietnamese);
         }
         ZaloUi.trimGroupDividers(list);
-        ZenSupport.addRow(list, context, darkMode);
+
         page.show();
         page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    private static void addPatchInfo(LinearLayout list, Context context, boolean dark, boolean vietnamese) {
+        float density = context.getResources().getDisplayMetrics().density;
+        int inset = Math.round(14 * density);
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(inset, inset, inset, inset);
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(ZaloUi.dialogColor(context, dark));
+        background.setCornerRadius(Math.round(13 * density));
+        background.setStroke(Math.max(1, Math.round(density)), dark ? 0xFF354252 : 0xFFE2E8F0);
+        card.setBackground(background);
+
+        String version = NezumiLog.bundleVersion();
+        String title = vietnamese ? "Thông tin bản vá" : "Patch information";
+        android.widget.TextView heading = new android.widget.TextView(context);
+        heading.setTextSize(15);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        heading.setTextColor(dark ? 0xFFEFF5FF : 0xFF152131);
+        if (!android.text.TextUtils.isEmpty(version) && !"unknown".equals(version)) {
+            String full = title + "  ·  Zen " + version;
+            android.text.SpannableString styled = new android.text.SpannableString(full);
+            styled.setSpan(new android.text.style.ForegroundColorSpan(ZaloUi.accentColor(dark)),
+                title.length() + 5, full.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            heading.setText(styled);
+        } else {
+            heading.setText(title);
+        }
+        card.addView(heading);
+
+        String appVersion = null;
+        try {
+            appVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
+        String abi = android.os.Build.SUPPORTED_ABIS.length == 0 ? "" : android.os.Build.SUPPORTED_ABIS[0];
+        if ("arm64-v8a".equals(abi)) abi = "ARM64";
+        android.widget.TextView detail = new android.widget.TextView(context);
+        detail.setTextSize(13);
+        detail.setTextColor(dark ? 0xFFB6C3D3 : 0xFF58697D);
+        detail.setPadding(0, Math.round(5 * density), 0, 0);
+        detail.setText("Zalo" + (appVersion == null ? "" : " " + appVersion)
+            + (abi.isEmpty() ? "" : " · Android " + abi));
+        card.addView(detail);
+
+        LinearLayout.LayoutParams position = new LinearLayout.LayoutParams(-1, -2);
+        position.setMargins(inset, Math.round(10 * density), inset, inset);
+        list.addView(card, position);
     }
 
     private static void showRecordingSettings(Context context, boolean darkMode, boolean vietnamese) {
