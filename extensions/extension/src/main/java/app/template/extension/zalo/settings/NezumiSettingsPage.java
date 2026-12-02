@@ -74,6 +74,7 @@ public final class NezumiSettingsPage {
     static final int FEATURE_RICH_TEXT = 1 << 20;
     static final int FEATURE_APP_ICON = 1 << 21;
     static final int FEATURE_LIQUID_GLASS_NAV = 1 << 22;
+    static final int FEATURE_MUTE_MENTION_ALL = 1 << 24;
     static final int FEATURE_CONVERSATION_FOLDERS = 1 << 23;
 
     static void attach(View root, View anchor, int feature) {
@@ -334,6 +335,7 @@ public final class NezumiSettingsPage {
         LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
         ZenSupport.addRow(list, context, darkMode);
         addPatchInfo(list, context, darkMode, vietnamese);
+        app.template.extension.zalo.update.ZenUpdateNotice.attach(list, context, darkMode, vietnamese);
         if ((features & FEATURE_CALL_RECORDING) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi" : "Calls", darkMode);
             View recordings = ZaloUi.row(context, vietnamese ? "Bản ghi cuộc gọi" : "Call recordings",
@@ -427,6 +429,11 @@ public final class NezumiSettingsPage {
             setAppearanceOptions(options, glass, prefs, keys, toggles);
         }
 
+        if ((features & FEATURE_MUTE_MENTION_ALL) != 0) {
+            ZaloUi.toggleRow(list, context, vietnamese ? "Chặn @All trong nhóm đã tắt thông báo" : "Block @All in muted chats",
+                "mentioned_message", app.template.extension.zalo.chat.MuteMentionAll.isEnabledGlobally(context),
+                darkMode, (button, checked) -> app.template.extension.zalo.chat.MuteMentionAll.setEnabledGlobally(context, checked));
+        }
         if ((features & FEATURE_ZELDRIS) != 0) {
             ZaloUi.addGroup(list, context, vietnamese ? "Điều hướng và thông báo" : "Navigation and notifications", darkMode);
             app.zeldrisho.zalo.extension.ZeldrisSettingsContent.build(list, (features & FEATURE_DISCOVERY) != 0);
@@ -672,39 +679,39 @@ public final class NezumiSettingsPage {
             if (activity != null) app.template.extension.zalo.call.RecordingRetention.choose(activity);
         });
         list.addView(retention);
-        ZaloUi.toggleRow(list, context,
-            vietnamese ? "Ghi âm cuộc gọi" : "Call recording", "call",
-            prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true), darkMode,
-            (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, checked).apply());
-        View folder = ZaloUi.row(context, vietnamese ? "Chuyển bản ghi vào bộ nhớ riêng" : "Move recordings to private storage",
-            ZaloUi.zdsIcon(context, "grid_view", darkMode), true, darkMode, null);
-        View filename = ZaloUi.row(context, vietnamese ? "Mẫu tên file" : "Filename template",
-            ZaloUi.zdsIcon(context, "edit", darkMode), true, darkMode, null);
-        filename.setOnClickListener(view -> {
-            android.widget.EditText input = new android.widget.EditText(context);
-            input.setSingleLine(true);
-            input.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)});
-            input.setText(prefs.getString("recording_filename_template", "Cuoc_goi_{name}_{date}_{direction}"));
-            new android.app.AlertDialog.Builder(context)
-                .setTitle(vietnamese ? "Mẫu tên file ghi âm" : "Recording filename template")
-                .setMessage("{name} · " + (vietnamese ? "tên liên hệ" : "contact name") + "\n{direction} · in/out\n{date} · yyyyMMdd_HHmmss")
-                .setView(input)
-                .setNegativeButton(vietnamese ? "Hủy" : "Cancel", null)
-                .setNeutralButton(vietnamese ? "Mặc định" : "Reset",
-                    (dialog, which) -> prefs.edit().remove("recording_filename_template").apply())
-                .setPositiveButton(vietnamese ? "Lưu" : "Save", (dialog, which) ->
-                    prefs.edit().putString("recording_filename_template", input.getText().toString().trim()).apply())
-                .show();
-        });
-        list.addView(filename);
-        folder.setOnClickListener(view -> {
-            android.app.Activity activity = ZaloEnv.activityOf(context);
-            if (activity != null) app.template.extension.zalo.call.RecordingMigration.confirm(activity);
-        });
-        list.addView(folder);
+        LinearLayout modes = new LinearLayout(context);
+        modes.setOrientation(LinearLayout.VERTICAL);
+        ZaloUi.toggleRow(list, context, vietnamese ? "Ghi âm cuộc gọi" : "Call recording", "call",
+            prefs.getBoolean(NezumiPrefs.CALL_RECORDING, true), darkMode, (button, checked) -> {
+                prefs.edit().putBoolean(NezumiPrefs.CALL_RECORDING, checked).apply();
+                modes.setVisibility(checked ? View.VISIBLE : View.GONE);
+            });
+        boolean auto = prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true);
+        android.widget.CompoundButton[] choices = new android.widget.CompoundButton[2];
+        boolean[] syncing = {false};
+        choices[0] = appearanceToggle(modes, context, vietnamese ? "Ghi tự động" : "Automatic recording",
+            "call", auto, darkMode, (button, checked) -> setRecordingMode(prefs, choices, syncing, checked));
+        String manual = vietnamese ? "Ghi thủ công" : "Manual recording";
+        choices[1] = appearanceToggle(modes, context, manual,
+            "call", !auto, darkMode, (button, checked) -> setRecordingMode(prefs, choices, syncing, !checked));
+        TextView manualTitle = ZaloUi.rowTitle((View) choices[1].getParent().getParent());
+        addRowNote(manualTitle, manual, vietnamese ? "Bấm nút đỏ trên màn hình cuộc gọi để ghi âm."
+            : "Tap the red button on the call screen to start recording.");
+        modes.setVisibility(prefs.getBoolean(NezumiPrefs.CALL_RECORDING, true) ? View.VISIBLE : View.GONE);
+        list.addView(modes);
         ZenSupport.addRow(list, context, darkMode);
         page.show();
         page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    private static void setRecordingMode(SharedPreferences prefs, android.widget.CompoundButton[] choices,
+            boolean[] syncing, boolean auto) {
+        if (syncing[0]) return;
+        syncing[0] = true;
+        prefs.edit().putBoolean(NezumiPrefs.AUTO_CALL_RECORDING, auto).apply();
+        choices[0].setChecked(auto);
+        choices[1].setChecked(!auto);
+        syncing[0] = false;
     }
 
     private static void addBugLogRows(LinearLayout list, Context context, boolean darkMode, boolean vietnamese) {
@@ -810,7 +817,7 @@ public final class NezumiSettingsPage {
         for (int index = 0; index < toggles.length; index++) {
             toggles[index].setChecked(enabled && prefs.getBoolean(keys[index], true));
         }
-        options.setAlpha(enabled ? 1f : 0.45f);
+        options.setVisibility(enabled ? View.VISIBLE : View.GONE);
         setAppearanceEnabled(options, enabled);
     }
 

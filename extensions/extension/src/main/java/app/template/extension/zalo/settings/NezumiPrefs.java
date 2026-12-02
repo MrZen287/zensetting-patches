@@ -36,6 +36,8 @@ public final class NezumiPrefs {
     public static final String BUG_LOG_EXIT_SEEN = "bug_log_exit_seen";
     static final String SAVED_ONLINE_SHARING = "saved_online_sharing";
 
+    public static final String MUTE_ALL_IN_MUTED_GROUPS = "mute_mention_all_muted_groups";
+    public static final String MUTE_ALL_GROUP_OVERRIDE = "mute_all_override:";
     public static final String RICH_TEXT = "rich_text_toolbar";
     /** Whether the formatting toolbar above the composer is open; global, remembered across chats. */
     public static final String RICH_TEXT_TOOLBAR_OPEN = "rich_text_toolbar_open";

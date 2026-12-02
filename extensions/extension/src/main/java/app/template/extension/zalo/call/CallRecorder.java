@@ -86,14 +86,14 @@ public final class CallRecorder {
     private static synchronized void scheduleAutoCheck() {
         if (autoStarted || autoCheck != null) return;
         Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
-        if (app == null || !NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, true)) return;
+        if (app == null || !autoEnabled(app)) return;
         autoCheck = new Runnable() {
             private int remaining = 6;
 
             @Override public void run() {
                 synchronized (CallRecorder.class) {
                     if (autoCheck != this) return;
-                    if (!autoStarted && NezumiPrefs.bool(app, NezumiPrefs.AUTO_CALL_RECORDING, true)
+                    if (!autoStarted && autoEnabled(app)
                             && confirmConnected() && peerHandle() != null) {
                         autoStarted = true;
                         start(app);
@@ -114,8 +114,14 @@ public final class CallRecorder {
         return recording ? System.currentTimeMillis() - startedAt : 0;
     }
 
+    private static boolean autoEnabled(Context context) {
+        return NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)
+            && NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true);
+    }
+
     static boolean isManualMode(Context context) {
-        return !NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true);
+        return NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)
+            && !NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true);
     }
 
     static synchronized boolean startManually(Context context) {

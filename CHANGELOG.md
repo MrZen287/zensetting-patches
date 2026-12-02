@@ -1,3 +1,14 @@
+## [2.0.39](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.39) (2026-12-02)
+
+- Chặn quảng cáo Zalo Video mặc định, không cần bật công tắc.
+- Thêm công tắc tắt thông báo @All và thông báo bắt buộc trong các nhóm đã tắt thông báo. Mặc định tắt.
+- Zen Setting hiển thị thông tin bản vá đang dùng và báo khi có bản mới.
+- Liquid Glass mặc định tắt. Các công tắc thành phần chỉ xuất hiện khi bật Liquid Glass.
+- Ghi âm cuộc gọi có hai chế độ loại trừ nhau: **Ghi tự động** và **Ghi thủ công**. Chế độ thủ công hiển thị nút đỏ trên màn hình cuộc gọi. Đã bỏ mục chuyển bản ghi vào bộ nhớ trong và mẫu tên tệp.
+- Bỏ tùy chọn Ẩn Danh bạ. Tab Danh bạ xuất hiện trở lại kể cả khi từng bị ẩn ở bản trước.
+
+Hỗ trợ **Zalo 26.11.01** trên **Android ARM64**. Các tính năng chặn quảng cáo Zalo Video và tắt thông báo @All dựa trên Nezumi 1.9.0.
+
 ## [2.0.38](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.38) (2026-12-02)
 
 Khôi phục mặc định theo Zen 2.0.35 cho lượt cài mới. Khi nâng cấp, chỉ đặt công tắc chính Liquid Glass về tắt một lần. Các lựa chọn đã lưu khác được giữ. Giữ bản sửa màu tiêu đề Zen Setting.
@@ -43,7 +54,6 @@ Avatar đầu màn Tin nhắn có kích thước 44 dp và được căn lại t
 - **Lọc thông báo khuyến mãi** — Ẩn các thông báo quảng bá được nhận diện.
 - **Menu hội thoại kính lỏng** — Làm mờ nền menu khi nhấn giữ một hội thoại. Dùng cùng công tắc Kính lỏng trong Zen Setting.
 - **Màn chat kính lỏng** — Áp dụng kính lỏng cho thanh đầu cuộc trò chuyện và thanh soạn tin và màn tìm kiếm, dùng chung thông số với dock trong Zen Setting.
-- **Mời Zen một ly cà phê** — Thêm mã QR ủng hộ vào Zen Setting.
 - **Mở liên kết bằng trình duyệt ngoài** — Mở liên kết trong trình duyệt của thiết bị.
 - **Nhật ký lỗi Zen** — Ghi lỗi và cho phép xuất nhật ký trong Zen Setting.
 - **Nền đen màn hình gọi** — Thêm tùy chọn nền đen khi gọi ở chế độ tối.
@@ -106,7 +116,6 @@ Hỗ trợ **Zalo 26.11.01 trên Android ARM64**.
 - **Lọc thông báo khuyến mãi** — Ẩn các thông báo quảng bá được nhận diện.
 - **Menu hội thoại kính lỏng** — Làm mờ nền menu khi nhấn giữ một hội thoại. Dùng cùng công tắc Kính lỏng trong Zen Setting.
 - **Màn chat kính lỏng** — Áp dụng kính lỏng cho thanh đầu cuộc trò chuyện và thanh soạn tin và màn tìm kiếm, dùng chung thông số với dock trong Zen Setting.
-- **Mời Zen một ly cà phê** — Thêm mã QR ủng hộ vào Zen Setting.
 - **Mở liên kết bằng trình duyệt ngoài** — Mở liên kết trong trình duyệt của thiết bị.
 - **Nhật ký lỗi Zen** — Ghi lỗi và cho phép xuất nhật ký trong Zen Setting.
 - **Nền đen màn hình gọi** — Thêm tùy chọn nền đen khi gọi ở chế độ tối.
@@ -169,7 +178,6 @@ Hỗ trợ **Zalo 26.11.01 trên Android ARM64**.
 - **Lọc thông báo khuyến mãi** — Ẩn các thông báo quảng bá được nhận diện.
 - **Menu hội thoại kính lỏng** — Làm mờ nền menu khi nhấn giữ một hội thoại. Dùng cùng công tắc Kính lỏng trong Zen Setting.
 - **Màn chat kính lỏng** — Áp dụng kính lỏng cho thanh đầu cuộc trò chuyện và thanh soạn tin và màn tìm kiếm, dùng chung thông số với dock trong Zen Setting.
-- **Mời Zen một ly cà phê** — Thêm mã QR ủng hộ vào Zen Setting.
 - **Mở liên kết bằng trình duyệt ngoài** — Mở liên kết trong trình duyệt của thiết bị.
 - **Nhật ký lỗi Zen** — Ghi lỗi và cho phép xuất nhật ký trong Zen Setting.
 - **Nền đen màn hình gọi** — Thêm tùy chọn nền đen khi gọi ở chế độ tối.
@@ -243,7 +251,6 @@ Zalo Liquid Glass cho Zalo 26.11.01 trên Android ARM64.
 - Giữ huy hiệu số tin chưa đọc, bỏ quầng đỏ. Ẩn huy hiệu N đỏ ở Khám phá.
 - Thanh soạn xếp theo thứ tự … → Aa → mic → ảnh, giữ kích thước gốc của mic.
 - Mặc định kính mới gồm độ mờ 8 dp, khúc xạ 24 dp, độ phủ sáng 80% và ánh cầu vồng 100%.
-- Mục mời cà phê đồng màu nền với phần cài đặt và có sao lấp lánh.
 
 ## [2.0.6](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.6) (2026-12-01)
 
@@ -255,7 +262,6 @@ Hỗ trợ Zalo **26.11.01** trên Android ARM64.
 - Sửa lỗi văng khi đóng màn gọi sau khi ghi âm thủ công.
 - Màn Tin nhắn mặc định mở tab **Tất cả**. Thanh tab dùng giao diện kính của Zen 2.0.5.
 - Gộp hai công tắc **Ẩn tab Khám phá** trong Pro Setting thành một.
-- Ghim **Mời Zen một ly cà phê** dưới tiêu đề của Pro Setting và Cài đặt ghi âm.
 
 ## [2.0.5](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.5) (2026-11-30)
 
