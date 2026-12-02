@@ -238,7 +238,7 @@ val liquidGlassNavigationBarPatch = bytecodePatch(
             check(returnIndex > fingerprint.instructionMatches.last().index)
             val root = method.getInstruction<OneRegisterInstruction>(returnIndex).registerA
             check(root < 16)
-            method.addInstruction(returnIndex, "invoke-static {v$root}, $LIQUID_GLASS_NAV->wrap(Landroid/view/View;)V")
+            method.addInstruction(returnIndex, "invoke-static {v$root, p0}, $LIQUID_GLASS_NAV->wrap(Landroid/view/View;Ljava/lang/Object;)V")
             registerHooks(PatchId.LIQUID_GLASS_NAVIGATION_BAR, method)
         }
 

@@ -1,3 +1,9 @@
+## [2.0.30](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.30) (2026-12-02)
+
+- Đầu màn Tin nhắn có avatar và tên hồ sơ, cùng ba nút Tìm kiếm, QR và dấu cộng cách đều.
+- Chạm avatar hoặc tên để mở hồ sơ. Avatar có viền kính mỏng và tên có bóng nhẹ.
+- Bật Tin nhắn kính trong Zen Setting để dùng bố cục mới.
+
 ## [2.0.29](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.29) (2026-12-02)
 
 - Lưới liên hệ đã tìm hiển thị tối đa 20 liên hệ trong 5 cột và 4 hàng.
