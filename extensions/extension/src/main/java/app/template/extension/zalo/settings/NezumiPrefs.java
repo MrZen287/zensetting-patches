@@ -27,6 +27,8 @@ public final class NezumiPrefs {
     public static final String HIDE_ONLINE_STATUS = "hide_online_status";
     public static final String HIDE_DISCOVERY = "hide_discovery";
     public static final String CALL_RECORDING = "call_recording_button";
+    public static final String AUTO_RECORD_VOICE = "auto_call_record_voice";
+    public static final String AUTO_RECORD_VIDEO = "auto_call_record_video";
     public static final String AUTO_CALL_RECORDING = "auto_call_recording";
     public static final String TRUE_BLACK_CALL_SCREEN = "true_black_call_screen";
     /** "Detailed logging": info and warning lines go to the bug-log file too. Keeps the key of the old on/off toggle. */

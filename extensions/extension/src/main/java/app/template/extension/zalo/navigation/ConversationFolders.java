@@ -787,7 +787,7 @@ public final class ConversationFolders {
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
-    private static final int[] UNDERLINES = {0xFF2868C5, 0xFF24754D, 0xFFA55718, 0xFF784BB5, 0xFF9A4265, 0xFF16727A, 0xFF76600C, 0xFF53647A};
+    private static final int[] UNDERLINES = {0xFF0068FF, 0xFF4BC377, 0xFFFF6905, 0xFF6F3FCF, 0xFFF31BC8, 0xFF2AC5BB, 0xFFFAC000, 0xFFD91B1B};
     private static final int[] BACKGROUNDS = {0xFFDFEDFF, 0xFFE0F4E8, 0xFFFFEAD5, 0xFFF1E4FD, 0xFFFFE5EF, 0xFFDDF5F6, 0xFFFFF3C8, 0xFFE4EAF3};
 
     private static int visibleCount(SharedPreferences prefs) {
@@ -1190,10 +1190,10 @@ public final class ConversationFolders {
     }
 
     private static void showFolderColors(View anchor, SharedPreferences prefs, int folder, Runnable changed) {
-        String[] names = {"Xanh dương", "Xanh lá", "Cam", "Tím", "Hồng", "Xanh ngọc", "Vàng", "Xám"};
+        String[] names = {"Xanh dương", "Xanh lá", "Cam", "Tím", "Hồng", "Xanh ngọc", "Vàng", "Đỏ"};
         Context context = anchor.getContext();
         AnchoredPopover popup = new AnchoredPopover(anchor);
-        for (int index = 0; index < names.length; index++) {
+        for (int index : new int[]{7, 4, 2, 6, 1, 5, 0, 3}) {
             int color = index;
             android.widget.FrameLayout choice = new android.widget.FrameLayout(context);
             choice.setContentDescription(names[index]);

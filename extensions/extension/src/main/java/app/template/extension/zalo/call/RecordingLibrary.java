@@ -83,6 +83,7 @@ public final class RecordingLibrary {
         final long added;
         final long duration;
         final String direction;
+        boolean isVideo() { return title.endsWith(".mp4"); }
         Recording(Uri uri, String title, long added, long duration) {
             this.uri = uri;
             boolean incoming = title.startsWith("@in@");
@@ -114,7 +115,7 @@ public final class RecordingLibrary {
             }
         }
         java.io.File[] privateFiles = RecordingSaver.privateDirectory(context).listFiles(
-            (dir, name) -> name.startsWith(key) && (name.endsWith(".m4a") || name.endsWith(".wav")));
+            (dir, name) -> name.startsWith(key) && (name.endsWith(".m4a") || name.endsWith(".wav") || name.endsWith(".mp4")));
         if (privateFiles != null) for (java.io.File file : privateFiles) {
             long duration = -1;
             android.media.MediaMetadataRetriever info = new android.media.MediaMetadataRetriever();
@@ -142,7 +143,9 @@ public final class RecordingLibrary {
         }
         android.content.Intent intent = new android.content.Intent(streams.size() == 1
             ? android.content.Intent.ACTION_SEND : android.content.Intent.ACTION_SEND_MULTIPLE);
-        intent.setType("audio/*");
+        boolean video = selected.stream().anyMatch(Recording::isVideo);
+        boolean audio = selected.stream().anyMatch(row -> !row.isVideo());
+        intent.setType(video ? (audio ? "*/*" : "video/mp4") : "audio/*");
         if (streams.size() == 1) intent.putExtra(android.content.Intent.EXTRA_STREAM, streams.get(0));
         else intent.putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, streams);
         android.content.ClipData clip = android.content.ClipData.newRawUri("Bản ghi cuộc gọi", streams.get(0));
@@ -273,7 +276,6 @@ public final class RecordingLibrary {
                     super.onDraw(canvas);
                     float x = getWidth() / 2f, y = getHeight() / 2f;
                     float dx = dp(getContext(), 4), dy = dp(getContext(), 7);
-                    x += dx * 0.25f;
                     arrow.setColor(0xFFFFFFFF);
                     arrow.setStyle(android.graphics.Paint.Style.STROKE);
                     arrow.setStrokeWidth(dp(getContext(), 2));
@@ -396,6 +398,18 @@ public final class RecordingLibrary {
                     LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(-2, -2);
                     badgeParams.setMarginStart(dp(activity, 6));
                     dateLine.addView(badge, badgeParams);
+                    if (row.isVideo()) {
+                        android.widget.ImageView camera = new android.widget.ImageView(activity);
+                        int icon = activity.getResources().getIdentifier("zds_ic_video_line_24", "drawable", activity.getPackageName());
+                        camera.setImageResource(icon != 0 ? icon : android.R.drawable.presence_video_online);
+                        camera.setColorFilter(directionColor);
+                        camera.setBackground(badgeBackground.getConstantState().newDrawable().mutate());
+                        camera.setPadding(dp(activity, 4), dp(activity, 3), dp(activity, 4), dp(activity, 3));
+                        camera.setContentDescription("Bản ghi video");
+                        LinearLayout.LayoutParams videoParams = new LinearLayout.LayoutParams(dp(activity, 22), dp(activity, 19));
+                        videoParams.setMarginStart(dp(activity, 5));
+                        dateLine.addView(camera, videoParams);
+                    }
                 }
                 details.addView(dateLine);
                 TextView duration = new TextView(activity);
@@ -431,9 +445,7 @@ public final class RecordingLibrary {
                 details.addView(subline);
                 card.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
-                Button playButton = new Button(activity, null, android.R.attr.borderlessButtonStyle);
-                playButton.setText("▶");
-                playButton.setTextColor(text);
+                Button playButton = new PlaybackButton(activity, text);
                 playButton.setBackground(roundButton(activity, dark ? 0x33458DDC : 0x222758A2,
                     dark ? 0x807DB4F1 : 0x807494B8));
                 playButtons.add(playButton);
@@ -471,7 +483,10 @@ public final class RecordingLibrary {
                 playButton.setOnLongClickListener(enterSelection);
                 View.OnClickListener onRowClick = view -> {
                     if (actions.getVisibility() == View.VISIBLE) choice.toggle();
-                    else playback.toggle(row, wave, seek, playButton, date);
+                    else if (row.isVideo()) {
+                        playback.close();
+                        showVideo(activity, row);
+                    } else playback.toggle(row, wave, seek, playButton, date);
                 };
                 card.setOnClickListener(onRowClick);
                 details.setOnClickListener(onRowClick);
@@ -516,6 +531,64 @@ public final class RecordingLibrary {
             NezumiLog.w(Patch.CALL_RECORDING, TAG, "Cannot list recordings", failure);
         }
     }
+    private static void showVideo(Activity activity, Recording row) {
+        android.widget.FrameLayout container = new android.widget.FrameLayout(activity);
+        container.setBackgroundColor(android.graphics.Color.BLACK);
+        android.widget.VideoView video = new android.widget.VideoView(activity);
+        container.addView(video, new android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+        android.app.Dialog dialog = new android.app.Dialog(activity, android.R.style.Theme_Material_NoActionBar);
+        dialog.setContentView(container);
+        android.widget.MediaController controls = new android.widget.MediaController(activity) {
+            @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+                if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK) {
+                    return super.dispatchKeyEvent(event);
+                }
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) dialog.dismiss();
+                return true;
+            }
+        };
+        dialog.setOnDismissListener(ignored -> {
+            controls.hide();
+            video.stopPlayback();
+        });
+        video.setMediaController(controls);
+        video.setOnErrorListener((player, what, extra) -> {
+            dialog.dismiss();
+            CallRecorder.toast("Không phát được bản ghi video");
+            return true;
+        });
+        dialog.show();
+        video.setVideoURI(row.uri);
+        video.start();
+    }
+
+    private static final class PlaybackButton extends Button {
+        private final android.graphics.Paint glyph = new android.graphics.Paint(3);
+        private final android.graphics.Path triangle = new android.graphics.Path();
+
+        PlaybackButton(Context context, int color) {
+            super(context, null, android.R.attr.borderlessButtonStyle);
+            glyph.setColor(color);
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float x = getWidth() / 2f, y = getHeight() / 2f;
+            float unit = getResources().getDisplayMetrics().density;
+            if (isActivated()) {
+                canvas.drawRect(x - 4 * unit, y - 5 * unit, x - unit, y + 5 * unit, glyph);
+                canvas.drawRect(x + unit, y - 5 * unit, x + 4 * unit, y + 5 * unit, glyph);
+            } else {
+                triangle.reset();
+                triangle.moveTo(x - 3 * unit, y - 6 * unit);
+                triangle.lineTo(x + 6 * unit, y);
+                triangle.lineTo(x - 3 * unit, y + 6 * unit);
+                triangle.close();
+                canvas.drawPath(triangle, glyph);
+            }
+        }
+    }
+
     private static final class InlinePlayback {
         private final Activity activity;
         private MediaPlayer player;
@@ -636,7 +709,8 @@ public final class RecordingLibrary {
         }
 
         private void updateButton(boolean playing) {
-            button.setText(playing ? "Ⅱ" : "▶");
+            button.setActivated(playing);
+            button.invalidate();
             button.setContentDescription((playing ? "Tạm dừng bản ghi " : "Nghe bản ghi ") + date);
         }
 
@@ -717,7 +791,9 @@ public final class RecordingLibrary {
     }
 
     private static void confirmDelete(Activity activity, String key, List<Recording> rows, android.app.Dialog source) {
-        new AlertDialog.Builder(activity)
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(activity);
+        int theme = dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert;
+        AlertDialog confirmation = new AlertDialog.Builder(activity, theme)
             .setTitle(rows.size() == 1 ? "Xóa bản ghi này?" : "Xóa các bản ghi đã chọn?")
             .setMessage("Sẽ xóa " + rows.size() + " tệp ghi âm.")
             .setNegativeButton("Hủy", (dialog, which) -> { if (source == null) open(activity, key); })
@@ -740,6 +816,14 @@ public final class RecordingLibrary {
                 if (failed > 0) Toast.makeText(activity, "Không xóa được " + failed + " bản ghi",
                     Toast.LENGTH_SHORT).show();
                 open(activity, key);
-            }).show();
+            }).create();
+        android.graphics.drawable.GradientDrawable panel = new android.graphics.drawable.GradientDrawable();
+        panel.setColor(dark ? 0xFF2B2D30 : android.graphics.Color.WHITE);
+        panel.setCornerRadius(dp(activity, 16));
+        panel.setStroke(dp(activity, 1), dark ? 0x30FFFFFF : 0x200F172A);
+        confirmation.show();
+        android.view.Window window = confirmation.getWindow();
+        if (window != null) window.setBackgroundDrawable(
+            new android.graphics.drawable.InsetDrawable(panel, dp(activity, 20)));
     }
 }

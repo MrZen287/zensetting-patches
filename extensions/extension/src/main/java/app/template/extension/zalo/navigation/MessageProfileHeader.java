@@ -95,8 +95,9 @@ final class MessageProfileHeader {
         });
         avatarSlot.setOnClickListener(view -> openAccountPage(mainTab, loader, false));
         name.setOnClickListener(view -> openAccountPage(mainTab, loader, true));
-        name.setTextSize(19);
-        name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        name.setTextSize(22);
+        name.setTypeface(android.os.Build.VERSION.SDK_INT >= 28
+            ? Typeface.create(Typeface.DEFAULT, 850, false) : Typeface.DEFAULT_BOLD);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         identity = new LinearLayout(context);
@@ -104,7 +105,8 @@ final class MessageProfileHeader {
         identity.setPadding(size(23.5f), 0, size(4), 0);
         identity.addView(avatarSlot, new LinearLayout.LayoutParams(avatarSize, avatarSize));
         LinearLayout.LayoutParams namePlacement = new LinearLayout.LayoutParams(0, -2, 1);
-        namePlacement.leftMargin = size(9);
+        // The title column starts 91 dp from the leading edge of the message list.
+        namePlacement.setMarginStart(size(23.5f));
         identity.addView(name, namePlacement);
         identity.setVisibility(View.GONE);
         search.addView(identity, new FrameLayout.LayoutParams(-1, -1));
