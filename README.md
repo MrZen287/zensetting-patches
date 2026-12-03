@@ -3,7 +3,7 @@
 **Zen 2.0.47.1** hỗ trợ **Zalo 26.11.01** trên Android ARM64. Các bản vá được phát triển từ Nezumi và Zeldris, cùng các tính năng riêng của Zen.
 
 - [Thêm nguồn Zen vào Morphe](https://morphe.software/add-source?github=MrZen287/zensetting-patches)
-- [Tải Zen 2.0.47.1 (.mpp)](https://github.com/MrZen287/zensetting-patches/releases/download/v2.0.47.1/patches-2.0.47.1.mpp)
+- [Tải Zen 2.0.47.1 (.mpp)](https://github.com/MrZen287/zensetting-patches/releases/download/v2.0.47.1/patches-2.0.47.1-android.mpp)
 - [Danh sách bản vá và tùy chọn](patches-list.json)
 
 ## Mới trong 2.0.7 · Zalo Liquid Glass

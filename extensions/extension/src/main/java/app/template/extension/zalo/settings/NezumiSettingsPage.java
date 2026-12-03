@@ -768,6 +768,7 @@ public final class NezumiSettingsPage {
                 button.setText(heading ? ((TextView) row).getText() : vietnamese ? "Tổng quan" : "Overview");
                 button.setOnClickListener(view -> select.accept(index));
                 categories.addView(button, new LinearLayout.LayoutParams(-1, -2));
+                buttons.add(button);
             }
             rows.add(row);
             groups.add(group);
