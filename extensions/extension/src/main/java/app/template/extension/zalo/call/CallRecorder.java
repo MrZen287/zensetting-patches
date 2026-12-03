@@ -249,6 +249,7 @@ public final class CallRecorder {
                             String filename = RecordingLibrary.prefix(id) + (isOut ? "@out@" : "@in@")
                                 + RecordingSaver.fileBase(app, who, isOut, when) + "_" + System.nanoTime() + ".mp4";
                             if (VideoRecordingSaver.save(app, wav, picture, filename, cuts, MIN_DURATION_MS)) {
+                                RecordingLibrary.rememberCaller(app, id, who);
                                 wav.delete();
                                 return;
                             }
@@ -265,7 +266,9 @@ public final class CallRecorder {
                         if (app == null) throw new IllegalStateException("Recording context unavailable");
                         String filename = RecordingLibrary.prefix(id) + (isOut ? "@out@" : "@in@")
                             + RecordingSaver.fileBase(app, who, isOut, when) + "_" + System.nanoTime() + ".m4a";
-                        VideoRecordingSaver.save(app, wav, null, filename, cuts, MIN_DURATION_MS);
+                        if (VideoRecordingSaver.save(app, wav, null, filename, cuts, MIN_DURATION_MS)) {
+                            RecordingLibrary.rememberCaller(app, id, who);
+                        }
                     } finally {
                         wav.delete();
                     }

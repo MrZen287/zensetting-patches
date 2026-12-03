@@ -141,6 +141,46 @@ public final class NezumiPrefs {
         prefs.edit().putString(recordingModeKey(video), mode.name()).apply();
     }
 
+    public static final String CUSTOM_AVATAR = "custom_avatar";
+    public static final String CHAT_HEADER_AVATAR = "chat_header_avatar";
+    public static final String MESSAGES_AVATAR = "messages_avatar";
+    public static final String MESSAGES_AVATAR_GIF = "messages_avatar_gif";
+
+    public static boolean customAvatar(Context context, String location) {
+        return !stockAppearance(context) && bool(context, CUSTOM_AVATAR, true) && bool(context, location, true);
+    }
+
+    static void enableStockAppearance(Context context) {
+        SharedPreferences settings = of(context);
+        if (settings.getBoolean(HIDE_ONLINE_STATUS, false) && settings.contains(SAVED_ONLINE_SHARING)) {
+            try {
+                app.template.extension.zalo.chat.OnlineStatus.applyOriginalOnlineSharing(
+                    settings.getBoolean(SAVED_ONLINE_SHARING, true));
+                app.template.extension.zalo.chat.OnlineStatus.publishOnlineState(103);
+            } catch (RuntimeException | LinkageError ignored) { }
+        }
+        SharedPreferences.Editor edit = settings.edit().putBoolean(STOCK_APPEARANCE, true)
+            .remove(SAVED_ONLINE_SHARING);
+        String[] switches = {SOFT_BLUR, LIQUID_GLASS_ENABLED, LIQUID_GLASS_NAV, LIQUID_GLASS_CHAT,
+            LIQUID_GLASS_TABS, LIQUID_GLASS_MESSAGES, CUSTOM_AVATAR, CHAT_HEADER_AVATAR, MESSAGES_AVATAR,
+            TRUE_BLACK_CALL_SCREEN, MUTE_ALL_IN_MUTED_GROUPS, HIDE_DISCOVERY, HIDE_ONLINE_STATUS,
+            HIDE_TYPING, HIDE_READ_RECEIPTS, SHOW_MARK_AS_READ_BUTTON, HIDE_DELIVERY_RECEIPTS,
+            KEEP_RECALLED_MESSAGES, CALL_RECORDING, LIQUID_GLASS_DROP, LIQUID_GLASS_DRAG, LIQUID_GLASS_PRESS,
+            app.template.extension.zalo.ui.ChatAvatarComet.MASTER_ENABLED,
+            app.template.extension.zalo.ui.ChatAvatarComet.ENABLED,
+            app.template.extension.zalo.ui.ChatAvatarComet.LIST_ENABLED};
+        for (String key : switches) edit.putBoolean(key, false);
+        edit.putString(recordingModeKey(false), RecordingMode.OFF.name());
+        edit.putString(recordingModeKey(true), RecordingMode.OFF.name());
+        edit.apply();
+        app.template.extension.zalo.navigation.ConversationFolders.setEnabled(context, false);
+        context.getSharedPreferences("zeldris_patch_settings", Context.MODE_PRIVATE).edit()
+            .putBoolean("hide_discovery", false).putBoolean("hide_timeline", false)
+            .putBoolean("hide_contacts", false).putBoolean("keep_recalled_messages", false).apply();
+        app.template.extension.zalo.buglog.NezumiLog.setOff(context, false);
+        app.template.extension.zalo.buglog.NezumiLog.setDetailed(context, false);
+    }
+
     public static boolean bool(Context context, String key, boolean fallback) {
         if ((key.equals(TRUE_BLACK_CALL_SCREEN) || key.equals(HIDE_DISCOVERY))
                 && ofStockAppearance(context)) return false;

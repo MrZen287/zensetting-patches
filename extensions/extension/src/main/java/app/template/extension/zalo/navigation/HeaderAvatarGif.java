@@ -36,7 +36,7 @@ public final class HeaderAvatarGif extends Fragment {
         return new File(context.getNoBackupFilesDir(), "zen-header-avatar.gif");
     }
 
-    static void showOptions(View anchor, Runnable refresh) {
+    public static void showOptions(View anchor, Runnable refresh) {
         Context context = anchor.getContext();
         if (Build.VERSION.SDK_INT < 28) {
             Toast.makeText(context, "Avatar GIF cần Android 9 trở lên", Toast.LENGTH_SHORT).show();
@@ -208,7 +208,9 @@ public final class HeaderAvatarGif extends Fragment {
         void refresh() {
             if (Build.VERSION.SDK_INT < 28) return;
             File file = gifFile(getContext());
-            long stamp = file.lastModified(), bytes = file.length();
+            boolean useGif = app.template.extension.zalo.settings.NezumiPrefs.bool(getContext(),
+                app.template.extension.zalo.settings.NezumiPrefs.MESSAGES_AVATAR_GIF, true);
+            long stamp = useGif ? file.lastModified() : 0, bytes = useGif ? file.length() : 0;
             if (stamp == modified && bytes == length) return;
             modified = stamp;
             length = bytes;

@@ -518,8 +518,8 @@ public final class LiquidGlassNav {
     private static void applyDockLook(LiquidGlassView view, Context context, GlassConfig config, boolean dark) {
         applyLook(view, context, config, dark);
         if (NezumiPrefs.softBlur(context)) {
-            view.setTints(dark ? 0xE52A2D33 : 0xE8DFE3E8,
-                dark ? 0xFF2C2F35 : 0xFFE1E5EA, dark ? 0x66FFFFFF : 0x554A5665);
+            view.setTints(dark ? 0xE52A2D33 : 0xE8E7EAEE,
+                dark ? 0xFF2C2F35 : 0xFFE9ECF0, dark ? 0x66FFFFFF : 0x554A5665);
             view.setElevation(dark ? 0f : dp(view, 5));
             if (!dark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 view.setOutlineAmbientShadowColor(0x2D19283A);
@@ -557,6 +557,12 @@ public final class LiquidGlassNav {
 
     public static void orderDockTabs(ArrayList<?> tabs) {
         if (!NezumiPrefs.nativeNavigation() && tabs.size() >= 2) java.util.Collections.swap(tabs, tabs.size() - 2, tabs.size() - 1);
+    }
+
+    public static void removeDiscoveryDot(View dot) {
+        if (dot != null && !NezumiPrefs.stockAppearance(dot.getContext()) && dot.getParent() instanceof ViewGroup) {
+            ((ViewGroup) dot.getParent()).removeView(dot);
+        }
     }
 
     public static void showDiscoveryBadge(android.widget.TextView badge, CharSequence text) {

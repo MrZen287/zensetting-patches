@@ -67,6 +67,7 @@ final class RecordingSaver {
             try {
                 String name = base + ".m4a";
                 saveEncoded(context, wav, info, name);
+                RecordingLibrary.rememberCaller(context, peerId, peerName);
                 //noinspection ResultOfMethodCallIgnored
                 wav.delete();
                 return;
@@ -77,6 +78,7 @@ final class RecordingSaver {
         try {
             String name = base + ".wav";
             saveWavCopy(context, wav, name);
+            RecordingLibrary.rememberCaller(context, peerId, peerName);
             //noinspection ResultOfMethodCallIgnored
             wav.delete();
         } catch (Throwable failure) {

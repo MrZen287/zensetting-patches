@@ -30,7 +30,7 @@ public final class ChatOptions {
 
     /** "Text formatting toolbar": shows the Aa button and sends toolbar styles as rich text. */
     public static boolean isRichTextEnabled(Context context) {
-        return context != null && !NezumiPrefs.stockAppearance(context);
+        return context != null;
     }
 
     public static boolean isConversationProtectionBypassed(Context context) {
