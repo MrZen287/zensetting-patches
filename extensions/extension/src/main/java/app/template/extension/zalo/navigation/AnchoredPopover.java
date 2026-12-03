@@ -14,7 +14,7 @@ import android.widget.PopupWindow;
 
 import app.template.extension.zalo.ui.ZaloUi;
 
-final class AnchoredPopover {
+public final class AnchoredPopover {
     private final View anchor;
     private final PopupWindow window;
     private final LinearLayout root;
@@ -22,7 +22,7 @@ final class AnchoredPopover {
     private boolean aboveAnchor;
     final LinearLayout content;
 
-    AnchoredPopover(View anchor) {
+    public AnchoredPopover(View anchor) {
         this.anchor = anchor;
         Context context = anchor.getContext();
         boolean dark = ZaloUi.isDarkMode(context, anchor);
@@ -89,7 +89,11 @@ final class AnchoredPopover {
         window.setElevation(dp(context, 8));
     }
 
-    void show(int widthDp) {
+    public void addRow(View row, int heightDp) {
+        content.addView(row, new LinearLayout.LayoutParams(-1, dp(anchor.getContext(), heightDp)));
+    }
+
+    public void show(int widthDp) {
         Context context = anchor.getContext();
         Rect frame = new Rect();
         anchor.getWindowVisibleDisplayFrame(frame);
@@ -114,7 +118,7 @@ final class AnchoredPopover {
         root.invalidate();
     }
 
-    void dismiss() {
+    public void dismiss() {
         window.dismiss();
     }
 

@@ -518,8 +518,8 @@ public final class LiquidGlassNav {
     private static void applyDockLook(LiquidGlassView view, Context context, GlassConfig config, boolean dark) {
         applyLook(view, context, config, dark);
         if (NezumiPrefs.softBlur(context)) {
-            view.setTints(dark ? 0xE52A2D33 : 0xE8DFE3E8,
-                dark ? 0xFF2C2F35 : 0xFFE1E5EA, dark ? 0x66FFFFFF : 0x554A5665);
+            view.setTints(dark ? 0xE52A2D33 : 0xE8E7EAEE,
+                dark ? 0xFF2C2F35 : 0xFFE9ECF0, dark ? 0x66FFFFFF : 0x554A5665);
             view.setElevation(dark ? 0f : dp(view, 5));
             if (!dark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 view.setOutlineAmbientShadowColor(0x2D19283A);
@@ -559,9 +559,81 @@ public final class LiquidGlassNav {
         // Both custom docks use the native order.
     }
 
+    public static void removeDiscoveryDot(View dot) {
+        if (dot != null && !NezumiPrefs.stockAppearance(dot.getContext()) && dot.getParent() instanceof ViewGroup) {
+            ((ViewGroup) dot.getParent()).removeView(dot);
+        }
+    }
+
     public static void showDiscoveryBadge(android.widget.TextView badge, CharSequence text) {
         if (NezumiPrefs.stockAppearance(badge.getContext())) badge.setText(text);
-        else badge.setVisibility(View.INVISIBLE);
+        else {
+            badge.setText("");
+            badge.setVisibility(View.INVISIBLE);
+        }
+    }
+
+    private static final String[] DISCOVERY_BADGES = {
+        "numnotification", "reddot", "badge_dot", "dot_badge", "tab_item_badge_dot"
+    };
+
+    private static void watchDiscoveryBadges(View tabBar) {
+        int discoveryId = id(tabBar, "maintab_discovery");
+        if (discoveryId == 0) return;
+        int[] ids = new int[DISCOVERY_BADGES.length];
+        for (int i = 0; i < ids.length; i++) ids[i] = id(tabBar, DISCOVERY_BADGES[i]);
+        android.view.ViewTreeObserver.OnPreDrawListener guard = new android.view.ViewTreeObserver.OnPreDrawListener() {
+            private View owner;
+            private final View[] nativeBadges = new View[3];
+
+            @Override public boolean onPreDraw() {
+                View discovery = tabBar.findViewById(discoveryId);
+                if (discovery != owner) {
+                    owner = discovery;
+                    java.util.Arrays.fill(nativeBadges, null);
+                    if (discovery != null) {
+                        try {
+                            Class<?> tabs = Class.forName("com.zing.zalo.ui.maintab.widget.CustomMainTab",
+                                false, tabBar.getClass().getClassLoader());
+                            String[] getters = {"b", "c", "d"};
+                            for (int i = 0; i < getters.length; i++) {
+                                try {
+                                    java.lang.reflect.Method getter = tabs.getDeclaredMethod(getters[i], View.class);
+                                    getter.setAccessible(true);
+                                    Object badge = getter.invoke(null, discovery);
+                                    if (badge instanceof View && badge != discovery) nativeBadges[i] = (View) badge;
+                                } catch (ReflectiveOperationException | RuntimeException ignored) { }
+                            }
+                        } catch (ClassNotFoundException | LinkageError ignored) { }
+                    }
+                }
+                if (discovery != null) {
+                    for (View badge : nativeBadges) hideDiscoveryBadge(badge);
+                    for (int badgeId : ids) {
+                        if (badgeId != 0) hideDiscoveryBadge(discovery.findViewById(badgeId));
+                    }
+                }
+                return true;
+            }
+        };
+        tabBar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                view.getViewTreeObserver().addOnPreDrawListener(guard);
+            }
+            @Override public void onViewDetachedFromWindow(View view) {
+                view.getViewTreeObserver().removeOnPreDrawListener(guard);
+            }
+        });
+        if (tabBar.isAttachedToWindow()) tabBar.getViewTreeObserver().addOnPreDrawListener(guard);
+    }
+
+    private static void hideDiscoveryBadge(View badge) {
+        if (badge == null) return;
+        if (badge.getAlpha() != 0f) badge.setAlpha(0f);
+        if (badge.getVisibility() == View.VISIBLE) badge.setVisibility(View.INVISIBLE);
+        if (badge.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_NO) {
+            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
     }
 
     private static void selectInitialMessages(View pager) {
@@ -598,6 +670,7 @@ public final class LiquidGlassNav {
                 return;
             }
             if (NezumiPrefs.stockAppearance(root.getContext())) return;
+            watchDiscoveryBadges(tab);
             selectInitialMessages(pager);
             if (NezumiPrefs.surfaceEffect(root.getContext(), NezumiPrefs.LIQUID_GLASS_NAV)) {
                 Screen screen = new Screen(frame, tab, pager);

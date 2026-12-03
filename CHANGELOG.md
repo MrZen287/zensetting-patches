@@ -1,3 +1,12 @@
+## [2.0.47](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.47) (2026-12-03)
+
+Hỗ trợ Zalo 26.11.01.
+
+- **Danh sách ghi âm** có bộ lọc cuộc gọi đến/đi và tìm theo tên, kể cả khi gõ không dấu. Màn ngoài gom bản ghi theo hội thoại, chạm để xổ danh sách. Màn trong có hai cột để chọn hội thoại và xem các bản ghi.
+- **Zen Setting** có bố cục hai cột trên màn trong. Công tắc **Giao diện Zalo mặc định** khôi phục giao diện gốc và tắt các tính năng có công tắc. Các tính năng luôn bật vẫn hoạt động.
+- **Avatar và thanh tab** có công tắc riêng. Thanh tiêu đề chat hiển thị avatar và nhãn phân loại, dùng bộ hiển thị avatar gốc của Zalo cho nhóm.
+- **Dock Zen mập mờ** sáng nhẹ hơn ở giao diện sáng. Chỉ báo Tin nhắn lấy số chưa đọc từ tab Tất cả và dock loại bỏ chấm đỏ ở Khám phá.
+
 ## [2.0.46](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.46) (2026-12-03)
 
 - Bug fix.

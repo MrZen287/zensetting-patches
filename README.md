@@ -1,9 +1,9 @@
 # Zen Patches cho Zalo
 
-**Zen 2.0.46** hỗ trợ **Zalo 26.11.01** trên Android ARM64. Các bản vá được phát triển từ Nezumi và Zeldris, cùng các tính năng riêng của Zen.
+**Zen 2.0.47** hỗ trợ **Zalo 26.11.01** trên Android ARM64. Các bản vá được phát triển từ Nezumi và Zeldris, cùng các tính năng riêng của Zen.
 
 - [Thêm nguồn Zen vào Morphe](https://morphe.software/add-source?github=MrZen287/zensetting-patches)
-- [Tải Zen 2.0.46 (.mpp)](https://github.com/MrZen287/zensetting-patches/releases/download/v2.0.46/patches-2.0.46.mpp)
+- [Tải Zen 2.0.47 (.mpp)](https://github.com/MrZen287/zensetting-patches/releases/download/v2.0.47/patches-2.0.47.mpp)
 - [Danh sách bản vá và tùy chọn](patches-list.json)
 
 ## Mới trong 2.0.7 · Zalo Liquid Glass
@@ -20,7 +20,7 @@ Zalo Liquid Glass cho Zalo 26.11.01 trên Android ARM64.
 
 Bảng đối chiếu các bản vá hỗ trợ Zalo 26.11.01. Hai cột đối chiếu chỉ tính các bản vá khai báo hỗ trợ Zalo 26.11.01 trong [Nezumi 1.9.0-dev.5](https://github.com/Nezumi-2711/morphe-patches/releases/tag/v1.9.0-dev.5) và [Zeldris 1.14.0](https://github.com/zeldrisho/morphe-patches/releases/tag/v1.14.0). **✓** là có bản vá cùng tên hoặc cùng nguồn. **Tương đương** là tính năng có phạm vi gần nhau. **—** là chưa thấy mục tương ứng trong danh sách đối chiếu.
 
-| Tính năng | Zen 2.0.46 | Nezumi | Zeldris | Mô tả trong Zen |
+| Tính năng | Zen 2.0.47 | Nezumi | Zeldris | Mô tả trong Zen |
 | --- | --- | --- | --- | --- |
 | Màn chat kính lỏng | ✓ | — | — | Áp kính cho đầu chat, ô soạn và màn tìm kiếm. Điều khiển trong Zen Setting → Liquid Glass. |
 | Lưới liên hệ đã tìm | Bật | — | — | Hiển thị tối đa 10 liên hệ đã tìm trong lưới 5 cột và 2 hàng. |

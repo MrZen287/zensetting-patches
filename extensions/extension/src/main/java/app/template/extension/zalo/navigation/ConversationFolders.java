@@ -1630,7 +1630,7 @@ public final class ConversationFolders {
                 if (!strip.isAttachedToWindow()) return;
                 if (strip.isShown() && strip.getWindowVisibility() == View.VISIBLE) {
                     try {
-                        applyUnreadCounts(strip, unreadTotals(screen, folderAssignments(prefs)));
+                        applyUnreadCounts(strip, unreadTotals(screen.getClass().getClassLoader(), folderAssignments(prefs)));
                     } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
                 }
                 strip.postDelayed(this, 1600);
@@ -1640,6 +1640,28 @@ public final class ConversationFolders {
             @Override public void onViewAttachedToWindow(View view) { strip.post(update); }
             @Override public void onViewDetachedFromWindow(View view) { strip.removeCallbacks(update); }
         });
+    }
+
+    static CharSequence folderCaption(Context context, String id) {
+        if (app.template.extension.zalo.settings.NezumiPrefs.stockAppearance(context) || !startupEnabled(context)) return "";
+        SharedPreferences settings = prefs(context);
+        Integer folder = folderAssignments(settings).get(id);
+        return folder == null ? "" : withFolderLabel(context, UNDERLINES[colorIndex(settings, folder)], name(settings, folder));
+    }
+
+    public static java.util.Map<String, CharSequence> assignedCaptions(Context context) {
+        SharedPreferences settings = prefs(context);
+        java.util.Map<String, CharSequence> captions = new java.util.HashMap<>();
+        folderAssignments(settings).forEach((id, folder) -> captions.put(id,
+            withFolderLabel(context, UNDERLINES[colorIndex(settings, folder)], name(settings, folder))));
+        return captions;
+    }
+
+    public static java.util.Map<String, Integer> assignedColors(Context context) {
+        SharedPreferences settings = prefs(context);
+        java.util.Map<String, Integer> colors = folderAssignments(settings);
+        colors.replaceAll((id, folder) -> UNDERLINES[colorIndex(settings, folder)]);
+        return colors;
     }
 
     private static java.util.Map<String, Integer> folderAssignments(SharedPreferences prefs) {
@@ -2055,7 +2077,15 @@ public final class ConversationFolders {
 
     public static CharSequence withFolderLabel(Object module, CharSequence preview) {
         FolderLabel label = FOLDER_LABELS.get(module);
-        if (label == null || android.text.TextUtils.isEmpty(preview)) return preview;
+        return label == null ? preview : withFolderLabel(label, preview);
+    }
+
+    public static CharSequence withFolderLabel(Context context, int color, CharSequence text) {
+        return color == 0 ? text : withFolderLabel(new FolderLabel(context, color), text);
+    }
+
+    private static CharSequence withFolderLabel(FolderLabel label, CharSequence preview) {
+        if (android.text.TextUtils.isEmpty(preview)) return preview;
         int width = label.width, height = label.height, gap = label.gap, color = label.color;
 
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("\uFFFC");
@@ -2088,10 +2118,17 @@ public final class ConversationFolders {
         return text;
     }
 
-    private static int[] unreadTotals(Object screen, java.util.Map<String, Integer> assignments)
+    static int allUnreadCount(Context context) {
+        try {
+            return unreadTotals(context.getClassLoader(), folderAssignments(prefs(context)))[COUNT + 2];
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
+            return -1;
+        }
+    }
+
+    private static int[] unreadTotals(ClassLoader loader, java.util.Map<String, Integer> assignments)
             throws ReflectiveOperationException {
         int[] totals = new int[COUNT + 3];
-        ClassLoader loader = screen.getClass().getClassLoader();
         Object unreadStore = Class.forName("war", false, loader).getMethod("b").invoke(null);
         java.util.Map<?, ?> unread = (java.util.Map<?, ?>) unreadStore.getClass().getField("e").get(unreadStore);
         if (unread.isEmpty()) return totals;

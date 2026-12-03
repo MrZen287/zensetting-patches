@@ -38,7 +38,6 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private final int[] tabLocation = new int[2];
     private final int[] iconLocation = new int[2];
     private final int[] hostLocation = new int[2];
-    private static final String[] DISCOVERY_BADGE_IDS = {"numnotification", "reddot"};
     static final int UNREAD_COLOR = 0xFFFF454F;
     static final int UNREAD_DIAMETER_DP = 18;
     static final int UNREAD_TEXT_DP = 10;
@@ -49,6 +48,8 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         return .5f - .5f * (float) Math.cos(phase * Math.PI * 2);
     }
     private android.graphics.drawable.GradientDrawable unreadBadgeFill;
+    private long nextUnreadRefresh;
+    private int exactUnread = -1;
     private java.lang.reflect.Field dockLabel;
     private java.lang.reflect.Field dockIconGroup;
     private final int touchSlop;
@@ -219,28 +220,12 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     @Override
     public boolean onPreDraw() {
         try {
-            hideDiscoveryBadge();
             scaleSelectedIcons();
             step();
         } catch (RuntimeException ignored) {
             // Geometry is best effort; never break the window's draw.
         }
         return true;
-    }
-
-    private void hideDiscoveryBadge() {
-        int discoveryId = resourceId("maintab_discovery");
-        if (discoveryId == 0) return;
-        View discovery = tabBar.findViewById(discoveryId);
-        if (discovery == null) return;
-        for (String name : DISCOVERY_BADGE_IDS) {
-            int id = resourceId(name);
-            if (id == 0) continue;
-            View badge = discovery.findViewById(id);
-            if (badge != null && badge.getVisibility() == View.VISIBLE) {
-                badge.setVisibility(View.INVISIBLE);
-            }
-        }
     }
 
     private void scaleSelectedIcons() {
@@ -257,12 +242,12 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     }
 
     private void step() {
-        if (!dropEnabled) return;
         LinearLayout row = tabsRow(tabBar);
         if (row == null || pill.getVisibility() != View.VISIBLE || host.getHeight() <= 0) return;
         int count = row.getChildCount();
         if (count == 0) return;
         updateDockIcons(row);
+        if (!dropEnabled) return;
 
         float slotWidth = row.getWidth() / (float) count;
         float targetLeft;
@@ -454,6 +439,21 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
             }
             if (tab.getId() == messages) unreadBadge = tab.findViewById(badgeId);
         }
+        if (unreadBadge instanceof android.widget.TextView) {
+            android.widget.TextView badge = (android.widget.TextView) unreadBadge;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now >= nextUnreadRefresh) {
+                nextUnreadRefresh = now + 1600;
+                int count = ConversationFolders.allUnreadCount(pill.getContext());
+                if (count >= 0) exactUnread = count;
+            }
+            if (exactUnread >= 0) {
+                String label = exactUnread == 0 ? "" : Integer.toString(exactUnread);
+                if (!android.text.TextUtils.equals(label, badge.getText())) badge.setText(label);
+                int visibility = exactUnread == 0 ? View.GONE : View.VISIBLE;
+                if (badge.getVisibility() != visibility) badge.setVisibility(visibility);
+            }
+        }
         if (unreadBadge == null || !unreadBadge.isShown() || unreadBadge.getWidth() <= 0
                 || !(unreadBadge instanceof android.widget.TextView)
                 || android.text.TextUtils.isEmpty(((android.widget.TextView) unreadBadge).getText())) {
@@ -480,6 +480,13 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         if (unreadBadge instanceof android.widget.TextView) {
             android.widget.TextView badge = (android.widget.TextView) unreadBadge;
             float textSize = LiquidGlassNav.dpf(pill, UNREAD_TEXT_DP);
+            String label = badge.getText().toString();
+            if (label.length() > 2) {
+                android.graphics.Paint measure = new android.graphics.Paint(badge.getPaint());
+                measure.setTextSize(textSize);
+                float width = measure.measureText(label);
+                if (width > diameter - 2) textSize *= (diameter - 2f) / width;
+            }
             if (badge.getTextSize() != textSize) {
                 badge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize);
                 badge.setGravity(android.view.Gravity.CENTER);
