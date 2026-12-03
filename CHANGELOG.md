@@ -1,3 +1,7 @@
+## [2.0.47.1](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.47.1) (2026-12-03)
+
+- Bug fix.
+
 ## [2.0.47](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.47) (2026-12-03)
 
 Hỗ trợ Zalo 26.11.01.
