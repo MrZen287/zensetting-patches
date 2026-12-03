@@ -47,6 +47,8 @@ public final class CallRecorder {
     private static boolean recording;
     private static long startedAt;
     private static File wavFile;
+    private static CallVideoCapture capture;
+    private static PauseTimeline videoTimeline;
     private static String peerName;
     private static String peerId;
     private static boolean outgoing;
@@ -93,7 +95,7 @@ public final class CallRecorder {
             @Override public void run() {
                 synchronized (CallRecorder.class) {
                     if (autoCheck != this) return;
-                    if (!autoStarted && autoEnabled(app)
+                    if (!autoStarted && autoEnabled(app) && autoRecordsThisCallType(app)
                             && confirmConnected() && peerHandle() != null) {
                         start(app);
                     }
@@ -113,6 +115,26 @@ public final class CallRecorder {
         return recording ? System.currentTimeMillis() - startedAt : 0;
     }
 
+    private static boolean autoRecordsThisCallType(Context context) {
+        boolean voice = NezumiPrefs.bool(context, NezumiPrefs.AUTO_RECORD_VOICE, true);
+        boolean video = NezumiPrefs.bool(context, NezumiPrefs.AUTO_RECORD_VIDEO, false);
+        if (voice == video) return voice;
+        Boolean isVideo = videoCallType();
+        return isVideo != null && (isVideo ? video : voice);
+    }
+
+    static Boolean videoCallType() {
+        try {
+            Object model = callModel();
+            if (model == null) return null;
+            Object type = model.getClass().getMethod("v").invoke(model);
+            return type instanceof Boolean ? (Boolean) type : null;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            NezumiLog.swallowedOnce(Patch.CALL_RECORDING, TAG, "Cannot read call type", failure);
+            return null;
+        }
+    }
+
     private static boolean autoEnabled(Context context) {
         return NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)
             && NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true);
@@ -120,7 +142,8 @@ public final class CallRecorder {
 
     static boolean isManualMode(Context context) {
         return NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)
-            && !NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true);
+            && (!NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true)
+                || (Boolean.TRUE.equals(videoCallType()) && !NezumiPrefs.bool(context, NezumiPrefs.AUTO_RECORD_VIDEO, false)));
     }
 
     static synchronized boolean startManually(Context context) {
@@ -157,6 +180,7 @@ public final class CallRecorder {
             startedAt = System.currentTimeMillis();
             recording = true;
             autoStarted = true;
+            startVideo(app);
             NezumiLog.i(Patch.CALL_RECORDING, TAG, "start " + file);
         } catch (Throwable failure) {
             NezumiLog.e(Patch.CALL_RECORDING, TAG, "start failed", failure);
@@ -164,7 +188,24 @@ public final class CallRecorder {
         }
     }
 
+    private static void startVideo(Context context) {
+        if (android.os.Build.VERSION.SDK_INT < 26 || !Boolean.TRUE.equals(videoCallType())) return;
+        try {
+            CallScreen.ensureRegistered(context);
+            PauseTimeline timeline = new PauseTimeline(System.nanoTime(), !CallScreen.isForeground(context));
+            CallVideoCapture.setListening(true);
+            capture = CallVideoCapture.start(context, CallVideoCapture.DEFAULT_QUALITY, peerName, timeline);
+            if (capture != null) videoTimeline = timeline;
+        } catch (RuntimeException | LinkageError failure) {
+            NezumiLog.w(Patch.CALL_RECORDING, TAG, "Video unavailable; keeping audio", failure);
+        } finally {
+            if (capture == null) CallVideoCapture.setListening(false);
+        }
+    }
+
     private static void stop() {
+        CallVideoCapture video;
+        long[] cuts;
         File file;
         String name;
         String id;
@@ -179,6 +220,15 @@ public final class CallRecorder {
             out = outgoing;
             duration = System.currentTimeMillis() - startedAt;
             wavFile = null;
+            video = capture;
+            capture = null;
+            CallVideoCapture.setListening(false);
+            boolean paused = videoTimeline != null && videoTimeline.isPaused();
+            if (paused) videoTimeline.resume(System.nanoTime());
+            cuts = videoTimeline == null ? null : videoTimeline.cuts();
+            if (paused && cuts.length > 0) cuts[cuts.length - 1] = Long.MAX_VALUE;
+            videoTimeline = null;
+            if (video != null) video.halt();
         }
         try {
             Object peer = peerHandle();
@@ -195,6 +245,37 @@ public final class CallRecorder {
         Thread worker = new Thread(() -> {
             try {
                 Thread.sleep(400); // let the native writer flush
+                if (video != null) {
+                    File picture = null;
+                    try {
+                        picture = video.finish().file;
+                        Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
+                        if (picture != null && app != null) {
+                            String filename = RecordingLibrary.prefix(id) + (isOut ? "@out@" : "@in@")
+                                + RecordingSaver.fileBase(app, who, isOut, when) + "_" + System.nanoTime() + ".mp4";
+                            if (VideoRecordingSaver.save(app, wav, picture, filename, cuts, MIN_DURATION_MS)) {
+                                wav.delete();
+                                return;
+                            }
+                        }
+                    } catch (Exception failure) {
+                        NezumiLog.w(Patch.CALL_RECORDING, TAG, "MP4 save failed; keeping audio", failure);
+                    } finally {
+                        if (picture != null) picture.delete();
+                    }
+                }
+                if (cuts != null && cuts.length > 0) {
+                    try {
+                        Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
+                        if (app == null) throw new IllegalStateException("Recording context unavailable");
+                        String filename = RecordingLibrary.prefix(id) + (isOut ? "@out@" : "@in@")
+                            + RecordingSaver.fileBase(app, who, isOut, when) + "_" + System.nanoTime() + ".m4a";
+                        VideoRecordingSaver.save(app, wav, null, filename, cuts, MIN_DURATION_MS);
+                    } finally {
+                        wav.delete();
+                    }
+                    return;
+                }
                 RecordingSaver.save(wav, who, id, isOut, when, MIN_DURATION_MS);
             } catch (Throwable failure) {
                 NezumiLog.e(Patch.CALL_RECORDING, TAG, "save failed", failure);

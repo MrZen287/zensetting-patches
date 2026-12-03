@@ -685,16 +685,29 @@ public final class NezumiSettingsPage {
                 modes.setVisibility(checked ? View.VISIBLE : View.GONE);
             });
         boolean auto = prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true);
+        LinearLayout callTypes = new LinearLayout(context);
+        callTypes.setOrientation(LinearLayout.VERTICAL);
+        callTypes.setVisibility(auto ? View.VISIBLE : View.GONE);
         android.widget.CompoundButton[] choices = new android.widget.CompoundButton[2];
         boolean[] syncing = {false};
         choices[0] = appearanceToggle(modes, context, vietnamese ? "Ghi tự động" : "Automatic recording",
-            "call", auto, darkMode, (button, checked) -> setRecordingMode(prefs, choices, syncing, checked));
+            "call", auto, darkMode, (button, checked) -> {
+                setRecordingMode(prefs, choices, syncing, checked);
+                callTypes.setVisibility(prefs.getBoolean(NezumiPrefs.AUTO_CALL_RECORDING, true) ? View.VISIBLE : View.GONE);
+            });
+        appearanceToggle(callTypes, context, vietnamese ? "Cuộc gọi thoại" : "Voice calls", "call",
+            prefs.getBoolean(NezumiPrefs.AUTO_RECORD_VOICE, true), darkMode,
+            (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_RECORD_VOICE, checked).apply());
+        appearanceToggle(callTypes, context, vietnamese ? "Cuộc gọi video" : "Video calls", "call",
+            prefs.getBoolean(NezumiPrefs.AUTO_RECORD_VIDEO, false), darkMode,
+            (button, checked) -> prefs.edit().putBoolean(NezumiPrefs.AUTO_RECORD_VIDEO, checked).apply());
+        modes.addView(callTypes);
         String manual = vietnamese ? "Ghi thủ công" : "Manual recording";
         choices[1] = appearanceToggle(modes, context, manual,
             "call", !auto, darkMode, (button, checked) -> setRecordingMode(prefs, choices, syncing, !checked));
         TextView manualTitle = ZaloUi.rowTitle((View) choices[1].getParent().getParent());
-        addRowNote(manualTitle, manual, vietnamese ? "Bấm nút đỏ trên màn hình cuộc gọi để ghi âm."
-            : "Tap the red button on the call screen to start recording.");
+        addRowNote(manualTitle, manual, vietnamese ? "Chạm logo Zalo để bắt đầu hoặc dừng ghi âm."
+            : "Tap the Zalo logo to start or stop recording.");
         modes.setVisibility(prefs.getBoolean(NezumiPrefs.CALL_RECORDING, true) ? View.VISIBLE : View.GONE);
         list.addView(modes);
         ZenSupport.addRow(list, context, darkMode);
@@ -803,6 +816,7 @@ public final class NezumiSettingsPage {
         Context context = list.getContext();
         LinearLayout row = new LinearLayout(context);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(ZaloUi.surface(context, darkMode));
         row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
         android.widget.ImageButton reset = new android.widget.ImageButton(
             context, null, android.R.attr.borderlessButtonStyle);

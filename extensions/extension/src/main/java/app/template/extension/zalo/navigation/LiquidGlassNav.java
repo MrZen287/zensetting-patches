@@ -53,7 +53,7 @@ public final class LiquidGlassNav {
 
     private static final String TAG = "LiquidGlassNav";
     private static final int SIDE_MARGIN_DP = 16;
-    private static final float DOCK_WIDTH_FRACTION = 0.80f;
+    private static final float DOCK_WIDTH_FRACTION = 0.75f;
     private static final int BOTTOM_GAP_DP = 12;
     /** Below maintab_tip_container's 8dp, so tips and showcases still draw over the pill. */
     private static final int LIGHT_ELEVATION_DP = 4;
@@ -95,9 +95,6 @@ public final class LiquidGlassNav {
         header.setBackdropBaseColor(dark ? 0xFF202124 : 0xFFFFFFFF);
         if ("zen_search_glass".equals(header.getTag())) {
             header.setBackdropBaseColor(0);
-            int rgb = dark ? 0x001A2532 : 0x00FFFFFF;
-            header.setTints((Math.min(config.tintAlpha(dark), 135) << 24) | rgb,
-                (dark ? 0x42 : 0x4D) << 24 | rgb, dark ? 0x44FFFFFF : 0x4025374D);
             android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
             outline.setCornerRadius((dp(header, 36) + 4) / 2f);
             outline.setColor(android.graphics.Color.TRANSPARENT);
@@ -677,7 +674,7 @@ public final class LiquidGlassNav {
             // height_tab_main is exactly what onMeasure subtracts; the XML height is the same dimen.
             nativeBarHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
                 : params != null && params.height > 0 ? params.height : dp(frame, 52);
-            barHeight = NezumiPrefs.softBlur(frame.getContext()) ? dp(frame, 52) : nativeBarHeight;
+            barHeight = dp(frame, 52);
             sideMargin = dp(frame, SIDE_MARGIN_DP);
             bottomGap = dp(frame, BOTTOM_GAP_DP);
             actionDeleteId = id(frame, "action_delete");
@@ -788,7 +785,7 @@ public final class LiquidGlassNav {
 
         private int dockWidth() {
             int available = frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight();
-            float widthFraction = NezumiPrefs.softBlur(frame.getContext()) ? 0.75f : DOCK_WIDTH_FRACTION;
+            float widthFraction = DOCK_WIDTH_FRACTION;
             return available > sideMargin * 2
                 ? Math.min(Math.round(available * widthFraction), available - sideMargin * 2)
                 : ViewGroup.LayoutParams.MATCH_PARENT;
