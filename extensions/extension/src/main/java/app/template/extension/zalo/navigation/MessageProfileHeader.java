@@ -105,8 +105,7 @@ final class MessageProfileHeader {
         identity.setPadding(size(23.5f), 0, size(4), 0);
         identity.addView(avatarSlot, new LinearLayout.LayoutParams(avatarSize, avatarSize));
         LinearLayout.LayoutParams namePlacement = new LinearLayout.LayoutParams(0, -2, 1);
-        // The title column starts 91 dp from the leading edge of the message list.
-        namePlacement.setMarginStart(size(23.5f));
+        namePlacement.setMarginStart(size(9));
         identity.addView(name, namePlacement);
         identity.setVisibility(View.GONE);
         search.addView(identity, new FrameLayout.LayoutParams(-1, -1));

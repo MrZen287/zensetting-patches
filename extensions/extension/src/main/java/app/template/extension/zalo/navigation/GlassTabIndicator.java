@@ -38,6 +38,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private final int[] tabLocation = new int[2];
     private final int[] iconLocation = new int[2];
     private final int[] hostLocation = new int[2];
+    private static final String[] DISCOVERY_BADGE_IDS = {"numnotification", "reddot"};
     static final int UNREAD_COLOR = 0xFFFF454F;
     static final int UNREAD_DIAMETER_DP = 18;
     static final int UNREAD_TEXT_DP = 10;
@@ -218,12 +219,28 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     @Override
     public boolean onPreDraw() {
         try {
+            hideDiscoveryBadge();
             scaleSelectedIcons();
             step();
         } catch (RuntimeException ignored) {
             // Geometry is best effort; never break the window's draw.
         }
         return true;
+    }
+
+    private void hideDiscoveryBadge() {
+        int discoveryId = resourceId("maintab_discovery");
+        if (discoveryId == 0) return;
+        View discovery = tabBar.findViewById(discoveryId);
+        if (discovery == null) return;
+        for (String name : DISCOVERY_BADGE_IDS) {
+            int id = resourceId(name);
+            if (id == 0) continue;
+            View badge = discovery.findViewById(id);
+            if (badge != null && badge.getVisibility() == View.VISIBLE) {
+                badge.setVisibility(View.INVISIBLE);
+            }
+        }
     }
 
     private void scaleSelectedIcons() {

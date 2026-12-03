@@ -40,7 +40,6 @@ public final class NezumiPrefs {
 
     public static final String MUTE_ALL_IN_MUTED_GROUPS = "mute_mention_all_muted_groups";
     public static final String MUTE_ALL_GROUP_OVERRIDE = "mute_all_override:";
-    public static final String RICH_TEXT = "rich_text_toolbar";
     /** Whether the formatting toolbar above the composer is open; global, remembered across chats. */
     public static final String RICH_TEXT_TOOLBAR_OPEN = "rich_text_toolbar_open";
     /** Cache of the selected launcher icon key (original, nature, glitch, pixel, custom); the enabled alias is the source of truth. */
@@ -120,8 +119,30 @@ public final class NezumiPrefs {
         return context != null && of(context).getBoolean(STOCK_APPEARANCE, false);
     }
 
+    public enum RecordingMode { OFF, AUTO, MANUAL }
+
+    private static String recordingModeKey(boolean video) {
+        return video ? "video_recording_mode" : "voice_recording_mode";
+    }
+
+    public static RecordingMode recordingMode(android.content.SharedPreferences prefs, boolean video) {
+        String saved = prefs.getString(recordingModeKey(video), null);
+        if (saved != null) {
+            if ("AUTO".equals(saved)) return RecordingMode.AUTO;
+            if ("MANUAL".equals(saved)) return RecordingMode.MANUAL;
+            return RecordingMode.OFF;
+        }
+        if (!prefs.getBoolean(AUTO_CALL_RECORDING, true)) return RecordingMode.MANUAL;
+        if (prefs.getBoolean(video ? AUTO_RECORD_VIDEO : AUTO_RECORD_VOICE, !video)) return RecordingMode.AUTO;
+        return video ? RecordingMode.MANUAL : RecordingMode.OFF;
+    }
+
+    static void setRecordingMode(android.content.SharedPreferences prefs, boolean video, RecordingMode mode) {
+        prefs.edit().putString(recordingModeKey(video), mode.name()).apply();
+    }
+
     public static boolean bool(Context context, String key, boolean fallback) {
-        if ((key.equals(RICH_TEXT) || key.equals(TRUE_BLACK_CALL_SCREEN) || key.equals(HIDE_DISCOVERY))
+        if ((key.equals(TRUE_BLACK_CALL_SCREEN) || key.equals(HIDE_DISCOVERY))
                 && ofStockAppearance(context)) return false;
         switch (key) {
             case REACTION:

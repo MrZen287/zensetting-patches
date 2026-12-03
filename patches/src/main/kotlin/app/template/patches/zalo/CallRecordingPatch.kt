@@ -75,7 +75,7 @@ private val recordingShareProviderPatch = resourcePatch {
 @Suppress("unused")
 val callRecordingPatch = bytecodePatch(
     name = "Ghi âm cuộc gọi",
-    description = "Ghi âm cuộc gọi thoại và lưu cuộc gọi video 1–1 thành MP4. Chạm logo Zalo để ghi thủ công. Video mặc định ghi thủ công, có thể bật ghi tự động riêng cho thoại và video. Xem lại bản ghi theo hội thoại.",
+    description = "Ghi âm cuộc gọi thoại và lưu cuộc gọi video 1–1 thành MP4. Chọn ghi tự động hoặc chạm chữ Zalo để ghi thủ công, tùy chỉnh riêng cho thoại và video. Xem lại bản ghi theo hội thoại hoặc lọc cuộc gọi đến và đi trong danh sách toàn màn hình.",
     default = true,
 ) {
     compatibleWith(Compatibility(
