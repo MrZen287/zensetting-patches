@@ -88,14 +88,14 @@ public final class CallRecorder {
     private static synchronized void scheduleAutoCheck() {
         if (autoStarted || autoCheck != null) return;
         Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
-        if (app == null || !autoEnabled(app)) return;
+        if (app == null || !NezumiPrefs.bool(app, NezumiPrefs.CALL_RECORDING, true)) return;
         autoCheck = new Runnable() {
             private int remaining = 6;
 
             @Override public void run() {
                 synchronized (CallRecorder.class) {
                     if (autoCheck != this) return;
-                    if (!autoStarted && autoEnabled(app) && autoRecordsThisCallType(app)
+                    if (!autoStarted && recordsThisCallType(app, NezumiPrefs.RecordingMode.AUTO)
                             && confirmConnected() && peerHandle() != null) {
                         start(app);
                     }
@@ -115,9 +115,11 @@ public final class CallRecorder {
         return recording ? System.currentTimeMillis() - startedAt : 0;
     }
 
-    private static boolean autoRecordsThisCallType(Context context) {
-        boolean voice = NezumiPrefs.bool(context, NezumiPrefs.AUTO_RECORD_VOICE, true);
-        boolean video = NezumiPrefs.bool(context, NezumiPrefs.AUTO_RECORD_VIDEO, false);
+    private static boolean recordsThisCallType(Context context, NezumiPrefs.RecordingMode mode) {
+        if (!NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)) return false;
+        android.content.SharedPreferences prefs = NezumiPrefs.of(context);
+        boolean voice = NezumiPrefs.recordingMode(prefs, false) == mode;
+        boolean video = NezumiPrefs.recordingMode(prefs, true) == mode;
         if (voice == video) return voice;
         Boolean isVideo = videoCallType();
         return isVideo != null && (isVideo ? video : voice);
@@ -135,15 +137,8 @@ public final class CallRecorder {
         }
     }
 
-    private static boolean autoEnabled(Context context) {
-        return NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)
-            && NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true);
-    }
-
     static boolean isManualMode(Context context) {
-        return NezumiPrefs.bool(context, NezumiPrefs.CALL_RECORDING, true)
-            && (!NezumiPrefs.bool(context, NezumiPrefs.AUTO_CALL_RECORDING, true)
-                || (Boolean.TRUE.equals(videoCallType()) && !NezumiPrefs.bool(context, NezumiPrefs.AUTO_RECORD_VIDEO, false)));
+        return recordsThisCallType(context, NezumiPrefs.RecordingMode.MANUAL);
     }
 
     static synchronized boolean startManually(Context context) {

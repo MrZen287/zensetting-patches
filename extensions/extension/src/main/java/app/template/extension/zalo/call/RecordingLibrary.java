@@ -177,13 +177,25 @@ public final class RecordingLibrary {
         if (Build.VERSION.SDK_INT >= 29 && !activity.isFinishing()) open(activity, "");
     }
 
+    private enum DirectionFilter {
+        ALL("Tất cả"), IN("Cuộc gọi đến"), OUT("Cuộc gọi đi");
+
+        final String label;
+        DirectionFilter(String label) { this.label = label; }
+        boolean includes(Recording row) { return this == ALL || name().equals(row.direction); }
+    }
+
     private static void open(Activity activity, String key) {
+        open(activity, key, DirectionFilter.ALL);
+    }
+
+    private static void open(Activity activity, String key, DirectionFilter filter) {
         RecordingRetention.check(activity);
         IO.execute(() -> {
             try {
                 List<Recording> rows = query(activity, key);
                 activity.runOnUiThread(() -> {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) show(activity, key, rows);
+                    if (!activity.isFinishing() && !activity.isDestroyed()) show(activity, key, rows, filter);
                 });
             } catch (RuntimeException failure) {
                 NezumiLog.w(Patch.CALL_RECORDING, TAG, "Cannot read recordings", failure);
@@ -248,13 +260,30 @@ public final class RecordingLibrary {
         return new android.graphics.drawable.InsetDrawable(ripple, dp(context, 8));
     }
 
-    private static void show(Activity activity, String key, List<Recording> rows) {
+    private static String summaryText(List<Recording> rows) {
+        if (rows.isEmpty()) return "0 bản ghi";
+        long total = 0;
+        int unknown = 0;
+        for (Recording row : rows) {
+            if (row.duration > 0) total += row.duration;
+            else unknown++;
+        }
+        if (unknown == rows.size()) return rows.size() + " bản ghi · Chưa rõ tổng thời lượng";
+        return rows.size() + " bản ghi · " + durationText(total)
+            + (unknown == 0 ? "" : " · " + unknown + " chưa rõ thời lượng");
+    }
+
+    private static void show(Activity activity, String key, List<Recording> rows, DirectionFilter initialFilter) {
         try {
             boolean dark = (activity.getResources().getConfiguration().uiMode & 0x30) == 0x20;
             int text = dark ? 0xFFE8EFFA : 0xFF14243C;
             int muted = dark ? 0xFFAABAD1 : 0xFF526782;
             int cardColor = dark ? 0xFF273448 : 0xFFF1F6FE;
             android.app.Dialog page = new android.app.Dialog(activity);
+            boolean fullScreen = key.isEmpty();
+            List<Recording> visibleRows = new ArrayList<>();
+            List<View> cards = new ArrayList<>();
+            DirectionFilter[] currentFilter = {initialFilter};
             InlinePlayback playback = new InlinePlayback(activity);
             page.setOnDismissListener(dialog -> playback.close());
             page.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -262,7 +291,7 @@ public final class RecordingLibrary {
             panel.setOrientation(LinearLayout.VERTICAL);
             android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
             surface.setColor(dark ? 0xFF20262E : 0xFFFFFFFF);
-            surface.setCornerRadius(dp(activity, 12));
+            surface.setCornerRadius(fullScreen ? 0 : dp(activity, 12));
             panel.setBackground(surface);
             panel.setClipToOutline(true);
             LinearLayout header = new LinearLayout(activity);
@@ -301,22 +330,30 @@ public final class RecordingLibrary {
             share.setColorFilter(0xFFFFFFFF);
             share.setContentDescription("Chia sẻ toàn bộ bản ghi");
             share.setEnabled(!rows.isEmpty());
-            share.setOnClickListener(view -> shareRecordings(activity, rows));
+            share.setOnClickListener(view -> shareRecordings(activity, visibleRows));
             header.setPadding(0, 0, dp(activity, 16), 0);
             header.addView(share, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
             panel.addView(header);
 
-            TextView count = new TextView(activity);
-            long total = 0;
-            int unknown = 0;
-            for (Recording row : rows) {
-                if (row.duration > 0) total += row.duration;
-                else unknown++;
+            Context filterContext = new android.view.ContextThemeWrapper(activity,
+                dark ? android.R.style.Theme_Material : android.R.style.Theme_Material_Light);
+            android.widget.Spinner filter = new android.widget.Spinner(filterContext, android.widget.Spinner.MODE_DROPDOWN);
+            if (fullScreen) {
+                List<String> labels = new ArrayList<>();
+                for (DirectionFilter direction : DirectionFilter.values()) labels.add(direction.label);
+                android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                    filterContext, android.R.layout.simple_spinner_item, labels);
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                filter.setAdapter(adapter);
+                filter.setContentDescription("Lọc theo hướng cuộc gọi");
+                LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-1, dp(activity, 48));
+                placement.setMarginStart(dp(activity, 16));
+                placement.setMarginEnd(dp(activity, 16));
+                panel.addView(filter, placement);
+                filter.setSelection(initialFilter.ordinal());
             }
-            String totalLabel = rows.isEmpty() ? "0:00" : unknown == rows.size() ? "Chưa rõ tổng thời lượng"
-                : (unknown == 0 ? "" : "Đã xác định: ") + durationText(total);
-            count.setText(rows.size() + " bản ghi · " + totalLabel
-                + (unknown == 0 ? "" : " · " + unknown + " chưa rõ thời lượng"));
+
+            TextView count = new TextView(activity);
             count.setTextColor(muted);
             count.setPadding(dp(activity, 22), dp(activity, 8), dp(activity, 16), dp(activity, 12));
             LinearLayout summary = new LinearLayout(activity);
@@ -366,6 +403,7 @@ public final class RecordingLibrary {
                 LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
                 cardParams.setMargins(dp(activity, 12), 0, dp(activity, 12), dp(activity, 8));
                 list.addView(card, cardParams);
+                cards.add(card);
 
                 LinearLayout details = new LinearLayout(activity);
                 details.setOrientation(LinearLayout.VERTICAL);
@@ -388,25 +426,23 @@ public final class RecordingLibrary {
                     badge.setTextColor(directionColor);
                     badge.setTextSize(11);
                     badge.setTypeface(null, android.graphics.Typeface.BOLD);
-                    badge.setPadding(dp(activity, 5), dp(activity, 2), dp(activity, 5), dp(activity, 2));
+                    badge.setGravity(android.view.Gravity.CENTER);
                     android.graphics.drawable.GradientDrawable badgeBackground =
                         new android.graphics.drawable.GradientDrawable();
                     badgeBackground.setCornerRadius(dp(activity, 5));
                     badgeBackground.setColor(incoming ? (dark ? 0xFF49272F : 0xFFFCE3E8)
                         : (dark ? 0xFF223C5A : 0xFFE0EDFF));
                     badge.setBackground(badgeBackground);
-                    LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(-2, -2);
+                    int badgeWidth = (int) Math.ceil(badge.getPaint().measureText("OUT")) + dp(activity, 10);
+                    int badgeHeight = badge.getPaint().getFontMetricsInt(null) + dp(activity, 4);
+                    LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(badgeWidth, badgeHeight);
                     badgeParams.setMarginStart(dp(activity, 6));
                     dateLine.addView(badge, badgeParams);
                     if (row.isVideo()) {
-                        android.widget.ImageView camera = new android.widget.ImageView(activity);
-                        int icon = activity.getResources().getIdentifier("zds_ic_video_line_24", "drawable", activity.getPackageName());
-                        camera.setImageResource(icon != 0 ? icon : android.R.drawable.presence_video_online);
-                        camera.setColorFilter(directionColor);
+                        View camera = new VideoBadge(activity, directionColor);
                         camera.setBackground(badgeBackground.getConstantState().newDrawable().mutate());
-                        camera.setPadding(dp(activity, 4), dp(activity, 3), dp(activity, 4), dp(activity, 3));
                         camera.setContentDescription("Bản ghi video");
-                        LinearLayout.LayoutParams videoParams = new LinearLayout.LayoutParams(dp(activity, 22), dp(activity, 19));
+                        LinearLayout.LayoutParams videoParams = new LinearLayout.LayoutParams(badgeWidth, badgeHeight);
                         videoParams.setMarginStart(dp(activity, 5));
                         dateLine.addView(camera, videoParams);
                     }
@@ -463,8 +499,8 @@ public final class RecordingLibrary {
                     styleSelectionBox(button, muted, checked);
                     trash.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
 
-                    selectAll.setContentDescription(selected.size() == rows.size() ? "Bỏ chọn tất cả" : "Chọn tất cả");
-                    selectAll.setChecked(selected.size() == rows.size());
+                    selectAll.setContentDescription(selected.size() == visibleRows.size() ? "Bỏ chọn tất cả" : "Chọn tất cả");
+                    selectAll.setChecked(selected.size() == visibleRows.size());
                     styleSelectionBox(selectAll, muted, selectAll.isChecked());
                 });
                 card.addView(choice, 0, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
@@ -473,7 +509,9 @@ public final class RecordingLibrary {
                     actions.setVisibility(View.VISIBLE);
                     selectAll.setVisibility(View.VISIBLE);
                     count.setPadding(0, count.getPaddingTop(), count.getPaddingRight(), count.getPaddingBottom());
-                    for (CheckBox item : choices) item.setVisibility(View.VISIBLE);
+                    for (int i = 0; i < choices.size(); i++) {
+                        if (cards.get(i).getVisibility() == View.VISIBLE) choices.get(i).setVisibility(View.VISIBLE);
+                    }
                     for (Button item : playButtons) item.setVisibility(View.GONE);
                     choice.setChecked(true);
                     return true;
@@ -494,7 +532,9 @@ public final class RecordingLibrary {
             }
             selectAll.setOnClickListener(view -> {
                 boolean check = selectAll.isChecked();
-                for (CheckBox choice : choices) choice.setChecked(check);
+                for (int i = 0; i < choices.size(); i++) {
+                    if (cards.get(i).getVisibility() == View.VISIBLE) choices.get(i).setChecked(check);
+                }
             });
             Runnable exitSelection = () -> {
                 for (CheckBox choice : choices) {
@@ -505,6 +545,34 @@ public final class RecordingLibrary {
                 count.setPadding(dp(activity, 22), count.getPaddingTop(), count.getPaddingRight(), count.getPaddingBottom());
                 for (Button item : playButtons) item.setVisibility(View.VISIBLE);
             };
+
+            Runnable applyFilter = () -> {
+                visibleRows.clear();
+                for (int i = 0; i < rows.size(); i++) {
+                    Recording row = rows.get(i);
+                    boolean visible = currentFilter[0].includes(row);
+                    cards.get(i).setVisibility(visible ? View.VISIBLE : View.GONE);
+                    if (visible) visibleRows.add(row);
+                }
+                count.setText(summaryText(visibleRows));
+                share.setEnabled(!visibleRows.isEmpty());
+                share.setContentDescription(currentFilter[0] == DirectionFilter.ALL
+                    ? "Chia sẻ toàn bộ bản ghi" : "Chia sẻ bản ghi đang hiển thị");
+            };
+            applyFilter.run();
+            if (fullScreen) filter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                    DirectionFilter direction = DirectionFilter.values()[position];
+                    if (currentFilter[0] == direction) return;
+                    playback.close();
+                    exitSelection.run();
+                    currentFilter[0] = direction;
+                    applyFilter.run();
+                    scroll.scrollTo(0, 0);
+                }
+
+                @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            });
 
             back.setOnClickListener(view -> {
                 if (actions.getVisibility() == View.VISIBLE) exitSelection.run();
@@ -517,14 +585,15 @@ public final class RecordingLibrary {
             });
 
             trash.setOnClickListener(view -> {
-                if (!selected.isEmpty()) confirmDelete(activity, key, new ArrayList<>(selected), page);
+                if (!selected.isEmpty()) confirmDelete(activity, key, new ArrayList<>(selected), page, currentFilter[0]);
             });
             page.setContentView(panel);
             android.view.Window window = page.getWindow();
             window.setBackgroundDrawableResource(android.R.color.transparent);
             page.show();
             android.content.res.Configuration config = activity.getResources().getConfiguration();
-            window.setLayout(dp(activity, Math.min(380, Math.max(1, config.screenWidthDp - 24))),
+            if (fullScreen) window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            else window.setLayout(dp(activity, Math.min(380, Math.max(1, config.screenWidthDp - 24))),
                 dp(activity, Math.min(340, Math.max(1, config.screenHeightDp - 32))));
         } catch (RuntimeException failure) {
             Toast.makeText(activity, "Không mở được bản ghi cuộc gọi", Toast.LENGTH_SHORT).show();
@@ -560,6 +629,32 @@ public final class RecordingLibrary {
         dialog.show();
         video.setVideoURI(row.uri);
         video.start();
+    }
+
+    private static final class VideoBadge extends View {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path lens = new android.graphics.Path();
+
+        VideoBadge(Context context, int color) {
+            super(context);
+            paint.setColor(color);
+            lens.moveTo(1, -1.5f);
+            lens.lineTo(6, -4);
+            lens.lineTo(6, 4);
+            lens.lineTo(1, 1.5f);
+            lens.close();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float density = getResources().getDisplayMetrics().density;
+            canvas.save();
+            canvas.translate(getWidth() / 2f, getHeight() / 2f);
+            canvas.scale(density, density);
+            canvas.drawRoundRect(-6, -4, 2, 4, 1.5f, 1.5f, paint);
+            canvas.drawPath(lens, paint);
+            canvas.restore();
+        }
     }
 
     private static final class PlaybackButton extends Button {
@@ -790,13 +885,14 @@ public final class RecordingLibrary {
         }
     }
 
-    private static void confirmDelete(Activity activity, String key, List<Recording> rows, android.app.Dialog source) {
+    private static void confirmDelete(Activity activity, String key, List<Recording> rows, android.app.Dialog source,
+            DirectionFilter filter) {
         boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(activity);
         int theme = dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert;
         AlertDialog confirmation = new AlertDialog.Builder(activity, theme)
             .setTitle(rows.size() == 1 ? "Xóa bản ghi này?" : "Xóa các bản ghi đã chọn?")
             .setMessage("Sẽ xóa " + rows.size() + " tệp ghi âm.")
-            .setNegativeButton("Hủy", (dialog, which) -> { if (source == null) open(activity, key); })
+            .setNegativeButton("Hủy", (dialog, which) -> { if (source == null) open(activity, key, filter); })
             .setPositiveButton("Xóa", (dialog, which) -> {
                 if (source != null) source.dismiss();
                 int failed = 0;
@@ -815,7 +911,7 @@ public final class RecordingLibrary {
                 }
                 if (failed > 0) Toast.makeText(activity, "Không xóa được " + failed + " bản ghi",
                     Toast.LENGTH_SHORT).show();
-                open(activity, key);
+                open(activity, key, filter);
             }).create();
         android.graphics.drawable.GradientDrawable panel = new android.graphics.drawable.GradientDrawable();
         panel.setColor(dark ? 0xFF2B2D30 : android.graphics.Color.WHITE);

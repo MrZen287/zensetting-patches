@@ -173,7 +173,10 @@ public final class ConversationFolders {
                 while (color < COUNT - 1 && used.contains(color)) color++;
                 prefs.edit().putInt("visible_count", count + 1).putInt("color:" + count, color).apply();
                 populateTabs(context, screen, prefs, tabs);
-                scroller.post(() -> scroller.smoothScrollTo(tabs.getWidth(), 0));
+                scroller.post(() -> {
+                    View created = tabs.findViewWithTag(count + 2);
+                    if (created != null) scroller.smoothScrollTo(Math.max(0, created.getRight() - scroller.getWidth()), 0);
+                });
             });
             tabBar.addView(add, new LinearLayout.LayoutParams(dp(context, 44), -1));
             tabBar.alignAddButton(add);
@@ -351,7 +354,13 @@ public final class ConversationFolders {
                 }
                 int key = (Integer) tab.getTag();
                 int folder = key == ALL ? ALL : key >= 2 ? key - 2 : -1;
-                List<?> rows = rowsForFolder(owner, source.getContext(), latestRows.getOrDefault(owner, Collections.emptyList()), folder);
+                List<?> original = latestRows.getOrDefault(owner, Collections.emptyList());
+                if (key == 0 || key == 1) {
+                    Object manager = Class.forName("s76", false, loader).getMethod("a").invoke(null);
+                    Object nativePage = manager.getClass().getMethod("v", int.class).invoke(manager, key);
+                    if (nativePage instanceof List<?>) original = (List<?>) nativePage;
+                }
+                List<?> rows = rowsForFolder(owner, source.getContext(), original, folder);
                 adapterClass.getField("d").set(previewAdapter, new ArrayList<>(rows));
 
                 Class<?> recycler = Class.forName("androidx.recyclerview.widget.RecyclerView", false, loader);
@@ -996,6 +1005,7 @@ public final class ConversationFolders {
             tabs.addView(tab, params);
         }
         addNativeTab(context, screen, tabs, "Ưu tiên", 0);
+        addNativeTab(context, screen, tabs, "Khác", 1);
         if (tabs.getParent() instanceof HorizontalScrollView
                 && tabs.getParent().getParent() instanceof LinearLayout) {
             LinearLayout bar = (LinearLayout) tabs.getParent().getParent();
@@ -1030,7 +1040,6 @@ public final class ConversationFolders {
                 updateTabSelection(screen, tabs);
             } catch (ReflectiveOperationException | RuntimeException ignored) { }
         });
-        bindManage(tab, prefs(context), index == 0 ? -3 : -4, () -> populateTabs(context, screen, prefs(context), tabs));
         LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(dp(context, 108), dp(context, 28));
         placement.setMargins(dp(context, 2), 0, dp(context, 2), 0);
         tabs.addView(tab, placement);
@@ -1101,7 +1110,7 @@ public final class ConversationFolders {
         nameInput.setSelectAllOnFocus(true);
         nameInput.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(24)});
         int[] editing = {folder};
-        nameInput.setText(folder >= 0 ? name(prefs, folder) : folder == ALL ? "Tất cả" : folder == -3 ? "Ưu tiên" : "Khác");
+        nameInput.setText(folder >= 0 ? name(prefs, folder) : "Tất cả");
         nameInput.setEnabled(folder >= 0);
         nameInput.setHint("Tên tab");
         nameInput.setTextColor(foreground);
@@ -1193,10 +1202,18 @@ public final class ConversationFolders {
         String[] names = {"Xanh dương", "Xanh lá", "Cam", "Tím", "Hồng", "Xanh ngọc", "Vàng", "Đỏ"};
         Context context = anchor.getContext();
         AnchoredPopover popup = new AnchoredPopover(anchor);
+        int currentColor = colorIndex(prefs, folder);
         for (int index : new int[]{7, 4, 2, 6, 1, 5, 0, 3}) {
             int color = index;
             android.widget.FrameLayout choice = new android.widget.FrameLayout(context);
-            choice.setContentDescription(names[index]);
+            boolean selected = index == currentColor;
+            choice.setSelected(selected);
+            choice.setContentDescription(selected ? names[index] + " · Đang chọn" : names[index]);
+            if (selected) {
+                int shade = android.graphics.Color.argb(112, android.graphics.Color.red(UNDERLINES[index]),
+                    android.graphics.Color.green(UNDERLINES[index]), android.graphics.Color.blue(UNDERLINES[index]));
+                choice.setBackground(rounded(context, shade, 6));
+            }
             View stripe = new View(context);
             stripe.setBackground(rounded(context, UNDERLINES[index], 4));
             android.widget.FrameLayout.LayoutParams stripeSize =
@@ -1990,18 +2007,21 @@ public final class ConversationFolders {
         } catch (ReflectiveOperationException | RuntimeException ignored) {
             return original;
         }
+        Context context = ZaloEnv.appContext(app.template.extension.zalo.buglog.Patch.CORE);
+        if (context == null) return original;
+        int diameter = dp(context, GlassTabIndicator.UNREAD_DIAMETER_DP);
         return new android.graphics.drawable.GradientDrawable() {
             private final android.graphics.Paint badgePaint = new android.graphics.Paint(3);
 
-            @Override public int getIntrinsicWidth() { return original.getIntrinsicHeight(); }
-            @Override public int getIntrinsicHeight() { return original.getIntrinsicHeight(); }
+            @Override public int getIntrinsicWidth() { return diameter; }
+            @Override public int getIntrinsicHeight() { return diameter; }
             @Override public boolean getPadding(android.graphics.Rect padding) { return original.getPadding(padding); }
 
             @Override public void draw(android.graphics.Canvas canvas) {
                 android.graphics.Rect bounds = getBounds();
                 badgePaint.setColor(GlassTabIndicator.UNREAD_COLOR);
                 canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(),
-                    Math.min(bounds.width(), bounds.height()) / 2f, badgePaint);
+                    diameter / 2f, badgePaint);
             }
         };
     }
