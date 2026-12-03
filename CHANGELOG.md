@@ -1,3 +1,7 @@
+## [2.0.47.2](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.47.2) (2026-12-03)
+
+- Gỡ bản vá Biểu tượng tìm kiếm lấp lánh.
+
 ## [2.0.47.1](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.0.47.1) (2026-12-03)
 
 - Bug fix.
