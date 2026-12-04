@@ -3,11 +3,15 @@ package app.template.extension.zalo.settings;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** Shared-preference file and keys backing every Nezumi option. */
-public final class NezumiPrefs {
-    private NezumiPrefs() { }
+/** Shared-preference file and keys backing every Zen option. */
+public final class ZenPrefs {
+    private ZenPrefs() { }
 
     private static final String NAME = "nezumi_settings";
+    public static final String FOLD_MESSAGES = "fold_messages";
+    public static final String FOLD_COLUMN_SHADOW = "fold_column_shadow";
+    public static final String FOLD_COLUMN_RATIO = "fold_column_ratio";
+    public static final String THANOS_EFFECT = "thanos_effect";
     public static final String REACTION = "unlock_icon_react";
     public static final String HIDE_TYPING = "hide_text_typing";
     public static final String HIDE_READ_RECEIPTS = "hide_read_receipts";
@@ -44,7 +48,19 @@ public final class NezumiPrefs {
     public static final String RICH_TEXT_TOOLBAR_OPEN = "rich_text_toolbar_open";
     /** Cache of the selected launcher icon key (original, nature, glitch, pixel, custom); the enabled alias is the source of truth. */
     public static final String APP_ICON = "app_icon";
-    /** Liquid glass navigation bar; default on. Read when the main screen is created (the Activity is recreated on change). */
+    public static final String FLOATING_DOCK = "floating_dock";
+    public static final String DOCK_STYLE = "dock_style";
+
+    public enum DockStyle { DEFAULT, ZEN_BLUR, LIQUID_GLASS }
+
+    public static DockStyle dockStyle(Context context) {
+        SharedPreferences prefs = of(context);
+        String style = prefs.getString(DOCK_STYLE, "");
+        if (DockStyle.DEFAULT.name().equals(style)) return DockStyle.DEFAULT;
+        if (DockStyle.LIQUID_GLASS.name().equals(style)) return DockStyle.LIQUID_GLASS;
+        if (DockStyle.ZEN_BLUR.name().equals(style)) return DockStyle.ZEN_BLUR;
+        return prefs.getBoolean(FLOATING_DOCK, false) ? DockStyle.LIQUID_GLASS : DockStyle.ZEN_BLUR;
+    }
     public static final String LIQUID_GLASS_ENABLED = "liquid_glass_enabled";
     public static final String STOCK_APPEARANCE = "stock_appearance";
     public static final String SOFT_BLUR = "soft_blur";
@@ -83,13 +99,7 @@ public final class NezumiPrefs {
     }
 
     public static synchronized SharedPreferences of(Context context) {
-        SharedPreferences preferences = context.getSharedPreferences(NAME, Context.MODE_PRIVATE);
-        String migration = "liquid_glass_default_off_2038";
-        if (!preferences.getBoolean(migration, false)) {
-            preferences.edit().putBoolean(LIQUID_GLASS_ENABLED, false)
-                .putBoolean(migration, true).commit();
-        }
-        return preferences;
+        return context.getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }
 
     /** Reads a boolean option; a missing context means the option is treated as off. */
@@ -103,7 +113,7 @@ public final class NezumiPrefs {
     }
 
     public static boolean glassEnabled(Context context, String key) {
-        return !stockAppearance(context) && bool(context, LIQUID_GLASS_ENABLED, false) && !softBlur(context)
+        return !stockAppearance(context) && bool(context, LIQUID_GLASS_ENABLED, true)
             && bool(context, key, true);
     }
 
@@ -161,7 +171,7 @@ public final class NezumiPrefs {
         }
         SharedPreferences.Editor edit = settings.edit().putBoolean(STOCK_APPEARANCE, true)
             .remove(SAVED_ONLINE_SHARING);
-        String[] switches = {SOFT_BLUR, LIQUID_GLASS_ENABLED, LIQUID_GLASS_NAV, LIQUID_GLASS_CHAT,
+        String[] switches = {THANOS_EFFECT, FLOATING_DOCK, SOFT_BLUR, LIQUID_GLASS_ENABLED, LIQUID_GLASS_NAV, LIQUID_GLASS_CHAT,
             LIQUID_GLASS_TABS, LIQUID_GLASS_MESSAGES, CUSTOM_AVATAR, CHAT_HEADER_AVATAR, MESSAGES_AVATAR,
             TRUE_BLACK_CALL_SCREEN, MUTE_ALL_IN_MUTED_GROUPS, HIDE_DISCOVERY, HIDE_ONLINE_STATUS,
             HIDE_TYPING, HIDE_READ_RECEIPTS, SHOW_MARK_AS_READ_BUTTON, HIDE_DELIVERY_RECEIPTS,
@@ -177,8 +187,8 @@ public final class NezumiPrefs {
         context.getSharedPreferences("zeldris_patch_settings", Context.MODE_PRIVATE).edit()
             .putBoolean("hide_discovery", false).putBoolean("hide_timeline", false)
             .putBoolean("hide_contacts", false).putBoolean("keep_recalled_messages", false).apply();
-        app.template.extension.zalo.buglog.NezumiLog.setOff(context, false);
-        app.template.extension.zalo.buglog.NezumiLog.setDetailed(context, false);
+        app.template.extension.zalo.buglog.ZenLog.setOff(context, false);
+        app.template.extension.zalo.buglog.ZenLog.setDetailed(context, false);
     }
 
     public static boolean bool(Context context, String key, boolean fallback) {
