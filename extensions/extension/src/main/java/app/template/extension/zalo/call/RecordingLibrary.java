@@ -83,7 +83,16 @@ public final class RecordingLibrary {
     }
 
     private static Object field(Object owner, String name) throws ReflectiveOperationException {
-        return owner.getClass().getField(name).get(owner);
+        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(owner);
+            } catch (NoSuchFieldException ignored) {
+                // Keep walking up the class hierarchy.
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 
     private static final class Recording {

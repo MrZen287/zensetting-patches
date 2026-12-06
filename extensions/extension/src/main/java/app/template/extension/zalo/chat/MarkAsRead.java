@@ -207,7 +207,15 @@ public final class MarkAsRead {
     }
 
     private static Object fieldValue(Object owner, String name) throws ReflectiveOperationException {
-        Field field = owner.getClass().getField(name);
-        return field.get(owner);
+        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(owner);
+            } catch (NoSuchFieldException ignored) {
+                // Keep walking up the class hierarchy.
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 }

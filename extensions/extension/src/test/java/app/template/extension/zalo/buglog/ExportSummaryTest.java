@@ -45,8 +45,8 @@ public class ExportSummaryTest {
 
     private static String build() {
         return ExportSummary.build(Arrays.asList(
-            new ExportSummary.LogFile("nezumi.1.log", OLD_SESSION),
-            new ExportSummary.LogFile("nezumi.log", NEW_SESSION)));
+            new ExportSummary.LogFile("zen.1.log", OLD_SESSION),
+            new ExportSummary.LogFile("zen.log", NEW_SESSION)));
     }
 
     private static String row(String summary, String id) {
@@ -141,8 +141,8 @@ public class ExportSummaryTest {
                 "mark-as-read-from-notifications [hook]")
             + line("2026-11-27 11:00:03.000", 'I', "mark-as-read-from-notifications", "Hook", "hook fired");
         String summary = ExportSummary.build(Arrays.asList(
-            new ExportSummary.LogFile("nezumi.log", main),
-            new ExportSummary.LogFile("nezumi-push.log", push)));
+            new ExportSummary.LogFile("zen.log", main),
+            new ExportSummary.LogFile("zen-push.log", push)));
         assertTrue(row(summary, "keep-recalled-messages").contains(" yes "));
         assertTrue(row(summary, "mark-as-read-from-notifications").contains(" yes "));
         // The header shown is still the main process's.

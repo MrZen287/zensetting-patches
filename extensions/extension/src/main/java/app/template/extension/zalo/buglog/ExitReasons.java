@@ -29,6 +29,8 @@ final class ExitReasons {
 
     private static final String TAG = "ExitReasons";
     private static final int MAX_TRACE_BYTES = 64 * 1024;
+    /** Protobuf tombstones include every thread; read enough to reach the faulting thread. */
+    private static final int MAX_TOMBSTONE_BYTES = 2 * 1024 * 1024;
 
     static void recordAsync(Context context) {
         if (Build.VERSION.SDK_INT < 30) return;
@@ -88,30 +90,45 @@ final class ExitReasons {
     }
 
     /**
-     * ANR traces are plain text. Native tombstones (Android 12+) are protobuf, so only their
-     * printable runs (signal, abort message, backtrace symbols and library paths) are kept.
+     * ANR traces are plain text. Native tombstones (Android 12+) are protobuf, so we parse the
+     * faulting signal and crashing thread's backtrace first and fall back to printable ASCII runs
+     * only if the stream is not a recognized tombstone.
      */
     private static String readTrace(ApplicationExitInfo exit, boolean binary) {
         try (InputStream in = exit.getTraceInputStream()) {
             if (in == null) return null;
+            int limit = binary ? MAX_TOMBSTONE_BYTES : MAX_TRACE_BYTES;
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             int read;
-            while (bytes.size() < MAX_TRACE_BYTES && (read = in.read(buffer)) != -1) bytes.write(buffer, 0, read);
+            while (bytes.size() < limit && (read = in.read(buffer, 0, Math.min(buffer.length, limit - bytes.size()))) != -1) {
+                bytes.write(buffer, 0, read);
+            }
+            boolean truncated = bytes.size() >= limit && in.read() != -1;
             byte[] data = bytes.toByteArray();
-            String text = binary ? printableRuns(data) : new String(data, StandardCharsets.UTF_8);
-            if (data.length >= MAX_TRACE_BYTES) text += "\n  ... (truncated)";
+            if (binary) {
+                String parsed = TombstoneParser.parse(data);
+                if (parsed != null) {
+                    return truncated ? parsed + "  ... (tombstone exceeded 2 MB)\n" : parsed;
+                }
+                int fallbackLimit = Math.min(data.length, MAX_TRACE_BYTES);
+                String text = printableRuns(data, fallbackLimit);
+                if (data.length > fallbackLimit || truncated) text += "\n  ... (truncated)";
+                return text;
+            }
+            String text = new String(data, StandardCharsets.UTF_8);
+            if (truncated) text += "\n  ... (truncated)";
             return text;
         } catch (IOException | RuntimeException failure) {
             return "  (trace unavailable: " + failure + ")";
         }
     }
 
-    private static String printableRuns(byte[] data) {
+    private static String printableRuns(byte[] data, int length) {
         StringBuilder out = new StringBuilder();
         int start = -1;
-        for (int index = 0; index <= data.length; index++) {
-            boolean printable = index < data.length && data[index] >= 0x20 && data[index] < 0x7f;
+        for (int index = 0; index <= length; index++) {
+            boolean printable = index < length && data[index] >= 0x20 && data[index] < 0x7f;
             if (printable && start < 0) start = index;
             if (!printable && start >= 0) {
                 if (index - start >= 6) out.append("  ").append(new String(data, start, index - start, StandardCharsets.US_ASCII)).append('\n');

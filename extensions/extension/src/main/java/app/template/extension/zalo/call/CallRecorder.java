@@ -31,6 +31,7 @@ public final class CallRecorder {
 
     private static final String TAG = "CallRecorder";
     private static final long MIN_DURATION_MS = 2000;
+    private static final long AUTO_START_SETTLE_MS = 800;
 
     // Obfuscated Zalo 26.11.01 names, kept in one place.
     private static final String PEER_JNI = "com.vng.zing.vn.zrtc.PeerJNI";
@@ -90,14 +91,31 @@ public final class CallRecorder {
         Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
         if (app == null || !ZenPrefs.bool(app, ZenPrefs.CALL_RECORDING, true)) return;
         autoCheck = new Runnable() {
-            private int remaining = 6;
+            private int remaining = 12;
+            private long connectedSince = -1L;
 
             @Override public void run() {
                 synchronized (CallRecorder.class) {
                     if (autoCheck != this) return;
-                    if (!autoStarted && recordsThisCallType(app, ZenPrefs.RecordingMode.AUTO)
-                            && confirmConnected() && peerHandle() != null) {
-                        start(app);
+                    if (!autoStarted && recordsThisCallType(app, ZenPrefs.RecordingMode.AUTO)) {
+                        Object peer = peerHandle();
+                        boolean ready = confirmConnected() && peer != null && peerPointer(peer) != 0L;
+                        if (ready) {
+                            long now = android.os.SystemClock.uptimeMillis();
+                            if (connectedSince < 0L) {
+                                connectedSince = now;
+                                MAIN.postDelayed(this, AUTO_START_SETTLE_MS);
+                                return;
+                            }
+                            if (now - connectedSince >= AUTO_START_SETTLE_MS) {
+                                start(app);
+                            } else {
+                                MAIN.postDelayed(this, AUTO_START_SETTLE_MS - (now - connectedSince));
+                                return;
+                            }
+                        } else {
+                            connectedSince = -1L;
+                        }
                     }
                     if (!autoStarted && --remaining > 0) MAIN.postDelayed(this, 250);
                     else autoCheck = null;
@@ -158,7 +176,8 @@ public final class CallRecorder {
         if (recording) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         Object peer = peerHandle();
-        if (peer == null || !isConnected()) {
+        long pointer = peerPointer(peer);
+        if (peer == null || pointer == 0L || !isConnected()) {
             toast("Cuộc gọi chưa kết nối");
             return;
         }
@@ -170,7 +189,10 @@ public final class CallRecorder {
             peerName = callerName(app);
             peerId = callerId();
             outgoing = nextOutgoing;
-            nativeRecord(peer, true, file.getAbsolutePath());
+            Boolean video = videoCallType();
+            ZenLog.i(Patch.CALL_RECORDING, TAG, "starting native audio record video=" + video
+                + " ptr=0x" + Long.toHexString(pointer));
+            nativeRecord(pointer, true, file.getAbsolutePath());
             wavFile = file;
             startedAt = System.currentTimeMillis();
             recording = true;
@@ -227,7 +249,8 @@ public final class CallRecorder {
         }
         try {
             Object peer = peerHandle();
-            if (peer != null) nativeRecord(peer, false, "");
+            long pointer = peerPointer(peer);
+            if (pointer != 0L) nativeRecord(pointer, false, "");
             else ZenLog.w(Patch.CALL_RECORDING, TAG, "peer already gone at stop; WAV header may be unfinished");
         } catch (Throwable failure) {
             ZenLog.e(Patch.CALL_RECORDING, TAG, "native stop failed", failure);
@@ -297,8 +320,18 @@ public final class CallRecorder {
         }
     }
 
-    private static void nativeRecord(Object peer, boolean start, String path) throws Exception {
-        long pointer = peer.getClass().getField(PEER_PTR_FIELD).getLong(peer);
+    private static long peerPointer(Object peer) {
+        if (peer == null) return 0L;
+        try {
+            return peer.getClass().getField(PEER_PTR_FIELD).getLong(peer);
+        } catch (Throwable failure) {
+            ZenLog.e(Patch.CALL_RECORDING, TAG, "peer pointer lookup failed", failure);
+            return 0L;
+        }
+    }
+
+    private static void nativeRecord(long pointer, boolean start, String path) throws Exception {
+        if (pointer == 0L) throw new IllegalStateException("peer native pointer is 0");
         Method method = Class.forName(PEER_JNI).getMethod("zrtc_peer_start_record_audio",
             long.class, boolean.class, String.class);
         method.invoke(null, pointer, start, path);

@@ -10,10 +10,13 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.media.Image;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -21,13 +24,15 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
-import android.view.Surface;
 import android.view.TextureView;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -43,10 +48,11 @@ import app.template.extension.zalo.buglog.Patch;
  *
  * <p>Encoding: a main-thread frame clock copies the two views with {@link TextureView#getBitmap(Bitmap)}
  * into reused bitmaps (skipped while the previous frame is still being drawn). A render thread
- * composes them on the H.264 encoder's input surface with {@link Surface#lockHardwareCanvas()}:
- * portrait canvas, remote center-cropped full frame, local as a rounded picture-in-picture top right.
- * A drain thread writes the encoded samples to a video-only mp4 in the cache; the audio is muxed in
- * at stop by {@link RecordingSaver}. While {@link CallScreen} says the call screen is not full screen
+ * composes them onto a reused CPU bitmap and feeds YUV420 frames into a software H.264 encoder
+ * ({@code c2.android.avc.encoder} when available), avoiding {@code Surface.lockHardwareCanvas()}
+ * and hardware VPU contention with Zalo's live WebRTC video pipeline. A drain thread writes the
+ * encoded samples to a video-only mp4 in the cache; the audio is muxed in at stop by
+ * {@link VideoRecordingSaver}. While {@link CallScreen} says the call screen is not full screen
  * the recording is paused: nothing is drawn and the paused time is removed from the timestamps.
  */
 public final class CallVideoCapture {
@@ -113,13 +119,13 @@ public final class CallVideoCapture {
 
     // ---- quality ----
 
-    /** Thấp / Chuẩn / Cao. */
+    /** Thấp / Chuẩn / Cao. Default to 480p@15fps so software AVC stays lightweight during live calls. */
     static final int[][] QUALITIES = {
         { 480, 854, 15, 1_500_000 },
         { 720, 1280, 20, 3_000_000 },
         { 720, 1280, 30, 5_000_000 },
     };
-    static final int DEFAULT_QUALITY = 1;
+    static final int DEFAULT_QUALITY = 0;
 
     // ---- session ----
 
@@ -134,6 +140,22 @@ public final class CallVideoCapture {
         }
     }
 
+    private static final class SelectedEncoder {
+        final MediaCodec codec;
+        final String name;
+        final int colorFormat;
+        final int width;
+        final int height;
+
+        SelectedEncoder(MediaCodec codec, String name, int colorFormat, int width, int height) {
+            this.codec = codec;
+            this.name = name;
+            this.colorFormat = colorFormat;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private final Context context;
@@ -144,24 +166,31 @@ public final class CallVideoCapture {
     private final long periodMs;
     private final File file;
     private final MediaCodec codec;
-    private final Surface surface;
+    private final String codecName;
+    private final int colorFormat;
     private final MediaMuxer muxer;
     private final HandlerThread renderThread;
     private final Handler render;
     private final Thread drainThread;
 
+    // Reused CPU composition and YUV conversion buffers (render thread only).
+    private final Bitmap frameBitmap;
+    private final Canvas frameCanvas;
+    private final int[] framePixels;
+    private final byte[] yRow;
+    private final byte[] uRow;
+    private final byte[] vRow;
+
     private volatile boolean running = true;
     private volatile boolean failed;
     private volatile boolean renderBusy;
     private volatile boolean eosSignaled;
-    private volatile long firstPostNs;
-    private int frames;              // drain thread
-    private boolean muxerStarted;    // drain thread
-    private long lastPtsUs = -1;     // drain thread
-    private long ptsOffsetNs;        // drain thread
-    private boolean ptsChecked;      // drain thread
-    private long nextTickAt;         // main thread
-    private boolean pauseToastShown; // main thread
+    private long lastInputPtsUs = -1; // render thread
+    private int frames;               // drain thread
+    private boolean muxerStarted;     // drain thread
+    private long lastPtsUs = -1;      // drain thread
+    private long nextTickAt;          // main thread
+    private boolean pauseToastShown;  // main thread
 
     // Main thread writes these only while !renderBusy; the render thread reads them while renderBusy.
     private Bitmap remoteBitmap;
@@ -189,28 +218,30 @@ public final class CallVideoCapture {
         this.peerName = peerName == null ? "" : peerName;
         this.periodMs = Math.max(1, 1000 / quality[2]);
         this.file = file;
-        MediaCodec created = MediaCodec.createEncoderByType(MIME);
-        int[] size = configure(created, quality);
-        if (size == null) {
-            created.release();
-            throw new IOException("no supported encoder size for " + quality[0] + "x" + quality[1]);
+        SelectedEncoder selected = createEncoder(quality);
+        if (selected == null) {
+            throw new IOException("no supported YUV420 AVC encoder for " + quality[0] + "x" + quality[1]);
         }
-        width = size[0];
-        height = size[1];
-        codec = created;
-        Surface input = null;
+        width = selected.width;
+        height = selected.height;
+        codec = selected.codec;
+        codecName = selected.name;
+        colorFormat = selected.colorFormat;
         MediaMuxer output = null;
         try {
-            input = codec.createInputSurface();
             codec.start();
             output = new MediaMuxer(file.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
         } catch (IOException | RuntimeException failure) {
-            if (input != null) input.release();
             codec.release();
             throw failure;
         }
-        surface = input;
         muxer = output;
+        frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        frameCanvas = new Canvas(frameBitmap);
+        framePixels = new int[width * height];
+        yRow = new byte[width];
+        uRow = new byte[width / 2];
+        vRow = new byte[width / 2];
         renderThread = new HandlerThread("ZenCallVideoRender");
         renderThread.start();
         render = new Handler(renderThread.getLooper());
@@ -226,30 +257,102 @@ public final class CallVideoCapture {
         namePaint.setFakeBoldText(true);
     }
 
-    /** Configures the encoder for the quality, trying a 16-aligned size when the exact one is refused. */
-    private static int[] configure(MediaCodec codec, int[] quality) {
-        int[][] sizes = {
-            { quality[0], quality[1] },
-            { quality[0] / 16 * 16, quality[1] / 16 * 16 },
+    /**
+     * Selects and configures an AVC encoder with YUV420 byte-buffer input, preferring a software-only
+     * encoder (e.g. {@code c2.android.avc.encoder}) so recording does not contend with Zalo WebRTC's
+     * hardware VPU pipeline or trigger Qualcomm/HIDL surface crashes.
+     */
+    private static SelectedEncoder createEncoder(int[] quality) {
+        List<MediaCodecInfo> software = new ArrayList<>();
+        List<MediaCodecInfo> hardware = new ArrayList<>();
+        try {
+            MediaCodecInfo[] infos = new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos();
+            for (MediaCodecInfo info : infos) {
+                if (!info.isEncoder() || !supportsType(info, MIME)) continue;
+                if (isSoftwareCodec(info)) software.add(info);
+                else hardware.add(info);
+            }
+        } catch (RuntimeException failure) {
+            ZenLog.w(Patch.CALL_RECORDING, TAG, "codec list query failed", failure);
+        }
+        List<MediaCodecInfo> ordered = new ArrayList<>(software.size() + hardware.size());
+        ordered.addAll(software);
+        ordered.addAll(hardware);
+        for (MediaCodecInfo info : ordered) {
+            int format = pickYuvColorFormat(info);
+            if (format == 0) continue;
+            SelectedEncoder configured = tryConfigure(info, format, quality);
+            if (configured != null) return configured;
+        }
+        return null;
+    }
+
+    private static boolean supportsType(MediaCodecInfo info, String mime) {
+        for (String type : info.getSupportedTypes()) {
+            if (mime.equalsIgnoreCase(type)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isSoftwareCodec(MediaCodecInfo info) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            return info.isSoftwareOnly();
+        }
+        String name = info.getName().toLowerCase(Locale.US);
+        return name.startsWith("c2.android.") || name.startsWith("omx.google.") || name.contains(".sw.");
+    }
+
+    private static int pickYuvColorFormat(MediaCodecInfo info) {
+        int[] formats;
+        try {
+            formats = info.getCapabilitiesForType(MIME).colorFormats;
+        } catch (RuntimeException failure) {
+            return 0;
+        }
+        int[] preferred = {
+            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible,
+            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar,
+            MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar,
         };
+        for (int candidate : preferred) {
+            for (int supported : formats) {
+                if (supported == candidate) return candidate;
+            }
+        }
+        return 0;
+    }
+
+    private static SelectedEncoder tryConfigure(MediaCodecInfo info, int colorFormat, int[] quality) {
+        int alignedW = Math.max(16, (quality[0] / 16) * 16);
+        int alignedH = Math.max(16, (quality[1] / 16) * 16);
+        int[][] sizes = (alignedW == quality[0] && alignedH == quality[1])
+            ? new int[][] { { alignedW, alignedH } }
+            : new int[][] { { alignedW, alignedH }, { quality[0], quality[1] } };
+        MediaCodecInfo.VideoCapabilities capabilities;
+        try {
+            capabilities = info.getCapabilitiesForType(MIME).getVideoCapabilities();
+        } catch (RuntimeException failure) {
+            return null;
+        }
         for (int[] size : sizes) {
+            if (capabilities != null && !capabilities.isSizeSupported(size[0], size[1])) continue;
+            MediaCodec created = null;
             try {
-                MediaCodecInfo.VideoCapabilities capabilities =
-                    codec.getCodecInfo().getCapabilitiesForType(MIME).getVideoCapabilities();
-                if (capabilities != null && !capabilities.isSizeSupported(size[0], size[1])) continue;
+                created = MediaCodec.createByCodecName(info.getName());
                 MediaFormat format = MediaFormat.createVideoFormat(MIME, size[0], size[1]);
-                format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                format.setInteger(MediaFormat.KEY_COLOR_FORMAT, colorFormat);
                 format.setInteger(MediaFormat.KEY_BIT_RATE, quality[3]);
                 format.setInteger(MediaFormat.KEY_FRAME_RATE, quality[2]);
                 format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
-                codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-                return size;
-            } catch (RuntimeException failure) {
-                ZenLog.w(Patch.CALL_RECORDING, TAG, "encoder refused " + size[0] + "x" + size[1], failure);
-                try {
-                    codec.reset();
-                } catch (RuntimeException ignored) {
-                    return null;
+                created.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                return new SelectedEncoder(created, info.getName(), colorFormat, size[0], size[1]);
+            } catch (IOException | RuntimeException failure) {
+                ZenLog.w(Patch.CALL_RECORDING, TAG,
+                    "encoder " + info.getName() + " refused " + size[0] + "x" + size[1], failure);
+                if (created != null) {
+                    try {
+                        created.release();
+                    } catch (RuntimeException ignored) { }
                 }
             }
         }
@@ -266,7 +369,8 @@ public final class CallVideoCapture {
             file = File.createTempFile("video_", ".mp4", dir);
             CallVideoCapture capture = new CallVideoCapture(context, timeline, peerName, chosen, file);
             ZenLog.i(Patch.CALL_RECORDING, TAG, "video start " + capture.width + "x" + capture.height
-                + " @" + chosen[2] + "fps " + chosen[3] / 1000 + "kbps");
+                + " @" + chosen[2] + "fps " + chosen[3] / 1000 + "kbps codec=" + capture.codecName
+                + " fmt=0x" + Integer.toHexString(capture.colorFormat));
             MAIN.post(() -> {
                 capture.nextTickAt = SystemClock.uptimeMillis();
                 capture.tick();
@@ -376,42 +480,201 @@ public final class CallVideoCapture {
     private void drawFrame() {
         try {
             if (!running || failed) return;
-            Canvas canvas = surface.lockHardwareCanvas();
-            try {
-                canvas.drawColor(Color.BLACK);
-                if (drawRemote) {
-                    Bitmap bitmap = remoteBitmap;
-                    float scale = Math.max(width / (float) bitmap.getWidth(), height / (float) bitmap.getHeight());
-                    int cropWidth = Math.min(bitmap.getWidth(), Math.round(width / scale));
-                    int cropHeight = Math.min(bitmap.getHeight(), Math.round(height / scale));
-                    int left = (bitmap.getWidth() - cropWidth) / 2;
-                    int top = (bitmap.getHeight() - cropHeight) / 2;
-                    source.set(left, top, left + cropWidth, top + cropHeight);
-                    target.set(0, 0, width, height);
-                    canvas.drawBitmap(bitmap, source, target, bitmapPaint);
-                } else {
-                    drawName(canvas);
-                }
-                if (drawLocal) {
-                    Bitmap bitmap = localBitmap;
-                    float margin = width * 0.04f;
-                    float radius = width * 0.03f;
-                    pip.set(width - margin - bitmap.getWidth(), margin, width - margin, margin + bitmap.getHeight());
-                    shaderMatrix.setTranslate(pip.left, pip.top);
-                    localShader.setLocalMatrix(shaderMatrix);
-                    canvas.drawRoundRect(pip, radius, radius, pipPaint);
-                    canvas.drawRoundRect(pip, radius, radius, borderPaint);
-                }
-            } finally {
-                surface.unlockCanvasAndPost(canvas);
+            frameCanvas.drawColor(Color.BLACK);
+            if (drawRemote) {
+                Bitmap bitmap = remoteBitmap;
+                float scale = Math.max(width / (float) bitmap.getWidth(), height / (float) bitmap.getHeight());
+                int cropWidth = Math.min(bitmap.getWidth(), Math.round(width / scale));
+                int cropHeight = Math.min(bitmap.getHeight(), Math.round(height / scale));
+                int left = (bitmap.getWidth() - cropWidth) / 2;
+                int top = (bitmap.getHeight() - cropHeight) / 2;
+                source.set(left, top, left + cropWidth, top + cropHeight);
+                target.set(0, 0, width, height);
+                frameCanvas.drawBitmap(bitmap, source, target, bitmapPaint);
+            } else {
+                drawName(frameCanvas);
             }
-            if (firstPostNs == 0) firstPostNs = System.nanoTime();
+            if (drawLocal) {
+                Bitmap bitmap = localBitmap;
+                float margin = width * 0.04f;
+                float radius = width * 0.03f;
+                pip.set(width - margin - bitmap.getWidth(), margin, width - margin, margin + bitmap.getHeight());
+                shaderMatrix.setTranslate(pip.left, pip.top);
+                localShader.setLocalMatrix(shaderMatrix);
+                frameCanvas.drawRoundRect(pip, radius, radius, pipPaint);
+                frameCanvas.drawRoundRect(pip, radius, radius, borderPaint);
+            }
+            frameBitmap.getPixels(framePixels, 0, width, 0, 0, width, height);
+            feedFrame(nextInputPtsUs(System.nanoTime()));
         } catch (Throwable failure) {
             ZenLog.e(Patch.CALL_RECORDING, TAG, "drawing a frame failed", failure);
             failed = true;
         } finally {
             renderBusy = false;
         }
+    }
+
+    private long nextInputPtsUs(long nowNs) {
+        long relative = nowNs - timeline.startNs();
+        long pts = Math.max(0L, (relative - timeline.pausedBefore(relative)) / 1000L);
+        if (pts <= lastInputPtsUs) pts = lastInputPtsUs + 1;
+        lastInputPtsUs = pts;
+        return pts;
+    }
+
+    private void feedFrame(long ptsUs) {
+        int inputIndex = codec.dequeueInputBuffer(50_000);
+        if (inputIndex < 0) return;
+        ByteBuffer inputBuffer = codec.getInputBuffer(inputIndex);
+        int bufferSize = inputBuffer != null ? inputBuffer.capacity() : 0;
+        Image image = null;
+        try {
+            image = codec.getInputImage(inputIndex);
+        } catch (RuntimeException ignored) {
+            // Fall back to direct ByteBuffer layout below when getInputImage() is unsupported.
+        }
+        if (image != null) {
+            Image.Plane[] planes = image.getPlanes();
+            int written = writeArgbToYuvPlanes(
+                framePixels, width, height,
+                planes[0].getBuffer(), planes[0].getRowStride(), planes[0].getPixelStride(),
+                planes[1].getBuffer(), planes[1].getRowStride(), planes[1].getPixelStride(),
+                planes[2].getBuffer(), planes[2].getRowStride(), planes[2].getPixelStride(),
+                yRow, uRow, vRow);
+            int queueSize = bufferSize > 0 ? bufferSize : written;
+            codec.queueInputBuffer(inputIndex, 0, queueSize, ptsUs, 0);
+            return;
+        }
+        inputBuffer = codec.getInputBuffer(inputIndex);
+        if (inputBuffer != null) {
+            boolean semiPlanar = colorFormat == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar;
+            int written = writeArgbToBuffer(framePixels, width, height, inputBuffer, semiPlanar, yRow, uRow, vRow);
+            codec.queueInputBuffer(inputIndex, 0, written, ptsUs, 0);
+        } else {
+            codec.queueInputBuffer(inputIndex, 0, 0, ptsUs, 0);
+        }
+    }
+
+    /**
+     * Converts ARGB_8888 pixels into BT.601 limited-range YUV420 planes, handling arbitrary planar
+     * (I420/YV12) and semi-planar (NV12/NV21) row and pixel strides.
+     */
+    static int writeArgbToYuvPlanes(
+            int[] argb, int width, int height,
+            ByteBuffer yBuf, int yRowStride, int yPixStride,
+            ByteBuffer uBuf, int uRowStride, int uPixStride,
+            ByteBuffer vBuf, int vRowStride, int vPixStride,
+            byte[] yRow, byte[] uRow, byte[] vRow) {
+        int halfWidth = width / 2;
+        int halfHeight = height / 2;
+        boolean planarChroma = uPixStride == 1 && vPixStride == 1;
+        for (int y = 0; y < height; y++) {
+            int rowStart = y * width;
+            if (yPixStride == 1) {
+                for (int x = 0; x < width; x++) {
+                    int px = argb[rowStart + x];
+                    int r = (px >>> 16) & 0xFF;
+                    int g = (px >>> 8) & 0xFF;
+                    int b = px & 0xFF;
+                    yRow[x] = (byte) (((66 * r + 129 * g + 25 * b + 128) >> 8) + 16);
+                }
+                yBuf.position(y * yRowStride);
+                yBuf.put(yRow, 0, width);
+            } else {
+                int yBase = y * yRowStride;
+                for (int x = 0; x < width; x++) {
+                    int px = argb[rowStart + x];
+                    int r = (px >>> 16) & 0xFF;
+                    int g = (px >>> 8) & 0xFF;
+                    int b = px & 0xFF;
+                    yBuf.put(yBase + x * yPixStride, (byte) (((66 * r + 129 * g + 25 * b + 128) >> 8) + 16));
+                }
+            }
+            if ((y & 1) == 0 && (y >> 1) < halfHeight) {
+                int cy = y >> 1;
+                int nextRowStart = (y + 1 < height ? y + 1 : y) * width;
+                if (planarChroma) {
+                    for (int cx = 0; cx < halfWidth; cx++) {
+                        int x = cx << 1;
+                        int p0 = argb[rowStart + x];
+                        int p1 = argb[rowStart + x + 1];
+                        int p2 = argb[nextRowStart + x];
+                        int p3 = argb[nextRowStart + x + 1];
+                        int r = (((p0 >>> 16) & 0xFF) + ((p1 >>> 16) & 0xFF)
+                            + ((p2 >>> 16) & 0xFF) + ((p3 >>> 16) & 0xFF) + 2) >> 2;
+                        int g = (((p0 >>> 8) & 0xFF) + ((p1 >>> 8) & 0xFF)
+                            + ((p2 >>> 8) & 0xFF) + ((p3 >>> 8) & 0xFF) + 2) >> 2;
+                        int b = ((p0 & 0xFF) + (p1 & 0xFF) + (p2 & 0xFF) + (p3 & 0xFF) + 2) >> 2;
+                        uRow[cx] = (byte) (((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128);
+                        vRow[cx] = (byte) (((112 * r - 94 * g - 18 * b + 128) >> 8) + 128);
+                    }
+                    uBuf.position(cy * uRowStride);
+                    uBuf.put(uRow, 0, halfWidth);
+                    vBuf.position(cy * vRowStride);
+                    vBuf.put(vRow, 0, halfWidth);
+                } else {
+                    int uBase = cy * uRowStride;
+                    int vBase = cy * vRowStride;
+                    for (int cx = 0; cx < halfWidth; cx++) {
+                        int x = cx << 1;
+                        int p0 = argb[rowStart + x];
+                        int p1 = argb[rowStart + x + 1];
+                        int p2 = argb[nextRowStart + x];
+                        int p3 = argb[nextRowStart + x + 1];
+                        int r = (((p0 >>> 16) & 0xFF) + ((p1 >>> 16) & 0xFF)
+                            + ((p2 >>> 16) & 0xFF) + ((p3 >>> 16) & 0xFF) + 2) >> 2;
+                        int g = (((p0 >>> 8) & 0xFF) + ((p1 >>> 8) & 0xFF)
+                            + ((p2 >>> 8) & 0xFF) + ((p3 >>> 8) & 0xFF) + 2) >> 2;
+                        int b = ((p0 & 0xFF) + (p1 & 0xFF) + (p2 & 0xFF) + (p3 & 0xFF) + 2) >> 2;
+                        uBuf.put(uBase + cx * uPixStride, (byte) (((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128));
+                        vBuf.put(vBase + cx * vPixStride, (byte) (((112 * r - 94 * g - 18 * b + 128) >> 8) + 128));
+                    }
+                }
+            }
+        }
+        return uPixStride >= 2
+            ? yRowStride * height + uRowStride * halfHeight
+            : yRowStride * height + uRowStride * halfHeight + vRowStride * halfHeight;
+    }
+
+    /** Fallback writer for encoders that do not expose {@link MediaCodec#getInputImage(int)}. */
+    static int writeArgbToBuffer(
+            int[] argb, int width, int height, ByteBuffer buf, boolean semiPlanar,
+            byte[] yRow, byte[] uRow, byte[] vRow) {
+        buf.clear();
+        int ySize = width * height;
+        int halfWidth = width / 2;
+        int halfHeight = height / 2;
+        int uvSize = halfWidth * halfHeight;
+        ByteBuffer yView = buf.duplicate();
+        yView.position(0);
+        yView.limit(ySize);
+        if (semiPlanar) {
+            ByteBuffer uView = buf.duplicate();
+            uView.position(ySize);
+            uView.limit(ySize + 2 * uvSize);
+            ByteBuffer vView = buf.duplicate();
+            vView.position(ySize + 1);
+            vView.limit(ySize + 2 * uvSize);
+            writeArgbToYuvPlanes(argb, width, height,
+                yView.slice(), width, 1,
+                uView.slice(), width, 2,
+                vView.slice(), width, 2,
+                yRow, uRow, vRow);
+        } else {
+            ByteBuffer uView = buf.duplicate();
+            uView.position(ySize);
+            uView.limit(ySize + uvSize);
+            ByteBuffer vView = buf.duplicate();
+            vView.position(ySize + uvSize);
+            vView.limit(ySize + 2 * uvSize);
+            writeArgbToYuvPlanes(argb, width, height,
+                yView.slice(), width, 1,
+                uView.slice(), halfWidth, 1,
+                vView.slice(), halfWidth, 1,
+                yRow, uRow, vRow);
+        }
+        return ySize + 2 * uvSize;
     }
 
     /** Remote camera off: black background with the peer's name in the middle. */
@@ -452,7 +715,10 @@ public final class CallVideoCapture {
                 ByteBuffer encoded = codec.getOutputBuffer(index);
                 if ((info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0;
                 if (info.size > 0 && muxerStarted && encoded != null) {
-                    info.presentationTimeUs = videoTimeUs(info.presentationTimeUs);
+                    long pts = Math.max(0L, info.presentationTimeUs);
+                    if (pts <= lastPtsUs) pts = lastPtsUs + 1;
+                    lastPtsUs = pts;
+                    info.presentationTimeUs = pts;
                     encoded.position(info.offset);
                     encoded.limit(info.offset + info.size);
                     muxer.writeSampleData(track, encoded, info);
@@ -465,25 +731,6 @@ public final class CallVideoCapture {
             ZenLog.e(Patch.CALL_RECORDING, TAG, "video encoder failed", failure);
             failed = true;
         }
-    }
-
-    /**
-     * Encoder timestamps are the surface post times ({@link System#nanoTime()} clock). Moves them onto the
-     * recording timeline with paused time removed, so the video has no gaps and lines up with the cut WAV.
-     */
-    private long videoTimeUs(long encoderUs) {
-        long postNs = encoderUs * 1000L;
-        if (!ptsChecked) {
-            ptsChecked = true;
-            long first = firstPostNs;
-            // Some encoders use their own clock; anchor the first frame to its post time then.
-            if (first != 0 && Math.abs(postNs - first) > 5_000_000_000L) ptsOffsetNs = first - postNs;
-        }
-        long relative = postNs + ptsOffsetNs - timeline.startNs();
-        long out = Math.max(0, (relative - timeline.pausedBefore(relative)) / 1000L);
-        if (out <= lastPtsUs) out = lastPtsUs + 1;
-        lastPtsUs = out;
-        return out;
     }
 
     // ---- stop ----
@@ -501,7 +748,15 @@ public final class CallVideoCapture {
         CountDownLatch flushed = new CountDownLatch(1);
         render.post(() -> {
             try {
-                if (!failed) codec.signalEndOfInputStream();
+                if (!failed) {
+                    int inputIndex = codec.dequeueInputBuffer(500_000);
+                    if (inputIndex >= 0) {
+                        codec.queueInputBuffer(inputIndex, 0, 0, Math.max(0L, lastInputPtsUs),
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                    } else {
+                        ZenLog.w(Patch.CALL_RECORDING, TAG, "end of stream input buffer unavailable");
+                    }
+                }
             } catch (RuntimeException failure) {
                 ZenLog.w(Patch.CALL_RECORDING, TAG, "end of stream failed", failure);
                 failed = true;
@@ -510,8 +765,10 @@ public final class CallVideoCapture {
                 flushed.countDown();
             }
         });
+        boolean renderFinished = false;
         try {
-            if (!flushed.await(3, TimeUnit.SECONDS)) {
+            renderFinished = flushed.await(3, TimeUnit.SECONDS);
+            if (!renderFinished) {
                 eosSignaled = true;
                 failed = true;
             }
@@ -525,13 +782,13 @@ public final class CallVideoCapture {
             failed = true;
         }
         renderThread.quitSafely();
+        if (renderFinished) frameBitmap.recycle();
         try {
             codec.stop();
         } catch (RuntimeException failure) {
             ZenLog.swallowed(Patch.CALL_RECORDING, TAG, "stopping the video encoder failed", failure);
         }
         codec.release();
-        surface.release();
         boolean closed = false;
         try {
             if (muxerStarted) {
