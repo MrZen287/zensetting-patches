@@ -118,8 +118,28 @@ gradle-app.setting
 # # Work around https://youtrack.jetbrains.com/issue/IDEA-116898
 # gradle/wrapper/gradle-wrapper.properties
 
-# Potentially copyrighted test APK
+# Potentially copyrighted test APK & patch bundles
 *.apk
+*.apkm
+*.xapk
+*.mpp
+*.mpe
+*.asc
+
+# Signing keys, keystores & secrets
+*.key
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+
+# Kotlin & local scratch/handoff artifacts
+.kotlin/
+tmp/
+output/
+HANDOFF-ANTIGRAVITY.md
 
 # Ignore vscode config
 .vscode/

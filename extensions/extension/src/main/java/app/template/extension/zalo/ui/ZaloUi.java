@@ -37,14 +37,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.template.extension.zalo.appearance.CustomFont;
-import app.template.extension.zalo.buglog.NezumiLog;
+import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.buglog.Patch;
 
-/** Zalo-styled view builders shared by Nezumi screens: rows, switches, icons, groups, pages. */
+/** Zalo-styled view builders shared by Zen screens: rows, switches, icons, groups, pages. */
 public final class ZaloUi {
     private ZaloUi() { }
 
     static final int BLUE = 0xFF0068FF;
+
+    public static int brandingColor(Context context) {
+        return resourceColor(context, "Light_AppBrandingColor", BLUE);
+    }
+
+    public static int foldHeaderColor(Context context, boolean darkMode) {
+        return darkMode ? 0xFF192537 : brandingColor(context);
+    }
 
     private static final int BLUE_DARK = 0xFF3D8BFF;
 
@@ -110,7 +118,7 @@ public final class ZaloUi {
             android.content.res.ColorStateList colors = context.getColorStateList(color.resourceId);
             return colors == null ? fallback : colors.getDefaultColor();
         } catch (RuntimeException failure) {
-            NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "theme color unavailable, using fallback", failure);
+            ZenLog.swallowedOnce(Patch.CORE, "ZaloUi", "theme color unavailable, using fallback", failure);
             return fallback;
         }
     }
@@ -122,12 +130,12 @@ public final class ZaloUi {
         try {
             return context.getColorStateList(resourceId).getDefaultColor();
         } catch (RuntimeException failure) {
-            NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "color " + name + " unavailable, using fallback", failure);
+            ZenLog.swallowedOnce(Patch.CORE, "ZaloUi", "color " + name + " unavailable, using fallback", failure);
             return fallback;
         }
     }
 
-    // Dark-mode colors come from Zalo's own theme tokens so Nezumi screens follow
+    // Dark-mode colors come from Zalo's own theme tokens so Zen screens follow
     // the stock dark palette and the AMOLED dark theme patch alike.
     private static int surfaceColor(Context context, boolean darkMode) {
         if (darkMode) return attrColor(context, "layer_background", 0xFF121212);
@@ -165,7 +173,7 @@ public final class ZaloUi {
                     .getConstructor(Context.class);
             text = (TextView) constructor.newInstance(context);
         } catch (ReflectiveOperationException | ClassCastException | SecurityException failure) {
-            NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "RobotoTextView unavailable, using TextView", failure);
+            ZenLog.swallowedOnce(Patch.CORE, "ZaloUi", "RobotoTextView unavailable, using TextView", failure);
             text = new TextView(context);
         }
         text.setText(value);
@@ -252,9 +260,38 @@ public final class ZaloUi {
             icon.setColorFilter(BLUE, PorterDuff.Mode.SRC_IN);
             return icon;
         } catch (Exception failure) {
-            NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "gear icon unavailable, using line icon", failure);
+            ZenLog.swallowedOnce(Patch.CORE, "ZaloUi", "gear icon unavailable, using line icon", failure);
             return new LineIcon(BLUE, 0);
         }
+    }
+
+    public static void styleZenSlider(android.widget.SeekBar slider, int accent) {
+        float density = slider.getResources().getDisplayMetrics().density;
+        int trackHeight = Math.round(8 * density);
+        android.graphics.drawable.GradientDrawable track = new android.graphics.drawable.GradientDrawable();
+        track.setColor(0x447C8897);
+        track.setCornerRadius(trackHeight / 2f);
+        android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
+        fill.setColor(accent);
+        fill.setCornerRadius(trackHeight / 2f);
+        android.graphics.drawable.ClipDrawable progress = new android.graphics.drawable.ClipDrawable(
+            fill, android.view.Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{track, progress});
+        layers.setId(0, android.R.id.background);
+        layers.setId(1, android.R.id.progress);
+        for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+            layers.setLayerHeight(i, trackHeight);
+            layers.setLayerGravity(i, android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.FILL_HORIZONTAL);
+        }
+        slider.setProgressDrawable(layers);
+        android.graphics.drawable.GradientDrawable thumb = new android.graphics.drawable.GradientDrawable();
+        thumb.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        int diameter = Math.round(20 * density);
+        thumb.setSize(diameter, diameter);
+        thumb.setColor(accent);
+        thumb.setStroke(Math.max(1, Math.round(2 * density)), android.graphics.Color.WHITE);
+        slider.setThumb(thumb);
     }
 
     public static void addGroup(LinearLayout list, Context context, String title, boolean darkMode) {
@@ -267,7 +304,7 @@ public final class ZaloUi {
         heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         heading.setTextColor(darkMode ? BLUE_DARK : 0xFF1255B8);
         heading.setPadding(dp(context, 16), 0, 0, 0);
-        heading.setBackgroundColor(surfaceColor(context, darkMode));
+        heading.setBackgroundColor(sectionColor(context, darkMode));
         list.addView(heading, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 48)));
     }
 
@@ -439,7 +476,7 @@ public final class ZaloUi {
             native_.measure(unspecified, unspecified);
             if (native_.getMeasuredWidth() > 0 && native_.getMeasuredHeight() > 0) return native_;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-            NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "native switch unavailable, using ZaloToggle", failure);
+            ZenLog.swallowedOnce(Patch.CORE, "ZaloUi", "native switch unavailable, using ZaloToggle", failure);
         }
         return new ZaloToggle(context, darkMode);
     }
@@ -455,7 +492,7 @@ public final class ZaloUi {
             icon.setTint(darkMode ? BLUE_DARK : BLUE);
             return icon;
         } catch (RuntimeException failure) {
-            NezumiLog.swallowedOnce(Patch.CORE, "ZaloUi", "icon " + name + " unavailable", failure);
+            ZenLog.swallowedOnce(Patch.CORE, "ZaloUi", "icon " + name + " unavailable", failure);
             return null;
         }
     }
@@ -465,6 +502,17 @@ public final class ZaloUi {
         return title instanceof TextView ? (TextView) title : findTextView(row);
     }
 
+    public static void setRowDividerStart(View row, int start) {
+        Object value = row.getTag(ROW_DIVIDER_KEY);
+        if (!(value instanceof View divider)) return;
+        if (start < 0) {
+            divider.setBackground(null);
+            divider.setVisibility(View.GONE);
+        } else if (divider.getLayoutParams() instanceof ViewGroup.MarginLayoutParams params) {
+            params.setMarginStart(start);
+            divider.setLayoutParams(params);
+        }
+    }
     /**
      * Hide the separator under the last visible row of each group, like Zalo's own lists. Rows inside
      * {@link #linkedRows} count as rows of the list; while linked, the separators between them are hidden.
@@ -547,7 +595,7 @@ public final class ZaloUi {
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(sectionColor(context, darkMode));
         LinearLayout list = new LinearLayout(context);
-        list.setTag("nezumi-list");
+        list.setTag("zen-list");
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
         screen.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));

@@ -9,7 +9,8 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
-import app.template.extension.zalo.settings.NezumiPrefs;
+import app.template.extension.zalo.settings.ZenPrefs;
+import app.template.extension.zalo.shared.ZaloEnv;
 
 public final class RecordingRetention {
     private static final String DAYS = "recording_retention_days";
@@ -25,27 +26,35 @@ public final class RecordingRetention {
     private RecordingRetention() {}
 
     public static String label(Context context) {
-        int days = NezumiPrefs.of(context).getInt(DAYS, 60);
+        int days = ZenPrefs.of(context).getInt(DAYS, 60);
         return days == 0 ? "Không tự xóa" : days + " ngày";
     }
 
-    public static void choose(Activity activity) {
+    public static void choose(android.view.View anchor, Runnable onChanged) {
+        Context context = anchor.getContext();
         if (Build.VERSION.SDK_INT < 29) return;
         int[] options = {30, 60, 90, 0};
         String[] labels = {"30 ngày", "60 ngày", "90 ngày", "Không tự xóa"};
-        new AlertDialog.Builder(activity).setTitle("Tự xóa bản ghi")
-            .setItems(labels, (dialog, index) -> {
+
+        var menu = new app.template.extension.zalo.navigation.AnchoredPopover(anchor);
+        for (int position = 0; position < options.length; position++) {
+            final int index = position;
+            menu.addAction(labels[index], android.R.drawable.ic_menu_recent_history, app.template.extension.zalo.ui.ZaloUi.isDarkMode(context), () -> {
                 int days = options[index];
-                NezumiPrefs.of(activity).edit().putInt(DAYS, days).putLong(LAST_RUN, 0)
+                ZenPrefs.of(context).edit().putInt(DAYS, days).putLong(LAST_RUN, 0)
                     .putBoolean(CONFIRMED, false).apply();
-                check(activity);
-            }).setNegativeButton("Đóng", null).show();
+
+                onChanged.run();
+                check(ZaloEnv.activityOf(context));
+            });
+        }
+        menu.show(210);
     }
 
     public static void check(Activity activity) {
         if (Build.VERSION.SDK_INT < 29 || activity == null) return;
         WORK.execute(() -> {
-            SharedPreferences prefs = NezumiPrefs.of(activity);
+            SharedPreferences prefs = ZenPrefs.of(activity);
             int days = prefs.getInt(DAYS, 60);
             long now = System.currentTimeMillis();
             if (days <= 0 || now - prefs.getLong(LAST_RUN, 0) < DAY) return;
@@ -61,8 +70,9 @@ public final class RecordingRetention {
                     }
                 }
             } catch (RuntimeException unavailable) { /* Private recordings are still available. */ }
+            // [Antigravity 2026-12-06] Include .mp4 video call recordings in retention cleanup
             java.io.File[] privateExpired = RecordingSaver.privateDirectory(activity).listFiles(
-                file -> (file.getName().endsWith(".m4a") || file.getName().endsWith(".wav"))
+                file -> isPrivateRecordingFile(file.getName())
                     && file.lastModified() > 0 && file.lastModified() <= now - days * DAY);
             int privateCount = privateExpired == null ? 0 : privateExpired.length;
             prefs.edit().putLong(LAST_RUN, now).apply();
@@ -88,5 +98,11 @@ public final class RecordingRetention {
                     }).show();
             });
         });
+    }
+
+    // [Antigravity 2026-12-06] Shared filename predicate for retention cleanup (.m4a, .wav, .mp4)
+    static boolean isPrivateRecordingFile(String name) {
+        if (name == null) return false;
+        return name.endsWith(".m4a") || name.endsWith(".wav") || name.endsWith(".mp4");
     }
 }

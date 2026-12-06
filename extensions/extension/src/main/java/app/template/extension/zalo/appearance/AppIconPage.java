@@ -16,11 +16,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import app.template.extension.zalo.buglog.NezumiLog;
+import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.buglog.Patch;
 import app.template.extension.zalo.ui.ZaloUi;
 
-/** The "App icon" row in Nezumi's Settings and the icon picker page it opens. */
+/** The "App icon" row in Zen's Settings and the icon picker page it opens. */
 public final class AppIconPage {
     private AppIconPage() { }
 
@@ -49,7 +49,7 @@ public final class AppIconPage {
             label.setText(text);
         };
         update.run();
-        row.setOnClickListener(view -> show(context, darkMode, vietnamese, update));
+        row.setOnClickListener(view -> show(view, darkMode, vietnamese, update));
         return row;
     }
 
@@ -57,49 +57,31 @@ public final class AppIconPage {
         try {
             return CustomIcon.selected(context);
         } catch (RuntimeException failure) {
-            NezumiLog.swallowedOnce(Patch.CUSTOM_APP_ICON, "AppIconPage", "selected icon lookup failed", failure);
+            ZenLog.swallowedOnce(Patch.CUSTOM_APP_ICON, "AppIconPage", "selected icon lookup failed", failure);
             return CustomIcon.ORIGINAL;
         }
     }
 
-    private static void show(Context context, boolean darkMode, boolean vietnamese, Runnable onChanged) {
-        Dialog page = ZaloUi.page(context, vietnamese ? "Biểu tượng ứng dụng" : "App icon", darkMode);
-        LinearLayout list = page.findViewById(android.R.id.content).findViewWithTag("nezumi-list");
-        int count = CustomIcon.count();
-        ImageView[] checks = new ImageView[count];
-        int[] current = { safeSelected(context) };
-        Runnable refresh = () -> {
-            for (int preset = 0; preset < count; preset++) {
-                if (checks[preset] != null) checks[preset].setVisibility(preset == current[0] ? View.VISIBLE : View.INVISIBLE);
-            }
-        };
-        for (int preset = 0; preset < count; preset++) {
-            // Custom is only declared when the patch was given custom images; otherwise show how to add one.
+    private static void show(View anchor, boolean dark, boolean vietnamese, Runnable onChanged) {
+        Context context = anchor.getContext();
+        var menu = new app.template.extension.zalo.navigation.AnchoredPopover(anchor);
+        for (int preset = 0; preset < CustomIcon.count(); preset++) {
             if (!CustomIcon.exists(context, preset)) {
-                if (preset == CustomIcon.CUSTOM) list.addView(customPlaceholder(context, darkMode, vietnamese));
+                if (preset == CustomIcon.CUSTOM) menu.addRow(customPlaceholder(context, dark, vietnamese), 88);
                 continue;
             }
             int choice = preset;
             Drawable icon = CustomIcon.icon(context, preset);
-            if (icon == null) icon = ZaloUi.zdsIcon(context, "more_grid", darkMode);
-            View row = ZaloUi.row(context, CustomIcon.NAMES[preset], icon, false, darkMode, null, 64);
-            checks[preset] = decorate(context, row, darkMode);
-            row.setOnClickListener(view -> {
-                if (choice == current[0]) return;
-                confirm(context, darkMode, vietnamese, choice, () -> {
-                    current[0] = choice;
-                    refresh.run();
-                    onChanged.run();
-                });
+            String label = (preset + 1) + ". " + CustomIcon.NAMES[preset];
+            View item = ZaloUi.row(context, label, icon, false, dark, null, 40);
+            item.setOnClickListener(view -> {
+                menu.dismiss();
+                if (choice != safeSelected(context)) confirm(context, dark, vietnamese, choice, onChanged);
             });
-            list.addView(row);
+            menu.addRow(item, 58);
         }
-        refresh.run();
-        ZaloUi.trimGroupDividers(list);
-        page.show();
-        page.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        menu.show(280);
     }
-
     /**
      * Dimmed "Custom" row for builds patched without custom images. A launcher icon must be an APK
      * resource, so the only way to add one is the patch's "Custom icon" options and a re-patch.
@@ -165,7 +147,7 @@ public final class AppIconPage {
                 try {
                     switched = CustomIcon.select(context, preset);
                 } catch (RuntimeException failure) {
-                    NezumiLog.e(Patch.CUSTOM_APP_ICON, "AppIconPage", "switching app icon failed", failure);
+                    ZenLog.e(Patch.CUSTOM_APP_ICON, "AppIconPage", "switching app icon failed", failure);
                     switched = false;
                 }
                 if (switched) onSwitched.run();

@@ -11,17 +11,14 @@ import android.widget.Toast;
 
 final class ZenSupport {
     private static final String ACCOUNT = "35333333333";
+    private static final String ZALO_URL = "https://zaloapp.com/qr/p/1pd66mb481umm";
+    private static final String TELEGRAM_URL = "https://t.me/ZALOMOD";
 
     private ZenSupport() {}
 
-    static void addRow(android.widget.LinearLayout list, Context context, boolean darkMode) {
-        Bitmap qr;
-        try (java.io.InputStream source = context.getAssets().open("zen_support_qr.png")) {
-            qr = BitmapFactory.decodeStream(source);
-        } catch (java.io.IOException unavailable) {
-            return;
-        }
-        if (qr == null) return;
+    static View addRow(android.widget.LinearLayout list, Context context, boolean darkMode) {
+        Bitmap qr = loadQr(context, "zen_support_qr.png");
+        if (qr == null) return null;
         View row = app.template.extension.zalo.ui.ZaloUi.row(context, "Mời Zen một ly cà phê",
             new SteamingCoffee(darkMode), true, darkMode, null, 44);
         android.widget.TextView label = app.template.extension.zalo.ui.ZaloUi.rowTitle(row);
@@ -42,10 +39,19 @@ final class ZenSupport {
             if (scroll.getParent() instanceof android.widget.LinearLayout) {
                 android.widget.LinearLayout page = (android.widget.LinearLayout) scroll.getParent();
                 page.addView(row, page.indexOfChild(scroll), new android.widget.LinearLayout.LayoutParams(-1, -2));
-                return;
+                return row;
             }
         }
         list.addView(row, 0);
+        return row;
+    }
+
+    private static Bitmap loadQr(Context context, String asset) {
+        try (java.io.InputStream source = context.getAssets().open(asset)) {
+            return BitmapFactory.decodeStream(source);
+        } catch (java.io.IOException unavailable) {
+            return null;
+        }
     }
 
     private static final class SteamingCoffee extends android.graphics.drawable.Drawable {
@@ -115,18 +121,26 @@ final class ZenSupport {
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
-    private static void show(Context context, Bitmap qr, boolean darkMode) {
+    private static Bitmap transparentQr(Bitmap source) {
+        int width = source.getWidth(), height = source.getHeight();
+        int[] pixels = new int[width * height];
+        source.getPixels(pixels, 0, width, 0, 0, width, height);
+        for (int i = 0; i < pixels.length; i++) {
+            int pixel = pixels[i];
+            int light = (android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel)
+                + android.graphics.Color.blue(pixel)) / 3;
+            pixels[i] = (255 - light) << 24;
+        }
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
+    }
+    private static android.widget.LinearLayout content(Context context, Bitmap qr, boolean darkMode, Runnable beforeSearch) {
         ImageView image = new ImageView(context);
-        // Preserve the QR pixels and its white quiet zone from the supplied image.
-        int left = qr.getWidth() * 82 / 388;
-        int top = qr.getHeight() * 152 / 434;
-        int width = qr.getWidth() * 214 / 388;
-        int height = qr.getHeight() * 212 / 434;
-        Bitmap qrOnly = Bitmap.createBitmap(qr, left, top, width, height);
+        Bitmap qrOnly = qr;
         android.graphics.drawable.BitmapDrawable qrDrawable =
-            new android.graphics.drawable.BitmapDrawable(context.getResources(), qrOnly);
+            new android.graphics.drawable.BitmapDrawable(context.getResources(), transparentQr(qrOnly));
         qrDrawable.setFilterBitmap(false);
         image.setImageDrawable(qrDrawable);
+        if (darkMode) image.setBackgroundColor(0xFFF4F1EA);
         image.setAdjustViewBounds(true);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setMaxHeight((int) (context.getResources().getDisplayMetrics().heightPixels * 0.55f));
@@ -136,11 +150,274 @@ final class ZenSupport {
         content.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         int dp = Math.round(16 * context.getResources().getDisplayMetrics().density);
         content.setPadding(dp, dp / 2, dp, dp);
-        int qrSize = Math.min(dp * 14, (int) (context.getResources().getDisplayMetrics().widthPixels * 0.60f));
-        content.addView(image, new android.widget.LinearLayout.LayoutParams(qrSize, qrSize));
-        addDetail(content, "TRAN QUY TRONG", 17, darkMode ? 0xFFF5F0E8 : 0xFF24211D, true, dp / 2);
-        addDetail(content, "Techcombank", 14, darkMode ? 0xFFF0AA9D : 0xFFAE2929, false, dp / 4);
-        addDetail(content, "3533 3333 333", 16, darkMode ? 0xFFF5F0E8 : 0xFF24211D, true, dp / 4);
+        android.widget.LinearLayout bank = new android.widget.LinearLayout(context);
+        bank.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        int qrSize = Math.min(dp * 8, context.getResources().getDisplayMetrics().widthPixels / 3);
+        bank.addView(image, new android.widget.LinearLayout.LayoutParams(qrSize, qrSize));
+        android.widget.LinearLayout fields = new android.widget.LinearLayout(context);
+        fields.setOrientation(android.widget.LinearLayout.VERTICAL);
+        fields.setPaddingRelative(dp, 0, 0, 0);
+        int textColor = darkMode ? 0xFFF5F0E8 : 0xFF24211D;
+        android.widget.TableLayout details = new android.widget.TableLayout(context);
+        details.setShrinkAllColumns(true);
+        String[] labels = {"Chủ tài khoản:", "Số tài khoản:", "Tại Ngân hàng:"};
+        String[] values = {"TRAN QUY TRONG", ACCOUNT, "Techcombank"};
+        for (int i = 0; i < labels.length; i++) {
+            android.widget.TableRow line = new android.widget.TableRow(context);
+            for (String value : new String[]{labels[i], values[i]}) {
+                android.widget.TextView cell = new android.widget.TextView(context);
+                cell.setText(value);
+                cell.setTextSize(13);
+                cell.setTextColor(textColor);
+                cell.setPaddingRelative(0, dp / 4, dp / 2, dp / 4);
+                line.addView(cell);
+            }
+            details.addView(line);
+        }
+        fields.addView(details);
+        bank.addView(fields, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+        var bankFrame = new android.widget.FrameLayout(context);
+        bankFrame.addView(bank, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        var confirmation = app.template.extension.zalo.ui.ZaloUi.text(context, "", darkMode);
+        confirmation.setTextSize(22);
+        confirmation.setTypeface(null, android.graphics.Typeface.BOLD);
+        confirmation.setTextColor(0xFF0068FF);
+        confirmation.setGravity(android.view.Gravity.CENTER);
+        confirmation.setVisibility(View.INVISIBLE);
+        bankFrame.addView(confirmation, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        content.addView(bankFrame, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        java.util.function.Consumer<String> confirm = message -> {
+            if (bank.getAlpha() > 0f) {
+                app.template.extension.zalo.messages.ThanosEffect.animateSurface(bank, () -> {});
+                bank.setAlpha(0f);
+            }
+            confirmation.animate().withEndAction(null).cancel();
+            confirmation.animate().setStartDelay(0);
+            confirmation.setText(message);
+            confirmation.setVisibility(View.VISIBLE);
+            confirmation.setAlpha(0f);
+            confirmation.setScaleX(.84f);
+            confirmation.setScaleY(.84f);
+            confirmation.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(480)
+                .setInterpolator(new android.view.animation.OvershootInterpolator())
+                .withEndAction(() -> confirmation.animate().alpha(0f).setStartDelay(1300)
+                    .setDuration(220).withEndAction(() -> {
+                        confirmation.setVisibility(View.INVISIBLE);
+                        confirmation.animate().setStartDelay(0);
+                        bank.animate().alpha(1f).setDuration(220).start();
+                    }).start()).start();
+        };
+        int linkText = darkMode ? 0xFFE6F3FF : 0xFF084F94;
+        int linkFill = darkMode ? 0xFF344B63 : 0xFFEAF4FF;
+        android.widget.LinearLayout bankActions = new android.widget.LinearLayout(context);
+        bankActions.setPadding(0, dp, 0, 0);
+        addQrAction(bankActions, "Chép STK", 0xFF0877CF, 0xFFFFFFFF, () -> { if (copyAccount(context)) confirm.accept("Đã chép xong! Oh yeah..."); });
+        addQrAction(bankActions, "Lưu QR", 0xFF0877CF, 0xFFFFFFFF, () -> { if (saveQr(context, qrOnly)) confirm.accept("Đã lưu xong! Oh yeah..."); });
+        addQrAction(bankActions, "Chuyển ngay", 0xFF0877CF, 0xFFFFFFFF, () -> openBankChooser(context));
+        content.addView(bankActions, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        var section = app.template.extension.zalo.ui.ZaloUi.text(context, "Kết nối với Zen", darkMode);
+        section.setTextSize(16);
+        section.setGravity(android.view.Gravity.START);
+        section.setPadding(0, dp, 0, 0);
+        content.addView(section);
+        android.widget.LinearLayout contacts = new android.widget.LinearLayout(context);
+        contacts.setOrientation(android.widget.LinearLayout.VERTICAL);
+        contacts.setPadding(0, dp / 2, 0, 0);
+        addContact(contacts, "Zalo\n0981.347.318", "zen_contact_zalo.png", ZALO_URL, ZALO_URL, context.getPackageName(),
+            linkFill, linkText, beforeSearch);
+        addContact(contacts, "Group Telegram", "zen_contact_telegram.png", TELEGRAM_URL,
+            "tg://resolve?domain=ZALOMOD", null, linkFill, linkText);
+        addContact(contacts, "Kết bạn với Zen", "zen_contact_telegram.png", "https://t.me/MrZen287", "tg://resolve?domain=MrZen287", null, linkFill, linkText);
+        String whatsapp = "https://wa.me/qr/EG26VQXQKF76M1?s=v";
+        addContact(contacts, "WhatsApp", "zen_contact_whatsapp.webp", whatsapp, whatsapp, "com.whatsapp",
+            linkFill, linkText);
+        content.addView(contacts, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        addThankYou(content, darkMode, dp);
+        return content;
+    }
+
+    private static Bitmap withSoftShadow(Bitmap artwork) {
+        int pad = Math.max(8, artwork.getWidth() / 30);
+        Bitmap image = Bitmap.createBitmap(artwork.getWidth() + 2 * pad,
+            artwork.getHeight() + 2 * pad, Bitmap.Config.ARGB_8888);
+        var canvas = new android.graphics.Canvas(image);
+        var paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        var blur = new android.graphics.Paint();
+        blur.setMaskFilter(new android.graphics.BlurMaskFilter(pad / 2f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        int[] offset = new int[2];
+        Bitmap shadow = artwork.extractAlpha(blur, offset);
+        paint.setColor(0x34000000);
+        canvas.drawBitmap(shadow, pad + offset[0], pad + offset[1] + pad / 4f, paint);
+        paint.setAlpha(255);
+        canvas.drawBitmap(artwork, pad, pad, paint);
+        shadow.recycle();
+        return image;
+    }
+    private static void addThankYou(android.widget.LinearLayout content, boolean dark, int dp) {
+        Context context = content.getContext();
+        var cycle = new android.widget.FrameLayout(context);
+        var cat = new ImageView(context);
+        Bitmap artwork = loadQr(context, "zen_thank_you_cat.png");
+        if (artwork != null) cat.setImageBitmap(withSoftShadow(artwork));
+        cat.setContentDescription("Mèo cảm ơn");
+        cat.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        cat.setAlpha(0f);
+        cycle.addView(cat, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        android.widget.TextView note = new android.widget.TextView(context) {
+            private final Runnable hideCat = () -> {
+                if (!isAttachedToWindow()) return;
+                Runnable next = () -> { if (isAttachedToWindow()) post(this::revealNote); };
+                if (app.template.extension.zalo.messages.ThanosEffect.animateSurface(cat, .5f, next)) {
+                    cat.setAlpha(0f);
+                } else {
+                    cat.animate().alpha(0f).setDuration(150).withEndAction(next).start();
+                }
+            };
+
+            private void showCat() {
+                if (!isAttachedToWindow()) return;
+                cat.setScaleX(.88f);
+                cat.setScaleY(.88f);
+                cat.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(325)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator())
+                    .withEndAction(() -> postDelayed(hideCat, 10_000)).start();
+            }
+            private void revealNote() { reveal.run(); }
+            private android.animation.ValueAnimator wave;
+            private final Runnable reveal = () -> {
+                if (!isShown()) {
+                    setAlpha(.60f);
+                    schedule();
+                    return;
+                }
+                setScaleX(.86f);
+                setScaleY(.86f);
+                setTextColor(0xFF0068FF);
+                wave = android.animation.ValueAnimator.ofFloat(.86f, 1.07f, .98f, 1.04f, .99f, 1f);
+                wave.setDuration(1450);
+                wave.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+                wave.addUpdateListener(frame -> {
+                    float scale = (float) frame.getAnimatedValue();
+                    setScaleX(scale);
+                    setScaleY(scale);
+                });
+                wave.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(android.animation.Animator ended) {
+                        setTextColor(app.template.extension.zalo.ui.ZaloUi.primaryText(getContext(), dark));
+                        schedule();
+                    }
+                });
+                wave.start();
+                animate().alpha(.60f).setDuration(420)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            };
+
+            private final Runnable dissolve = () -> {
+                if (!isShown() || !getLocalVisibleRect(new android.graphics.Rect())) {
+                    schedule();
+                    return;
+                }
+                Runnable replay = () -> {
+                    if (isAttachedToWindow()) showCat();
+                };
+                if (app.template.extension.zalo.messages.ThanosEffect.animateSurface(this, replay)) {
+                    setAlpha(0f);
+                } else {
+                    animate().alpha(0f).setDuration(300).withEndAction(replay).start();
+                }
+            };
+
+            private final Runnable waitForVisibility = this::schedule;
+            private android.animation.ValueAnimator karaoke;
+
+            private void schedule() {
+                if (!isAttachedToWindow()) return;
+                if (!isShown() || !getLocalVisibleRect(new android.graphics.Rect())) {
+                    postDelayed(waitForVisibility, 350);
+                    return;
+                }
+                String text = getText().toString();
+                var words = new java.util.ArrayList<Integer>();
+                var matcher = java.util.regex.Pattern.compile("\\S+").matcher(text);
+                while (matcher.find()) words.add(matcher.end());
+                if (words.isEmpty() || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+                karaoke = android.animation.ValueAnimator.ofInt(0, words.size());
+                karaoke.setDuration(words.size() * 220L);
+                karaoke.setInterpolator(new android.view.animation.LinearInterpolator());
+                var highlighted = new android.text.SpannableString(text);
+                var ink = new android.text.style.CharacterStyle() {
+                    @Override public void updateDrawState(android.text.TextPaint paint) {
+                        paint.setColor(0xFF0068FF);
+                        paint.setFakeBoldText(true);
+                    }
+                };
+                setText(highlighted, android.widget.TextView.BufferType.SPANNABLE);
+                var displayed = (android.text.Spannable) getText();
+                int[] painted = {0};
+                karaoke.addUpdateListener(frame -> {
+                    int count = (int) frame.getAnimatedValue();
+                    if (count == painted[0]) return;
+                    painted[0] = count;
+                    if (count > 0) displayed.setSpan(ink, 0, words.get(count - 1),
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                });
+                karaoke.addListener(new android.animation.AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(android.animation.Animator ended) {
+                        post(dissolve);
+                    }
+                });
+                karaoke.start();
+            }
+            @Override protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                setAlpha(.60f);
+                schedule();
+            }
+
+            @Override protected void onDetachedFromWindow() {
+                if (wave != null) {
+                    wave.removeAllListeners();
+                    wave.cancel();
+                    wave = null;
+                }
+                removeCallbacks(reveal);
+                removeCallbacks(hideCat);
+                cat.animate().withEndAction(null).cancel();
+                cat.setAlpha(0f);
+                removeCallbacks(waitForVisibility);
+                removeCallbacks(dissolve);
+                if (karaoke != null) {
+                    karaoke.removeAllListeners();
+                    karaoke.cancel();
+                    karaoke = null;
+                }
+                animate().withEndAction(null).cancel();
+                super.onDetachedFromWindow();
+            }
+        };
+        note.setText("Chào bạn, cảm ơn bạn đã mời Zen một ly cà phê. Mỗi ly cà phê tiếp thêm động lực để Zen chăm chút ứng dụng này mỗi ngày. Cảm ơn bạn đã đồng hành cùng dự án. Chúc bạn và gia đình một ngày bình an, nhiều niềm vui.");
+        note.setTextColor(app.template.extension.zalo.ui.ZaloUi.primaryText(content.getContext(), dark));
+        note.setTextSize(14);
+        note.setGravity(android.view.Gravity.START);
+        note.setPaddingRelative(0, dp, 0, dp);
+        cycle.addView(note, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        cycle.setMinimumHeight(dp * 12);
+        content.addView(cycle, new android.widget.LinearLayout.LayoutParams(-1, -2));
+    }
+
+    static void open(Context context, boolean dark) {
+        Bitmap qr = loadQr(context, "zen_support_qr.png");
+        if (qr != null) show(context, qr, dark);
+    }
+
+    static View buildContent(Context context, boolean darkMode, Runnable beforeSearch) {
+        Bitmap qr = loadQr(context, "zen_support_qr.png");
+        return qr == null ? null : content(context, qr, darkMode, beforeSearch);
+    }
+
+    private static void show(Context context, Bitmap qr, boolean darkMode) {
+        int dp = Math.round(16 * context.getResources().getDisplayMetrics().density);
+        android.widget.LinearLayout content = content(context, qr, darkMode, () -> {});
         android.widget.ScrollView scroll = new android.widget.ScrollView(context);
         scroll.addView(content);
         float density = context.getResources().getDisplayMetrics().density;
@@ -153,7 +430,7 @@ final class ZenSupport {
         panel.setClipToOutline(true);
 
         android.widget.TextView title = new android.widget.TextView(context);
-        title.setText("Cảm ơn bạn đã mời Zen cafe");
+        title.setText("Mời Zen một ly cà phê");
         title.setTextSize(19);
         title.setTypeface(null, android.graphics.Typeface.BOLD);
         title.setGravity(android.view.Gravity.CENTER);
@@ -163,13 +440,6 @@ final class ZenSupport {
         panel.addView(title, new android.widget.LinearLayout.LayoutParams(-1, -2));
         scroll.setFillViewport(false);
         panel.addView(scroll, new android.widget.LinearLayout.LayoutParams(-1, -2, 1f));
-
-        android.widget.LinearLayout actions = new android.widget.LinearLayout(context);
-        actions.setPadding(dp, 0, dp, dp);
-        addQrAction(actions, "Sao chép STK", darkMode ? 0xFF344B63 : 0xFFEAF4FF,
-            darkMode ? 0xFFE6F3FF : 0xFF084F94, () -> copyAccount(context));
-        addQrAction(actions, "Lưu mã QR", 0xFF0877CF, 0xFFFFFFFF, () -> saveQr(context, qrOnly));
-        panel.addView(actions, new android.widget.LinearLayout.LayoutParams(-1, -2));
 
         android.app.Dialog dialog = new android.app.Dialog(context);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
@@ -181,10 +451,65 @@ final class ZenSupport {
             window.setBackgroundDrawableResource(android.R.color.transparent);
             int widthPx = Math.min(Math.round(390 * density),
                 context.getResources().getDisplayMetrics().widthPixels - dp * 2);
-            window.setLayout(widthPx, -2);
+            int heightPx = Math.round(context.getResources().getDisplayMetrics().heightPixels * .88f);
+            window.setLayout(widthPx, Math.min(heightPx, Math.round(620 * density)));
         }
     }
 
+    private static void openBankChooser(Context context) {
+        var dialog = new android.app.Dialog(context);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(context);
+        int inset = Math.round(16 * context.getResources().getDisplayMetrics().density);
+        var panel = new android.widget.LinearLayout(context);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        var shape = new android.graphics.drawable.GradientDrawable();
+        shape.setCornerRadius(inset);
+        shape.setColor(app.template.extension.zalo.ui.ZaloUi.surface(context, dark));
+        panel.setBackground(shape);
+        panel.setClipToOutline(true);
+        var heading = app.template.extension.zalo.ui.ZaloUi.text(context, "Bạn muốn chuyển từ ngân hàng nào?", dark);
+        heading.setTextSize(18);
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.setPadding(inset, inset, inset, inset);
+        panel.addView(heading);
+        var scroll = new android.widget.ScrollView(context);
+        var list = new android.widget.LinearLayout(context);
+        list.setOrientation(android.widget.LinearLayout.VERTICAL);
+        scroll.addView(list);
+        panel.addView(scroll, new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
+                context.getAssets().open("zen_banks.tsv"), java.nio.charset.StandardCharsets.UTF_8))) {
+            for (String line; (line = reader.readLine()) != null;) {
+                String[] parts = line.split("\t", 2);
+                if (parts.length != 2) continue;
+                String id = parts[0];
+                Bitmap logo = loadQr(context, "bank-" + id + ".webp");
+                var icon = logo == null ? null : new android.graphics.drawable.BitmapDrawable(context.getResources(), logo);
+                View row = app.template.extension.zalo.ui.ZaloUi.row(context, parts[1], icon, true, dark, null, 32);
+                list.addView(row);
+                row.setOnClickListener(view -> {
+                    copyAccount(context);
+                    dialog.dismiss();
+                    if (!openLink(context, "https://dl.vietqr.io/pay?app=" + id, null)) {
+                        Toast.makeText(context, "Đã chép xong! Oh yeah...", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        } catch (java.io.IOException failure) {
+            Toast.makeText(context, "Không tải được danh sách ngân hàng", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        dialog.setContentView(panel);
+        dialog.show();
+        var window = dialog.getWindow();
+        if (window != null) {
+            var metrics = context.getResources().getDisplayMetrics();
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(Math.min(metrics.widthPixels - inset * 2, inset * 26),
+                Math.min(Math.round(metrics.heightPixels * .8f), inset * 40));
+        }
+    }
     private static void addQrAction(android.widget.LinearLayout row, String label, int fill, int text, Runnable click) {
         Context context = row.getContext();
         float density = context.getResources().getDisplayMetrics().density;
@@ -197,10 +522,99 @@ final class ZenSupport {
         shape.setCornerRadius(12 * density);
         button.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x22000000), shape, null));
-        android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
-        if (row.getChildCount() > 0) params.setMarginStart(Math.round(8 * density));
+        boolean horizontal = row.getOrientation() == android.widget.LinearLayout.HORIZONTAL;
+        android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
+            horizontal ? 0 : -1, -2, horizontal ? 1f : 0f);
+        if (horizontal && row.getChildCount() > 0) params.setMarginStart(Math.round(8 * density));
         row.addView(button, params);
         button.setOnClickListener(view -> click.run());
+    }
+
+    private static void addContact(android.widget.LinearLayout row, String label, String asset,
+            String fallback, String primary, String packageName, int fill, int text, Runnable... beforeSearch) {
+        Context context = row.getContext();
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(context);
+        Bitmap bitmap = loadQr(context, asset);
+        android.graphics.drawable.Drawable icon = bitmap == null ? null
+            : new android.graphics.drawable.BitmapDrawable(context.getResources(), bitmap);
+        if (icon != null && "com.whatsapp".equals(packageName)) {
+            var background = new android.graphics.drawable.GradientDrawable();
+            background.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            background.setColor(0xFF25D366);
+            var layers = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{background, icon});
+            int inset = Math.round(3 * context.getResources().getDisplayMetrics().density);
+            layers.setLayerInset(1, inset, inset, inset, inset);
+            icon = layers;
+        }
+        View item = app.template.extension.zalo.ui.ZaloUi.row(context, label, icon, true, dark, null);
+        android.widget.TextView title = app.template.extension.zalo.ui.ZaloUi.rowTitle(item);
+        title.setSingleLine(false);
+        row.addView(item);
+        item.setOnClickListener(view -> {
+            if (ZALO_URL.equals(primary)) {
+                ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Zen", "0981347318"));
+                if (beforeSearch.length > 0) beforeSearch[0].run();
+                var activity = app.template.extension.zalo.shared.ZaloEnv.activityOf(context);
+                if (activity != null) {
+                    var decor = activity.getWindow().getDecorView();
+                    decor.postDelayed(() -> findZenContact(decor), 180);
+                }
+            } else if (!openLink(context, primary, packageName) && !openLink(context, fallback, null)) {
+                Toast.makeText(context, "Không mở được liên kết", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    private static void findZenContact(View decor) {
+        Context context = decor.getContext();
+        int id = context.getResources().getIdentifier("action_bar_search_btn", "id", context.getPackageName());
+        View search = decor.findViewById(id);
+        if (search == null || !search.isShown() || !search.performClick()) {
+            Toast.makeText(context, "Đã chép số điện thoại", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        fillSearch(decor, 15);
+    }
+
+    private static void fillSearch(View decor, int attempts) {
+        View screen = findSearchScreen(decor);
+        View focused = decor.findFocus();
+        if (screen != null && focused instanceof android.widget.EditText field) {
+            for (View view = field; view != null; view = view.getParent() instanceof View parent ? parent : null) {
+                if (view == screen) {
+                    field.setText("0981347318");
+                    field.setSelection(field.length());
+                    return;
+                }
+            }
+        }
+        if (attempts > 0) decor.postDelayed(() -> fillSearch(decor, attempts - 1), 100);
+        else Toast.makeText(decor.getContext(), "Đã chép số điện thoại", Toast.LENGTH_SHORT).show();
+    }
+
+    private static View findSearchScreen(View view) {
+        if (!view.isShown()) return null;
+        if (view.getClass().getName().equals("com.zing.zalo.globalsearch.view.GlobalSearchViewV3")) return view;
+        if (view instanceof android.view.ViewGroup group) {
+            for (int i = group.getChildCount() - 1; i >= 0; i--) {
+                View found = findSearchScreen(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    private static boolean openLink(Context context, String link, String packageName) {
+        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+            android.net.Uri.parse(link));
+        if (packageName != null) intent.setPackage(packageName);
+        if (!(context instanceof android.app.Activity)) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+            return true;
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            return false;
+        }
     }
 
     private static void addDetail(android.widget.LinearLayout content, String value, int size,
@@ -216,7 +630,7 @@ final class ZenSupport {
         content.addView(text, params);
     }
 
-    private static void saveQr(Context context, Bitmap qr) {
+    private static boolean saveQr(Context context, Bitmap qr) {
         android.content.ContentResolver resolver = context.getContentResolver();
         android.content.ContentValues values = new android.content.ContentValues();
         values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "Zen-Techcombank-QR.png");
@@ -235,19 +649,20 @@ final class ZenSupport {
             values.clear();
             values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
             if (resolver.update(saved, values, null, null) != 1) throw new java.io.IOException("QR publish failed");
-            Toast.makeText(context, "Đã lưu QR vào Ảnh · Zen", Toast.LENGTH_SHORT).show();
+            return true;
         } catch (java.io.IOException | RuntimeException failure) {
             if (saved != null) {
                 try { resolver.delete(saved, null, null); } catch (RuntimeException ignored) { }
             }
             Toast.makeText(context, "Không lưu được mã QR", Toast.LENGTH_SHORT).show();
+            return false;
         }
     }
 
-    private static void copyAccount(Context context) {
+    private static boolean copyAccount(Context context) {
         ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
-        if (clipboard == null) return;
+        if (clipboard == null) return false;
         clipboard.setPrimaryClip(ClipData.newPlainText("Techcombank", ACCOUNT));
-        Toast.makeText(context, "Đã sao chép số tài khoản", Toast.LENGTH_SHORT).show();
+        return true;
     }
 }

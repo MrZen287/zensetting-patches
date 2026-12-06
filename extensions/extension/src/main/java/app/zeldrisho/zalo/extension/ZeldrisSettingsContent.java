@@ -41,6 +41,10 @@ public final class ZeldrisSettingsContent {
   }
 
   public static View build(LinearLayout parent, boolean omitDiscovery) {
+    return build(parent, omitDiscovery, false);
+  }
+
+  public static View build(LinearLayout parent, boolean omitDiscovery, boolean omitRecall) {
     Context context = parent.getContext();
     SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     boolean vi = isVietnamese(context);
@@ -92,7 +96,7 @@ public final class ZeldrisSettingsContent {
       if (hasAccentColorSettings()) {
         addAccentColorChoice(parent, layout, privacy, preferences, vi);
       }
-      if (hasRecallSettings()) {
+      if (hasRecallSettings() && !omitRecall) {
         addToggle(parent, layout, privacy, vi ? "Giữ tin nhắn đã thu hồi" : "Keep recalled messages",
             "keep_recalled_messages", "zds_ic_backup_message_line_24", false, preferences, vi);
       }

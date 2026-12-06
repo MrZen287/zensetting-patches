@@ -38,7 +38,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import app.template.extension.zalo.buglog.NezumiLog;
+import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.buglog.Patch;
 import app.template.extension.zalo.navigation.LiquidGlassNav.GlassConfig;
 import app.template.extension.zalo.navigation.liquidglass.LiquidGlassView;
@@ -71,7 +71,7 @@ public final class LiquidGlassDialog {
         try {
             new LiquidGlassDialog(context, darkMode, vietnamese, onApplied).open();
         } catch (RuntimeException | LinkageError failure) {
-            NezumiLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "customize dialog failed", failure);
+            ZenLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "customize dialog failed", failure);
         }
     }
 
@@ -90,7 +90,6 @@ public final class LiquidGlassDialog {
     private Dialog dialog;
     private PreviewBackdrop backdrop;
     private LiquidGlassView pill;
-    private GlassTabIndicator indicator;
     private final TextView[] bgChips = new TextView[3];
     private TextView runChip;
     private TextView styleHeader;
@@ -105,6 +104,7 @@ public final class LiquidGlassDialog {
     private View dragRow;
     private TextView dragNote;
     private boolean binding;
+    private boolean inline;
 
     private LiquidGlassDialog(Context context, boolean darkMode, boolean vietnamese, Runnable onApplied) {
         this.context = context;
@@ -181,6 +181,20 @@ public final class LiquidGlassDialog {
 
     // ==================== preview ====================
 
+    public static View inlineControls(Context context, boolean dark, boolean vietnamese) {
+        LiquidGlassDialog editor = new LiquidGlassDialog(context, dark, vietnamese, null);
+        editor.inline = true;
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int inset = editor.dp(16);
+        box.setPaddingRelative(inset, editor.dp(8), inset, editor.dp(8));
+        box.addView(editor.buildPreview(), -1, editor.dp(196));
+        editor.buildControls(box);
+        box.addView(editor.buildActions());
+        editor.refresh(true);
+        return box;
+    }
+
     private View buildPreview() {
         FrameLayout preview = new FrameLayout(context);
         int section = ZaloUi.section(context, dark);
@@ -207,12 +221,6 @@ public final class LiquidGlassDialog {
         FakeTabBar bar = new FakeTabBar(context, s.tabs, textColor, accent);
         pill.addView(bar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        try {
-            indicator = GlassTabIndicator.attach(pill, bar, backdrop, section, dark);
-            if (indicator != null) indicator.applyConfig(draft);
-        } catch (RuntimeException | LinkageError failure) {
-            NezumiLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "preview indicator failed", failure);
-        }
 
         FrameLayout.LayoutParams pillParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(46), Gravity.BOTTOM);
@@ -336,7 +344,7 @@ public final class LiquidGlassDialog {
         actions.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
         TextView cancel = ZaloUi.button(context, s.cancel, false, dark);
         cancel.setOnClickListener(view -> dialog.cancel());
-        actions.addView(cancel);
+        if (dialog != null) actions.addView(cancel);
         TextView apply = ZaloUi.button(context, s.apply, true, dark);
         apply.setOnClickListener(view -> apply());
         LinearLayout.LayoutParams applyParams = new LinearLayout.LayoutParams(
@@ -350,15 +358,15 @@ public final class LiquidGlassDialog {
         try {
             draft.save(context);
             LiquidGlassNav.applyConfig(context);
-            NezumiLog.i(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "look applied: preset=" + draft.preset()
+            ZenLog.i(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "look applied: preset=" + draft.preset()
                 + " blur=" + draft.blurDp + " refract=" + draft.refractDp + " tint=" + draft.tintLight + "/" + draft.tintDark
                 + " dispersion=" + draft.dispersion + " drop=" + draft.drop + " drag=" + draft.drag + " press=" + draft.press);
         } catch (RuntimeException | LinkageError failure) {
-            NezumiLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "apply failed", failure);
-            dialog.dismiss();
+            ZenLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "apply failed", failure);
+            if (dialog != null) dialog.dismiss();
             return;
         }
-        dialog.dismiss();
+        if (dialog != null) dialog.dismiss();
         if (onApplied != null) onApplied.run();
         int preset = draft.preset();
         Toast.makeText(context, s.applied + (preset >= 0 ? s.presets[preset] : s.custom), Toast.LENGTH_SHORT).show();
@@ -370,7 +378,6 @@ public final class LiquidGlassDialog {
         try {
             pill.setTag("zen_blue_dock");
         LiquidGlassNav.applyLook(pill, context, draft, dark);
-            if (indicator != null) indicator.applyConfig(draft);
             int preset = draft.preset();
             styleHeader.setText(preset >= 0 ? s.style : s.style + " · " + s.custom);
             for (int index = 0; index < presetButtons.length; index++) {
@@ -474,16 +481,16 @@ public final class LiquidGlassDialog {
             value.setTextColor(subColor);
             LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            valueParams.leftMargin = dp(8);
+            valueParams.setMarginStart(dp(8));
             header.addView(value, valueParams);
             block.addView(header);
 
             seek = new SeekBar(context);
             seek.setMax(max);
-            seek.setProgressTintList(ColorStateList.valueOf(accent));
-            seek.setThumbTintList(ColorStateList.valueOf(accent));
-            seek.setProgressBackgroundTintList(ColorStateList.valueOf(dark ? 0xFF4A4D52 : 0xFFC4C9CF));
-            seek.setPadding(dp(8), dp(6), dp(8), dp(6));
+            ZaloUi.styleZenSlider(seek, accent);
+            int trackInset = dp(inline ? 10 : 8);
+            seek.setPaddingRelative(trackInset, dp(6), trackInset, dp(6));
+            if (inline) seek.setMinimumHeight(dp(48));
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
@@ -502,6 +509,12 @@ public final class LiquidGlassDialog {
             LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             seekParams.topMargin = dp(2);
+            if (inline) {
+                // Align the track with the label and value while allowing the thumb to extend past either end.
+                seekParams.setMarginStart(-trackInset);
+                seekParams.setMarginEnd(-trackInset);
+                block.setClipChildren(false);
+            }
             block.addView(seek, seekParams);
             if (disabledNote != null) {
                 seek.setEnabled(false);
@@ -1011,14 +1024,12 @@ public final class LiquidGlassDialog {
         }
     }
 
-    /** One tab: a line icon, and the label under it in Zalo blue as the tab becomes selected. */
+    /** One centered dock icon with a native-style selected color. */
     private static final class FakeTab extends View {
         private final int kind;
-        private final String label;
         private final int textColor;
         private final int accent;
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private final RectF rect = new RectF();
         float progress;
@@ -1026,15 +1037,11 @@ public final class LiquidGlassDialog {
         FakeTab(Context context, int kind, String label, int textColor, int accent) {
             super(context);
             this.kind = kind;
-            this.label = label;
             this.textColor = textColor;
             this.accent = accent;
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeCap(Paint.Cap.ROUND);
             stroke.setStrokeJoin(Paint.Join.ROUND);
-            labelPaint.setTextSize(10f * getResources().getDisplayMetrics().scaledDensity);
-            labelPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            labelPaint.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
             setContentDescription(label);
         }
@@ -1050,25 +1057,14 @@ public final class LiquidGlassDialog {
             float density = getResources().getDisplayMetrics().density;
             int color = blend(textColor, accent, progress);
             float icon = 20f * density;
-            Paint.FontMetrics metrics = labelPaint.getFontMetrics();
-            float labelHeight = metrics.descent - metrics.ascent;
-            float cx = getWidth() / 2f;
-            float iconTop = (getHeight() - icon) / 2f - (labelHeight + density) / 2f * progress;
             int save = canvas.save();
-            canvas.translate(cx - icon / 2f, iconTop);
+            canvas.translate((getWidth() - icon) / 2f, (getHeight() - icon) / 2f);
             float scale = icon / 24f;
             canvas.scale(scale, scale);
             stroke.setColor(color);
             stroke.setStrokeWidth(1.6f);
             drawIcon(canvas);
             canvas.restoreToCount(save);
-            if (progress > 0.01f) {
-                labelPaint.setColor(color);
-                labelPaint.setAlpha(Math.round(255 * progress));
-                CharSequence text = TextUtils.ellipsize(label, labelPaint, Math.max(0f, getWidth() - 4f * density),
-                    TextUtils.TruncateAt.END);
-                canvas.drawText(text, 0, text.length(), cx, iconTop + icon + density - metrics.ascent, labelPaint);
-            }
         }
 
         /** The prototype's 24-unit line icons: chat bubble, contact card, feed, person. */

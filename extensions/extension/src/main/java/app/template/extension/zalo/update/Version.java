@@ -25,9 +25,9 @@ final class Version implements Comparable<Version> {
         String main = dash >= 0 ? text.substring(0, dash) : text;
         String pre = dash >= 0 ? text.substring(dash + 1) : "";
         String[] parts = main.split("\\.", -1);
-        if (parts.length != 3) return null;
-        int[] core = new int[3];
-        for (int index = 0; index < 3; index++) {
+        if (parts.length < 3 || parts.length > 4) return null;
+        int[] core = new int[4];
+        for (int index = 0; index < parts.length; index++) {
             if (!isNumber(parts[index])) return null;
             try {
                 core[index] = Integer.parseInt(parts[index]);
@@ -52,7 +52,7 @@ final class Version implements Comparable<Version> {
 
     @Override
     public int compareTo(Version other) {
-        for (int index = 0; index < 3; index++) {
+        for (int index = 0; index < core.length; index++) {
             int result = Integer.compare(core[index], other.core[index]);
             if (result != 0) return result;
         }

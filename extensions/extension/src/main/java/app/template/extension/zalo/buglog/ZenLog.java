@@ -18,10 +18,10 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
 
-import app.template.extension.zalo.settings.NezumiPrefs;
+import app.template.extension.zalo.settings.ZenPrefs;
 
 /**
- * The one logger every Nezumi extension uses. Every call goes to logcat; when the "Bug log" patch
+ * The one logger every Zen extension uses. Every call goes to logcat; when the "Bug log" patch
  * is applied, lines are also redacted and appended to a rotating file under
  * {@code files/nezumi_logs/} that the user can export and send to the developer. Nothing leaves
  * the device on its own.
@@ -31,8 +31,8 @@ import app.template.extension.zalo.settings.NezumiPrefs;
  * are kept in memory and written out on a crash or an export, so the lead-up to a failure is not
  * lost. "Turn off bug log completely" records nothing. Without the patch, the file side is a no-op.
  */
-public final class NezumiLog {
-    private NezumiLog() { }
+public final class ZenLog {
+    private ZenLog() { }
 
     private static volatile Context appContext;
     private static volatile LogStore store;
@@ -111,10 +111,10 @@ public final class NezumiLog {
             mainProcess = processName == null || processName.equals(context.getPackageName());
             String suffix = mainProcess || processName == null || !processName.contains(":")
                 ? "" : "-" + processName.substring(processName.indexOf(':') + 1).replaceAll("[^A-Za-z0-9_]", "_");
-            detailed = NezumiPrefs.bool(context, NezumiPrefs.BUG_LOG_DETAILED, false);
-            off = NezumiPrefs.bool(context, NezumiPrefs.BUG_LOG_OFF, false);
-            LogStore created = new LogStore(new File(context.getFilesDir(), LogStore.DIR), "nezumi" + suffix);
-            if (!off) created.startSession(NezumiLog::sessionHeader);
+            detailed = ZenPrefs.bool(context, ZenPrefs.BUG_LOG_DETAILED, false);
+            off = ZenPrefs.bool(context, ZenPrefs.BUG_LOG_OFF, false);
+            LogStore created = new LogStore(new File(context.getFilesDir(), LogStore.DIR), "zen" + suffix);
+            if (!off) created.startSession(ZenLog::sessionHeader);
             store = created;
             replayEarly(created);
             CrashCapture.ensureInstalled();
@@ -133,11 +133,11 @@ public final class NezumiLog {
             hit(Patch.BUG_LOG);
         } catch (Throwable failure) {
             // Never let logging setup break app startup.
-            Log.e("NezumiLog", "install failed", failure);
+            Log.e("ZenLog", "install failed", failure);
         }
     }
 
-    /** True when the Bug log patch is applied, i.e. the Debugging options in Nezumi's Settings do something. */
+    /** True when the Bug log patch is applied, i.e. the Debugging options in Zen's Settings do something. */
     public static boolean isAvailable() {
         return store != null;
     }
@@ -157,33 +157,33 @@ public final class NezumiLog {
 
     /** Detailed logging: info and warning lines go to the file too. Persisted; applies to this process now. */
     public static void setDetailed(Context context, boolean value) {
-        NezumiPrefs.of(context).edit().putBoolean(NezumiPrefs.BUG_LOG_DETAILED, value).apply();
+        ZenPrefs.of(context).edit().putBoolean(ZenPrefs.BUG_LOG_DETAILED, value).apply();
         if (value == detailed) return;
         if (value) {
             // Keep what led up to this moment.
             flushBuffered();
             detailed = true;
-            i(Patch.CORE, "NezumiLog", "detailed logging on");
+            i(Patch.CORE, "ZenLog", "detailed logging on");
         } else {
-            i(Patch.CORE, "NezumiLog", "detailed logging off");
+            i(Patch.CORE, "ZenLog", "detailed logging off");
             detailed = false;
         }
     }
 
     /** Turns the bug log off completely (nothing recorded) or back on. Persisted; applies to this process now. */
     public static void setOff(Context context, boolean value) {
-        NezumiPrefs.of(context).edit().putBoolean(NezumiPrefs.BUG_LOG_OFF, value).apply();
+        ZenPrefs.of(context).edit().putBoolean(ZenPrefs.BUG_LOG_OFF, value).apply();
         if (value == off) return;
         LogStore current = store;
         if (value) {
-            i(Patch.CORE, "NezumiLog", "bug log turned off");
+            i(Patch.CORE, "ZenLog", "bug log turned off");
             off = true;
             RING.drain();
             if (current != null) current.flush();
         } else {
             off = false;
-            if (current != null) current.startSession(NezumiLog::sessionHeader);
-            i(Patch.CORE, "NezumiLog", "bug log turned on");
+            if (current != null) current.startSession(ZenLog::sessionHeader);
+            i(Patch.CORE, "ZenLog", "bug log turned on");
             if (mainProcess) ExitReasons.recordAsync(context);
         }
     }
@@ -301,7 +301,7 @@ public final class NezumiLog {
         java.util.List<RingBuffer.Entry> entries = RING.drain();
         java.util.List<LogStore.Line> lines = new java.util.ArrayList<>(entries.size() + 1);
         if (entries.isEmpty()) return lines;
-        lines.add(new LogStore.Line(entries.get(0).time, LogLine.body('I', Patch.CORE.id, "NezumiLog",
+        lines.add(new LogStore.Line(entries.get(0).time, LogLine.body('I', Patch.CORE.id, "ZenLog",
             Thread.currentThread().getName(), "---- " + entries.size()
                 + " buffered info/warning lines from this process (detailed logging off) ----", null)));
         for (RingBuffer.Entry entry : entries) lines.add(new LogStore.Line(entry.time, render(entry)));
@@ -388,7 +388,7 @@ public final class NezumiLog {
         out.append("exit-info: ").append(Build.VERSION.SDK_INT >= 30 ? "supported" : "unsupported").append('\n');
         out.append("options:");
         if (context != null) {
-            SharedPreferences prefs = NezumiPrefs.of(context);
+            SharedPreferences prefs = ZenPrefs.of(context);
             Map<String, ?> all = new TreeMap<>(prefs.getAll());
             int shownCount = 0;
             for (Map.Entry<String, ?> entry : all.entrySet()) {
