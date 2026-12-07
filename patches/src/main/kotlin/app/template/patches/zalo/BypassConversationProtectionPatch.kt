@@ -43,6 +43,7 @@ val bypassConversationProtectionPatch = bytecodePatch(
     description = "Thêm tùy chọn điều chỉnh giới hạn bảo vệ trong hội thoại.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

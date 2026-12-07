@@ -82,6 +82,7 @@ val chatHeadsPatch = bytecodePatch(
     description = "Hiện cửa sổ chat nổi thay cho bong bóng Android.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

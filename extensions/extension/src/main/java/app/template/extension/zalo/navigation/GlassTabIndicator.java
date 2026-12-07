@@ -132,9 +132,7 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         hairline = dark ? 0x33FFFFFF : 0x1A000000;
 
         nativeDock = "sliding_tabs".equals(resourceName(tabBar));
-        blurMode = nativeDock && app.template.extension.zalo.settings.ZenPrefs.softBlur(pill.getContext())
-            && !app.template.extension.zalo.settings.ZenPrefs.glassEnabled(
-                pill.getContext(), app.template.extension.zalo.settings.ZenPrefs.LIQUID_GLASS_NAV);
+        blurMode = false;
         drop = new LiquidGlassView(pill.getContext());
         this.pager = pager;
         drop.setBackdropSource(pager);
@@ -178,17 +176,17 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
 
     void applyConfig(LiquidGlassNav.GlassConfig config) {
         if (config == null) return;
-        bevel = LiquidGlassNav.dpf(pill, Math.max(4f, config.bevelDp * 0.60f));
+        bevel = LiquidGlassNav.dpf(pill, 10.8f);
         refract = LiquidGlassNav.dpf(pill, Math.max(1.5f, config.refractDp * 0.16f));
         liftRefract = LiquidGlassNav.dpf(pill, Math.max(4f, config.refractDp * 0.55f));
         restBlur = LiquidGlassNav.dpf(pill, Math.max(0f, config.blurDp * 0.55f));
-        falloff = Math.max(0.4f, config.falloffValue() * 0.85f);
-        specStrength = Math.max(0.15f, config.specularValue());
-        saturation = Math.max(80f, config.saturation);
+        falloff = 1.28f;
+        specStrength = 0.65f;
+        saturation = 160f;
         dispersion = Math.max(0f, config.dispersionValue() * 0.40f);
-        setDropEnabled(blurMode || config.drop);
-        setDragEnabled(blurMode || config.drag);
-        setPressLift(!blurMode && config.press);
+        setDropEnabled(config.drop);
+        setDragEnabled(config.drag);
+        setPressLift(config.press);
         appliedLift = -1f;
         applyLift(lift);
         pill.postInvalidateOnAnimation();
@@ -545,18 +543,6 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     private void applyLift(float value) {
         if (Math.abs(value - appliedLift) < 0.005f) return;
         appliedLift = value;
-        if (blurMode) {
-            LiquidGlassNav.applySoftBlur(drop, false);
-            drop.setElevation(LiquidGlassNav.dpf(pill, 3f));
-            boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(pill.getContext());
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                drop.setOutlineAmbientShadowColor(dark ? 0x80000000 : 0x40334458);
-                drop.setOutlineSpotShadowColor(dark ? 0xB0000000 : 0x60334458);
-            }
-            drop.setTints(dark ? 0xFA345A78 : 0xFFF0F8FF,
-                dark ? 0xFF345A78 : 0xFFF0F8FF, dark ? 0x50C6E5FF : 0x80FFFFFF);
-            return;
-        }
         drop.setSaturation(saturation);
         drop.setSpecular(specStrength);
         drop.setBlurRadius(restBlur * (1f - value));

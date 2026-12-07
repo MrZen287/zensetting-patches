@@ -14,12 +14,7 @@ import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO
  * without calling the Play API at all. GMS-internal callers are SDK
  * plumbing, not app surfaces. See batch2-evidence.md §2.
  */
-@Suppress("unused")
-val removeZaloAdIdPatch = resourcePatch(
-    name = "Bỏ quyền mã quảng cáo",
-    description = "Xóa quyền truy cập mã quảng cáo Android.",
-    default = true,
-) {
+internal val removeZaloAdIdPatch = resourcePatch {
     compatibleWith(COMPATIBILITY_ZALO)
 
     execute {

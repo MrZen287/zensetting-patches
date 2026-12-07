@@ -198,12 +198,7 @@ private val disableCrashlyticsManifestPatch = resourcePatch {
     }
 }
 
-@Suppress("unused")
-val disableZaloTelemetryPatch = bytecodePatch(
-    name = "Tắt thu thập dữ liệu chẩn đoán",
-    description = "Tắt gửi dữ liệu đo lường và báo cáo lỗi tự động.",
-    default = true,
-) {
+internal val disableZaloTelemetryPatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO)
     dependsOn(disableCrashlyticsManifestPatch)
 

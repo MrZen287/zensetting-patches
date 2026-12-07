@@ -46,6 +46,7 @@ val notificationMarkAsReadPatch = bytecodePatch(
     description = "Thêm thao tác đánh dấu đã đọc ngay trên thông báo.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

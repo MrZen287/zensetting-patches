@@ -667,7 +667,7 @@ public final class ZaloUi {
             decided[0] = true;
             if (onNegative != null) onNegative.run();
         });
-        dialog.setContentView(box);
+        dialog.setContentView(app.template.extension.zalo.navigation.ZenLiquidGlass.wrapDialogCard(dialog, box, context, 18f));
         Window window = dialog.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(0x00000000));
         dialog.show();

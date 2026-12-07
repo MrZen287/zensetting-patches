@@ -154,12 +154,7 @@ private object ShortVideoShareSheetGateFingerprint : Fingerprint(
     ),
 )
 
-@Suppress("unused")
-val saveMediaPatch = bytecodePatch(
-    name = "Lưu ảnh và video",
-    description = "Thêm tùy chọn lưu ảnh và video từ các màn hình được hỗ trợ.",
-    default = true,
-) {
+internal val saveMediaPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

@@ -18,6 +18,7 @@ val conversationRowLayoutPatch = bytecodePatch(
     description = "Chuyển huy hiệu số tin nhắn chưa đọc lên góc trên bên phải avatar và đưa thời gian gửi xuống dòng thứ 3.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

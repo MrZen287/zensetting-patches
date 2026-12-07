@@ -1,16 +1,20 @@
 package app.template.patches.zalo
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val FOLDERS = "Lapp/template/extension/zalo/navigation/ConversationFolders;"
 
@@ -45,6 +49,7 @@ val conversationFoldersPatch = bytecodePatch(
     description = "Tạo tối đa 8 tab hội thoại tùy chỉnh, có nhãn màu và số tin chưa đọc. Nhấn giữ để đổi tên, sắp xếp hoặc xóa tab. Chạm lại tab đang chọn để đổi màu. Phễu lọc ở cạnh Tất cả trên Blur nhẹ và Liquid Glass. Vuốt vùng tin nhắn để chuyển tab. Bật trong Zen Setting → Hội thoại.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
         targets = listOf(AppTarget(version = "26.12.01"))))
     extendWith("extensions/extension.mpe")
@@ -81,7 +86,7 @@ val conversationFoldersPatch = bytecodePatch(
             instruction.opcode == Opcode.IPUT_OBJECT &&
                 (instruction as? ReferenceInstruction)?.reference.toString() == "Lxlq;->d:Ljava/lang/CharSequence;"
         }
-        val preview = (previewWrite.value as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction).registerA
+        val preview = (previewWrite.value as TwoRegisterInstruction).registerA
         previewSetter.addInstructions(previewWrite.index, """
             invoke-static {p0, v$preview}, $FOLDERS->withFolderLabel(Ljava/lang/Object;Ljava/lang/CharSequence;)Ljava/lang/CharSequence;
             move-result-object v$preview
@@ -91,7 +96,7 @@ val conversationFoldersPatch = bytecodePatch(
         }
         val same = previewSetter.implementation!!.instructions[equality.index + 1]
         check(same.opcode == Opcode.MOVE_RESULT)
-        val sameRegister = (same as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA
+        val sameRegister = (same as OneRegisterInstruction).registerA
         previewSetter.addInstructions(equality.index + 2, """
             invoke-static {p0, v$sameRegister}, $FOLDERS->previewUnchanged(Ljava/lang/Object;Z)Z
             move-result v$sameRegister
@@ -102,6 +107,16 @@ val conversationFoldersPatch = bytecodePatch(
         moduleMeasure.addInstruction(0,
             "invoke-static/range {p0 .. p0}, Lapp/template/extension/zalo/messages/FoldMessages;->beforeConversationRowMeasure(Landroid/view/View;)V")
         row.addInstruction(0, "invoke-static/range {p0 .. p1}, $FOLDERS->bindFolderColor(Landroid/view/View;Ljava/lang/Object;)V")
+        val rowBind = mutableClassDefBy("Lcom/zing/zalo/ui/moduleview/message/NormalMsgModuleView;")
+            .methods.single { it.name == "N" && it.parameterTypes == listOf("Lxeq;", "I") }
+        val rowBindReturns = rowBind.implementation!!.instructions.withIndex()
+            .filter { (_, instruction) -> instruction.opcode == Opcode.RETURN_VOID }
+            .map { it.index }
+            .reversed()
+        for (returnIndex in rowBindReturns) {
+            rowBind.addInstruction(returnIndex,
+                "invoke-static/range {p0 .. p1}, $FOLDERS->hideDuplicateNativeTags(Landroid/view/View;Ljava/lang/Object;)V")
+        }
         val unread = mutableClassDefBy("Lea1;").methods.single {
             it.name == "y0" && it.parameterTypes.isEmpty()
         }
@@ -112,7 +127,7 @@ val conversationFoldersPatch = bytecodePatch(
         }
         val state = unreadCode.single {
             (it as? ReferenceInstruction)?.reference.toString() == "Lea1;->I1:Lz91;"
-        } as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+        } as TwoRegisterInstruction
         val drawable = (shape.value as FiveRegisterInstruction).registerD
         unread.addInstructions(shape.index, """
             invoke-static {v${state.registerA}, v$drawable}, $FOLDERS->styleUnreadBadge(Ljava/lang/Object;Landroid/graphics/drawable/Drawable;)Landroid/graphics/drawable/Drawable;
@@ -164,5 +179,32 @@ val conversationFoldersPatch = bytecodePatch(
             :native
             nop
         """.trimIndent())
+
+        // [Antigravity 2026-12-07] Remove native "5+" unread badge cap so full counts show everywhere.
+        fun uncapFivePlusLimit(classType: String, methodName: String, params: List<String>) {
+            val method = mutableClassDefBy(classType).methods.single {
+                it.name == methodName && it.parameterTypes.map(CharSequence::toString) == params
+            }
+            val insns = checkNotNull(method.implementation).instructions.toList()
+            val strIdx = insns.indexOfFirst { insn ->
+                insn.opcode == Opcode.CONST_STRING &&
+                    ((insn as? ReferenceInstruction)?.reference as? StringReference)?.string == "5+"
+            }
+            check(strIdx >= 2) { "Missing \"5+\" literal in $classType->$methodName" }
+            val branch = insns[strIdx - 1]
+            val cap = insns[strIdx - 2]
+            check(branch.opcode == Opcode.IF_LE) { "Expected if-le before \"5+\" in $classType->$methodName" }
+            val capReg = (branch as TwoRegisterInstruction).registerB
+            check(
+                (cap as? NarrowLiteralInstruction)?.narrowLiteral == 5 &&
+                    (cap as OneRegisterInstruction).registerA == capReg,
+            ) { "Expected const/4 v$capReg, 5 before if-le in $classType->$methodName" }
+            check(capReg < 256)
+            method.replaceInstruction(strIdx - 2, "const v$capReg, 0x7fffffff")
+        }
+
+        uncapFivePlusLimit("Lvvr;", "c", listOf("I", "J", "Ljava/lang/String;"))
+        uncapFivePlusLimit("Lcom/zing/zalo/comm/chathead/minichat/ui/ChatHead;", "r", listOf("I"))
+        uncapFivePlusLimit("Lfu20;", "g", listOf("Lcom/zing/zalo/zview/actionbar/ActionBarMenuItem;"))
     }
 }

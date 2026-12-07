@@ -78,6 +78,7 @@ val messageInputLinesPatch = bytecodePatch(
     description = "Mở rộng khung nhập tin nhắn tự động giãn tối đa tới thanh tiêu đề (mặc định 0, không cần công tắc).",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

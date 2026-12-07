@@ -31,6 +31,7 @@ val hideDeliveryReceiptsPatch = bytecodePatch(
     description = "Thêm tùy chọn ẩn xác nhận đã nhận tin.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

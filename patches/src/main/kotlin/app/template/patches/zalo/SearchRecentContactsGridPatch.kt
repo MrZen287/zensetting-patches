@@ -40,6 +40,7 @@ val searchRecentContactsGridPatch = bytecodePatch(
     description = "Hiển thị tối đa 10 liên hệ đã tìm trong Global Search V3 theo lưới 5 cột × 2 hàng, giữ thao tác mở liên hệ và sửa lịch sử.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
         targets = listOf(AppTarget(version = "26.12.01"))))
     extendWith("extensions/extension.mpe")

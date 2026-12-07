@@ -94,8 +94,8 @@ public final class Hits {
         ZenLog.hit(Patch.KEEP_RECALLED_MESSAGES);
     }
 
-    public static void liquidGlassNavigationBar() {
-        ZenLog.hit(Patch.LIQUID_GLASS_NAVIGATION_BAR);
+    public static void zenNavigationBar() {
+        ZenLog.hit(Patch.ZEN_NAVIGATION_BAR);
     }
 
     public static void markAsReadFromNotifications() {
@@ -144,4 +144,5 @@ public final class Hits {
     public static void blockBackgroundTrackers() { ZenLog.hit(Patch.BLOCK_BACKGROUND_TRACKERS); }
     public static void blockZaloTrackingEndpoints() { ZenLog.hit(Patch.BLOCK_ZALO_TRACKING_ENDPOINTS); }
     public static void notificationCooldown() { ZenLog.hit(Patch.NOTIFICATION_COOLDOWN); }
+    public static void liquidGlassNavigationBar() { ZenLog.hit(Patch.LIQUID_GLASS_NAVIGATION_BAR); }
 }

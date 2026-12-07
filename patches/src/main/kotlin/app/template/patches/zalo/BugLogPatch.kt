@@ -18,6 +18,7 @@ val bugLogPatch = bytecodePatch(
     description = "Ghi lỗi và cho phép xuất nhật ký trong Zen Setting.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

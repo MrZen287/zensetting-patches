@@ -28,12 +28,7 @@ import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO
  * the AD_ID manifest entries go with "Remove Zalo AD_ID permission";
  * message/call functionality is untouched.
  */
-@Suppress("unused")
-val disableZaloAdsPatch = bytecodePatch(
-    name = "Chặn quảng cáo",
-    description = "Tắt các vị trí quảng cáo được bản vá hỗ trợ.",
-    default = true,
-) {
+internal val disableZaloAdsPatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO)
 
     execute {
@@ -63,12 +58,7 @@ val disableZaloAdsPatch = bytecodePatch(
  * site takes the non-sponsored path. Other config flags sharing `Lvj0/m.f`
  * are untouched; only methods containing the exact ad-enable strings match.
  */
-@Suppress("unused")
-val disableZaloSponsoredPatch = bytecodePatch(
-    name = "Ẩn nội dung tài trợ",
-    description = "Ẩn các vị trí nội dung tài trợ được nhận diện.",
-    default = true,
-) {
+internal val disableZaloSponsoredPatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO)
 
     execute {

@@ -28,12 +28,7 @@ private object BusinessBoxListFingerprint : Fingerprint(
     ),
 )
 
-@Suppress("unused")
-val hideBusinessBoxPatch = bytecodePatch(
-    name = "Ẩn Business Box",
-    description = "Ẩn Business Box trong tab Tin nhắn.",
-    default = true,
-) {
+internal val hideBusinessBoxPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

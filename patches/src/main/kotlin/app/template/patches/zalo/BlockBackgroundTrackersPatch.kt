@@ -55,12 +55,7 @@ private object SocialDataSharingFingerprint : Fingerprint(
     filters = listOf(string(SOCIAL_DATA_SHARING_KEY)),
 )
 
-@Suppress("unused")
-val blockBackgroundTrackersPatch = bytecodePatch(
-    name = "Chặn tracker chạy nền",
-    description = "Tắt thu thập vị trí thụ động lúc khởi động/mở thư viện ảnh, tracker CPU/RAM và chia sẻ dữ liệu mạng xã hội.",
-    default = true,
-) {
+internal val blockBackgroundTrackersPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

@@ -9,12 +9,7 @@ import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO_261002_AND_EXPE
 import com.android.tools.smali.dexlib2.AccessFlags
 
 /** Hides the exact observed display name from the ordinary chat list, without deleting it. */
-@Suppress("unused")
-val hideZaloZStylePatch = bytecodePatch(
-    name = "Ẩn hội thoại zStyle",
-    description = "Ẩn hội thoại zStyle khỏi danh sách tin nhắn.",
-    default = true,
-) {
+internal val hideZaloZStylePatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO_261002_AND_EXPERIMENTAL)
     execute {
         val method = OrdinaryConversationInsertion261101.matchAll(1..1).single().method

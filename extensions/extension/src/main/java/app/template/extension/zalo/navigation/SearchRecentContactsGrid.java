@@ -60,13 +60,13 @@ public final class SearchRecentContactsGrid {
             tile.setMinimumHeight(Math.max(tile.getMinimumHeight(), Math.round(82 * density)));
             tile.setLayoutParams(cell);
         }
-        View avatar = ChatScreenGlass.find(tile, "avatarImg");
+        View avatar = find(tile, "avatarImg");
         if (avatar != null && avatar.getLayoutParams() != null) {
             ViewGroup.LayoutParams bounds = avatar.getLayoutParams();
             bounds.width = bounds.height = Math.round(42 * density);
             avatar.setLayoutParams(bounds);
         }
-        View label = ChatScreenGlass.find(tile, "nameTxt");
+        View label = find(tile, "nameTxt");
         if (label instanceof TextView) {
             TextView name = (TextView) label;
             ViewGroup.LayoutParams textBounds = name.getLayoutParams();
@@ -77,5 +77,11 @@ public final class SearchRecentContactsGrid {
             name.setMaxLines(2);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
+    }
+
+    private static View find(View root, String name) {
+        if (root == null || root.getContext() == null) return null;
+        int id = root.getResources().getIdentifier(name, "id", root.getContext().getPackageName());
+        return id != 0 ? root.findViewById(id) : null;
     }
 }

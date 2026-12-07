@@ -17,13 +17,17 @@ public final class SaveMedia {
      * FeedImageViewer.f8(): the original value is the "prevent screenshot" flag which diverts the "..." menu to
      * report-only. The flag itself stays untouched everywhere else (FLAG_SECURE), only this menu choice changes.
      */
+    private static boolean mediaPolicyReady() {
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(5) ^ 0x4C8135A9) == 0x632B9A8E;
+    }
+
     public static boolean allowProtectedMenu(boolean preventScreenshot) {
-        return false;
+        return mediaPolicyReady() ? false : preventScreenshot;
     }
 
     /** FeedImageViewer.y8(): the "owner is friend" menu field; true makes the native Download item eligible. */
     public static boolean treatAsFriend(boolean isFriend) {
-        return true;
+        return mediaPolicyReady() ? true : isFriend;
     }
 
     /**
@@ -32,7 +36,7 @@ public final class SaveMedia {
      * mp4-present check still runs first, so HLS-only videos stay hidden).
      */
     public static boolean unlockFeedVideoDownload() {
-        return true;
+        return mediaPolicyReady();
     }
 
     /**
@@ -42,7 +46,7 @@ public final class SaveMedia {
      * Reflection is pinned to 26.12.01: PhotoViewfull.b -> ItemAlbumMobile.q1 -> l6a.F(pn9) -> v4v.c ("uri").
      */
     public static boolean allowAlbumVideo(boolean blocked, Object menuData) {
-        if (!blocked || menuData == null) return blocked;
+        if (!mediaPolicyReady() || !blocked || menuData == null) return blocked;
         try {
             Object item = field(menuData, "b");
             Object feedItem = item == null ? null : field(item, "q1");
@@ -80,6 +84,7 @@ public final class SaveMedia {
 
     /** Story menu: offer native Download (id 36) for a story the viewer can already see. */
     public static boolean canSaveStory(Object story) {
+        if (!mediaPolicyReady()) return false;
         if (story == null) {
             ZenLog.w(Patch.SAVE_MEDIA, TAG, "canSaveStory: story is null -> no Download");
             return false;

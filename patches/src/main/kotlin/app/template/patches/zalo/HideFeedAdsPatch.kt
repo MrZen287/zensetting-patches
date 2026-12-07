@@ -23,12 +23,7 @@ private data class FeedListMatch(
     val listRegister: Int,
 )
 
-@Suppress("unused")
-val hideFeedAdsPatch = bytecodePatch(
-    name = "Ẩn quảng cáo Nhật ký",
-    description = "Ẩn quảng cáo trên trang Nhật ký.",
-    default = true,
-) {
+internal val hideFeedAdsPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

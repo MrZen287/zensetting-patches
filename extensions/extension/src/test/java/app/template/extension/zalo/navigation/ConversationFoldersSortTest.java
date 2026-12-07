@@ -50,4 +50,29 @@ public class ConversationFoldersSortTest {
         int ba = ConversationFolders.compareRowEntries(false, 999L, 1, true, 10L, 0);
         assertTrue(ab < 0 && ba > 0);
     }
+
+    @Test
+    public void actionModeShowsClearCrossWheneverFiltering() {
+        assertEquals(ConversationFolders.ACTION_MODE_CLEAR, ConversationFolders.resolveActionMode(true, false));
+        assertEquals(ConversationFolders.ACTION_MODE_CLEAR, ConversationFolders.resolveActionMode(true, true));
+        assertEquals(ConversationFolders.ACTION_MODE_ADD, ConversationFolders.resolveActionMode(false, true));
+        assertEquals(ConversationFolders.ACTION_MODE_FILTER, ConversationFolders.resolveActionMode(false, false));
+    }
+
+    @Test
+    public void exitingFilterSignalsInitialTabResetOnlyOnTrueToFalseTransition() {
+        assertTrue(ConversationFolders.shouldResetTabsOnFilterExit(true, false));
+        assertTrue(!ConversationFolders.shouldResetTabsOnFilterExit(false, false));
+        assertTrue(!ConversationFolders.shouldResetTabsOnFilterExit(false, true));
+        assertTrue(!ConversationFolders.shouldResetTabsOnFilterExit(true, true));
+    }
+
+    @Test
+    public void unreadCountFormatsWithoutFiveOrNinetyNinePlusCap() {
+        assertEquals("", ConversationFolders.formatUnreadCount(0));
+        assertEquals("5", ConversationFolders.formatUnreadCount(5));
+        assertEquals("6", ConversationFolders.formatUnreadCount(6));
+        assertEquals("99", ConversationFolders.formatUnreadCount(99));
+        assertEquals("125", ConversationFolders.formatUnreadCount(125));
+    }
 }

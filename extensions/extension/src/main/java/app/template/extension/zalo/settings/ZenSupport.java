@@ -133,6 +133,27 @@ final class ZenSupport {
         }
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
     }
+    /** Organic lub-dub heartbeat curve in [0..1] for cycle progress t in [0..1). */
+    static float heartbeatPulse(float t) {
+        if (t < 0.11f) {
+            return (float) Math.sin((t / 0.11f) * (Math.PI * 0.5)) * 0.78f;
+        }
+        if (t < 0.22f) {
+            float p = (t - 0.11f) / 0.11f;
+            return 0.78f * (1f - p) + 0.08f * p;
+        }
+        if (t < 0.34f) {
+            float p = (t - 0.22f) / 0.12f;
+            return 0.08f + 0.92f * (float) Math.sin(p * (Math.PI * 0.5));
+        }
+        if (t < 0.56f) {
+            float p = (t - 0.34f) / 0.22f;
+            float inv = 1f - p;
+            return inv * inv;
+        }
+        return 0f;
+    }
+
     private static android.widget.LinearLayout content(Context context, Bitmap qr, boolean darkMode, Runnable beforeSearch) {
         ImageView image = new ImageView(context);
         Bitmap qrOnly = qr;
@@ -148,12 +169,56 @@ final class ZenSupport {
         android.widget.LinearLayout content = new android.widget.LinearLayout(context);
         content.setOrientation(android.widget.LinearLayout.VERTICAL);
         content.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        content.setClipChildren(false);
+        content.setClipToPadding(false);
         int dp = Math.round(16 * context.getResources().getDisplayMetrics().density);
         content.setPadding(dp, dp / 2, dp, dp);
         android.widget.LinearLayout bank = new android.widget.LinearLayout(context);
         bank.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        bank.setClipChildren(false);
+        bank.setClipToPadding(false);
         int qrSize = Math.min(dp * 8, context.getResources().getDisplayMetrics().widthPixels / 3);
-        bank.addView(image, new android.widget.LinearLayout.LayoutParams(qrSize, qrSize));
+        int padQr = Math.max(2, dp / 4);
+        android.graphics.drawable.GradientDrawable qrBorder = new android.graphics.drawable.GradientDrawable();
+        qrBorder.setColor(darkMode ? 0xFFF4F1EA : 0xFFFFFFFF);
+        qrBorder.setCornerRadius(dp * 0.55f);
+        qrBorder.setStroke(Math.max(2, dp / 8), 0x33FF4D6D);
+        image.setBackground(null);
+        android.widget.FrameLayout qrPulse = new android.widget.FrameLayout(context) {
+            private android.animation.ValueAnimator beat;
+
+            @Override protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+                if (beat != null) beat.cancel();
+                beat = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                beat.setDuration(1250L);
+                beat.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                beat.setInterpolator(new android.view.animation.LinearInterpolator());
+                beat.addUpdateListener(anim -> {
+                    float t = (float) anim.getAnimatedValue();
+                    float pulse = heartbeatPulse(t);
+                    float scale = 1f + 0.095f * pulse;
+                    setScaleX(scale);
+                    setScaleY(scale);
+                    int alpha = Math.round((0.18f + 0.62f * pulse) * 255f);
+                    qrBorder.setStroke(Math.max(2, dp / 8), (alpha << 24) | 0xFF4D6D);
+                });
+                beat.start();
+            }
+
+            @Override protected void onDetachedFromWindow() {
+                if (beat != null) {
+                    beat.cancel();
+                    beat = null;
+                }
+                super.onDetachedFromWindow();
+            }
+        };
+        qrPulse.setBackground(qrBorder);
+        qrPulse.setPadding(padQr, padQr, padQr, padQr);
+        qrPulse.addView(image, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        bank.addView(qrPulse, new android.widget.LinearLayout.LayoutParams(qrSize, qrSize));
         android.widget.LinearLayout fields = new android.widget.LinearLayout(context);
         fields.setOrientation(android.widget.LinearLayout.VERTICAL);
         fields.setPaddingRelative(dp, 0, 0, 0);
@@ -177,6 +242,8 @@ final class ZenSupport {
         fields.addView(details);
         bank.addView(fields, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
         var bankFrame = new android.widget.FrameLayout(context);
+        bankFrame.setClipChildren(false);
+        bankFrame.setClipToPadding(false);
         bankFrame.addView(bank, new android.widget.FrameLayout.LayoutParams(-1, -2));
         var confirmation = app.template.extension.zalo.ui.ZaloUi.text(context, "", darkMode);
         confirmation.setTextSize(22);

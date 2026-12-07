@@ -13,6 +13,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.zeldrisho.patches.zalo.chat.hideZaloZStylePatch
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -170,9 +171,10 @@ private fun MutableMethod.prependGuardReturnVoid(guardMethod: String) {
 @Suppress("unused")
 val cleanZaloClutterPatch = bytecodePatch(
     name = "Dọn rác & tối ưu giao diện",
-    description = "Gộp 9 tối ưu: ẩn chấm đỏ Khám phá, hub Sinh nhật, Video ngắn feed, gợi ý kết bạn, Stories, tab ZVideo, banner zCloud, tự động phát video và hộp thoại đánh giá app.",
+    description = "Gộp dọn rác giao diện (chấm đỏ Khám phá, Sinh nhật, Video ngắn, gợi ý KB, Stories, ZVideo, zCloud, autoplay, đánh giá app) cùng ẩn zBusiness/zStyle, Business Box và Media Box.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",
@@ -181,7 +183,13 @@ val cleanZaloClutterPatch = bytecodePatch(
         targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
-    dependsOn(nativeSignaturePatch)
+    dependsOn(
+        nativeSignaturePatch,
+        hidePersonalPromotionsPatch,
+        hideZaloZStylePatch,
+        hideBusinessBoxPatch,
+        hideMediaBoxPatch,
+    )
     extendWith("extensions/extension.mpe")
 
     execute {

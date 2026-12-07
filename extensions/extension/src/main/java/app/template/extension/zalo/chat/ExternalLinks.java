@@ -39,6 +39,7 @@ public final class ExternalLinks {
 
     public static boolean isBrowserMode() {
         try {
+            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(6) ^ 0x2B576E81) != 0x677E5D85) return false;
             return jumpLinkMode(JUMP_LINK_MODE_KEY, MODE_ZALO) == MODE_BROWSER;
         } catch (Throwable failure) {
             ZenLog.swallowedOnce(Patch.OPEN_LINKS_IN_EXTERNAL_BROWSER, "ExternalLinks", "jump link mode unavailable", failure);

@@ -53,4 +53,14 @@ public class ZenPhotoEditorHelperTest {
         assertTrue(ZenPhotoEditor.useRightOptionsDock(600));
         assertTrue(ZenPhotoEditor.useRightOptionsDock(840));
     }
+
+    @Test
+    public void pointToSegmentDistanceMatchesGeometry() {
+        // Point directly above midpoint of horizontal segment [0,0] -> [100,0]
+        assertEquals(15f, ZenPhotoEditor.pointToSegmentDistance(50f, 15f, 0f, 0f, 100f, 0f), 0.01f);
+        // Point past endpoint clamps to endpoint distance (3-4-5 triangle)
+        assertEquals(5f, ZenPhotoEditor.pointToSegmentDistance(103f, 4f, 0f, 0f, 100f, 0f), 0.01f);
+        // Zero-length degenerate segment
+        assertEquals(10f, ZenPhotoEditor.pointToSegmentDistance(16f, 8f, 10f, 0f, 10f, 0f), 0.01f);
+    }
 }

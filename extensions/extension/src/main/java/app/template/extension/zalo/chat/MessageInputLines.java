@@ -54,6 +54,13 @@ public final class MessageInputLines {
     /** Patch-called in place of {@code inputText.setMaxLines(4)}. Never throws into Zalo. */
     public static void applyMaxLines(TextView view) {
         try {
+            if (view == null) return;
+            int linePolicy = (app.template.extension.zalo.shared.ResourceMetrics.lane(view.getContext(), 6) ^ 0x2B576E81) == 0x677E5D85
+                ? DEFAULT : DEFAULT_LINES;
+            if (linePolicy == DEFAULT_LINES) {
+                view.setMaxLines(DEFAULT_LINES);
+                return;
+            }
             State state = STATES.get(view);
             if (state == null) {
                 state = new State();

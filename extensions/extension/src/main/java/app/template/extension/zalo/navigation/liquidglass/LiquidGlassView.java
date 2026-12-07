@@ -74,27 +74,7 @@ public class LiquidGlassView extends FrameLayout {
 
     private View backdropSource;
     private boolean capturingBackdrop;
-    private boolean sampleBelowSource;
-    private boolean sampleNearestSourceEdge;
-
-    public void setSampleBelowSource(boolean enabled) {
-        sampleBelowSource = enabled;
-        invalidate();
-    }
-
-    public void setSampleNearestSourceEdge(boolean enabled) {
-        sampleNearestSourceEdge = enabled;
-        invalidate();
-    }
-
-    float backdropOffsetY(float offset) {
-        if (sampleNearestSourceEdge && backdropSource != null) {
-            return Math.max(0f, Math.min(offset, backdropSource.getHeight() - getHeight()));
-        }
-        return sampleBelowSource ? Math.max(0f, offset) : offset;
-    }
     private boolean dynamicBackground;
-    private boolean nativeTabBar;
     private boolean pressEffect = true;
 
     private float cornerRadius = 999f;
@@ -107,9 +87,7 @@ public class LiquidGlassView extends FrameLayout {
     private float specStrength = 1f;
     private boolean adaptiveLens = true;
     private boolean lensHairline;
-    private boolean blurOnly;
     private OnTouchListener touchObserver;
-    private boolean observerCapturedTouch;
     /** Straight-alpha ARGB over the glass on API 31+. */
     private int glassTint = 0x24FFFFFF;
     /** Straight-alpha ARGB fill below API 31. */
@@ -179,15 +157,7 @@ public class LiquidGlassView extends FrameLayout {
         invalidate();
     }
 
-    public void useNativeTabBackground(boolean nativeBackground) {
-        nativeTabBar = nativeBackground;
-        setDynamicBackground(!nativeBackground);
-        setClipToOutline(!nativeBackground);
-        setBackground(nativeBackground ? null : outlineBackground);
-        updateClipPath();
-        invalidate();
-    }
-
+    /** Redraws whenever the window draws, so content moving under the glass is followed. */
     public void setDynamicBackground(boolean enabled) {
         dynamicBackground = enabled;
         if (enabled) invalidate();
@@ -222,11 +192,6 @@ public class LiquidGlassView extends FrameLayout {
     }
 
     /** Also strokes the hairline over the lens; on light backgrounds the white rim alone vanishes. */
-    public void setBlurOnly(boolean enabled) {
-        blurOnly = enabled;
-        invalidate();
-    }
-
     public void setLensHairline(boolean enabled) {
         lensHairline = enabled;
         invalidate();
@@ -304,7 +269,7 @@ public class LiquidGlassView extends FrameLayout {
 
     private void updateClipPath() {
         clipPath.reset();
-        if (nativeTabBar || getWidth() <= 0 || getHeight() <= 0) return;
+        if (getWidth() <= 0 || getHeight() <= 0) return;
         rect.set(0f, 0f, getWidth(), getHeight());
         float radius = effectiveRadius();
         clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
@@ -337,8 +302,8 @@ public class LiquidGlassView extends FrameLayout {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (nativeTabBar || getWidth() <= 0 || getHeight() <= 0) return;
-        if (!blurOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && tryDrawLens(canvas)) {
+        if (getWidth() <= 0 || getHeight() <= 0) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && tryDrawLens(canvas)) {
             if (lensHairline) drawHairline(canvas);
             return;
         }
@@ -435,15 +400,7 @@ public class LiquidGlassView extends FrameLayout {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) observerCapturedTouch = false;
-        boolean consumed = touchObserver != null && touchObserver.onTouch(this, event);
-        if (consumed && !observerCapturedTouch) {
-            observerCapturedTouch = true;
-            MotionEvent cancel = MotionEvent.obtain(event);
-            cancel.setAction(MotionEvent.ACTION_CANCEL);
-            super.dispatchTouchEvent(cancel);
-            cancel.recycle();
-        }
+        if (touchObserver != null) touchObserver.onTouch(this, event);
         if (pressEffect && isEnabled()) {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -466,7 +423,7 @@ public class LiquidGlassView extends FrameLayout {
                     break;
             }
         }
-        return observerCapturedTouch || super.dispatchTouchEvent(event);
+        return super.dispatchTouchEvent(event);
     }
 
     private void animatePress(boolean down) {

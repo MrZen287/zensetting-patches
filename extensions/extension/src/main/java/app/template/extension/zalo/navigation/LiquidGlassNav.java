@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -27,8 +26,6 @@ import java.util.WeakHashMap;
 
 import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.buglog.Patch;
-import app.template.extension.zalo.messages.FoldMessages;
-import app.template.extension.zalo.messages.FoldReveal;
 import app.template.extension.zalo.navigation.liquidglass.LiquidGlassView;
 import app.template.extension.zalo.settings.ZenPrefs;
 import app.template.extension.zalo.shared.ZaloEnv;
@@ -55,6 +52,8 @@ public final class LiquidGlassNav {
     private LiquidGlassNav() { }
 
     private static final String TAG = "LiquidGlassNav";
+    private static final int SIDE_MARGIN_DP = 16;
+    private static final int BOTTOM_GAP_DP = 12;
     /** Below maintab_tip_container's 8dp, so tips and showcases still draw over the pill. */
     private static final int LIGHT_ELEVATION_DP = 4;
     /**
@@ -75,288 +74,17 @@ public final class LiquidGlassNav {
 
     /** Wrapped screens, keyed by their MainTabFrameLayout root. */
     private static final Map<View, Screen> SCREENS = new WeakHashMap<>();
-    private static final Map<LiquidGlassView, Boolean> HEADERS = new WeakHashMap<>();
-    private static final Map<LiquidGlassView, Boolean> DIALOG_DOCKS = new WeakHashMap<>();
-    private static final int SIDE_MARGIN_DP = 16;
-    static final float FLOATING_DOCK_WIDTH_RATIO = 0.75f;
-    static final int FLOATING_DOCK_BOTTOM_DP = 12;
-    static final int FLOATING_DOCK_HEIGHT_DP = 52;
+    private static volatile boolean patchApplied;
     private static Method bottomSpacingGetter;
-
-    static void registerHeader(LiquidGlassView header) {
-        HEADERS.put(header, Boolean.TRUE);
-        applyHeaderLook(header, GlassConfig.fromPrefs(header.getContext()));
-    }
-
-    private static void applyHeaderLook(LiquidGlassView header, GlassConfig config) {
-        if ("zen_tele_send_circle".equals(header.getTag())) return;
-        boolean dark = ZaloUi.isDarkMode(header.getContext());
-        applyLook(header, header.getContext(), config, dark);
-        if ("zen_folder_tab_dock".equals(header.getTag())) header.setPressEffect(false);
-        header.setLensHairline(true);
-        header.setBackdropBaseColor(dark ? 0xFF202124 : 0xFFFFFFFF);
-        if ("zen_search_glass".equals(header.getTag())) {
-            header.setBackdropBaseColor(0);
-            android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
-            outline.setCornerRadius((dp(header, 36) + 4) / 2f);
-            outline.setColor(android.graphics.Color.TRANSPARENT);
-            outline.setStroke(dp(header, 1), dark ? 0x55FFFFFF : 0x4D25374D);
-            header.setForeground(outline);
-        }
-    }
-
-    private static View findMainSearch(View view) {
-        if (view.getClass().getName().equals("com.zing.zalo.ui.maintab.MainTabSearchBar")) return view;
-        if (!(view instanceof ViewGroup)) return null;
-        ViewGroup group = (ViewGroup) view;
-        for (int index = 0; index < group.getChildCount(); index++) {
-            View match = findMainSearch(group.getChildAt(index));
-            if (match != null) return match;
-        }
-        return null;
-    }
-
-    private static void installSearchGlass(ViewGroup frame, Object mainTab) {
-        View search = findMainSearch(frame);
-        if (search != null) installSearchGlass(frame, search, mainTab);
-    }
-
-    private static void installSearchGlass(ViewGroup frame, View search, Object mainTab) {
-        ViewGroup actionBar = null;
-        for (android.view.ViewParent parent = search.getParent(); parent instanceof ViewGroup;
-                parent = parent.getParent()) {
-            if (parent.getClass().getName().equals("com.zing.zalo.zview.actionbar.ActionBar")) {
-                actionBar = (ViewGroup) parent;
-                break;
-            }
-        }
-        if (actionBar == null) return;
-        if (!ZenPrefs.glassEnabled(search.getContext(), ZenPrefs.LIQUID_GLASS_MESSAGES)) {
-            installBlurProfile(frame, actionBar, search, mainTab);
-            return;
-        }
-        if (actionBar.findViewWithTag("zen_search_glass") != null) {
-            applySearchStatusBar(actionBar);
-            return;
-        }
-        LiquidGlassView glass = new LiquidGlassView(search.getContext());
-        glass.setTag("zen_search_glass");
-        glass.setCornerRadius(dp(search, 18));
-        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, dp(search, 36) + 4, Gravity.CENTER_VERTICAL);
-        placement.leftMargin = dp(search, 8);
-        placement.rightMargin = dp(search, 8);
-        View pager = directChild(frame, id(frame, "pager"));
-        glass.setBackdropSource(pager);
-        if (pager != null) pager.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        glass.setSampleBelowSource(true);
-        glass.setDynamicBackground(true);
-        actionBar.addView(glass, 0, placement);
-        actionBar.setBackground(null);
-        actionBar.setForeground(null);
-        for (View branch = search; branch != actionBar; branch = (View) branch.getParent()) {
-            branch.setBackground(null);
-            if (branch instanceof ViewGroup) branch.setForeground(null);
-        }
-        boolean dark = ZaloUi.isDarkMode(search.getContext());
-        tintSearchControls(actionBar, dark ? 0xFFF3F7FD : android.graphics.Color.BLACK);
-        registerHeader(glass);
-        SearchButtonGlass groupGlass = new SearchButtonGlass(actionBar, pager, "action_bar_group_tab_btn", "action_bar_group_call_btn");
-        SearchButtonGlass qrGlass = new SearchButtonGlass(actionBar, pager, "action_bar_qrcode");
-        SearchButtonGlass addGlass = new SearchButtonGlass(actionBar, pager, "action_bar_plus_btn", "action_bar_add_friend_btn", "action_bar_new_chat_btn");
-        SearchButtonGlass settingsGlass = new SearchButtonGlass(actionBar, pager, "action_bar_setting_btn");
-        SearchButtonGlass zenSettingsGlass = new SearchButtonGlass(actionBar, pager);
-        SearchButtonGlass discoveryPostGlass = new SearchButtonGlass(actionBar, pager, "action_bar_new_post_btn");
-        SearchButtonGlass discoveryNotificationGlass = new SearchButtonGlass(actionBar, pager, "imgButtonNewNotificationList");
-        MessageProfileHeader profile = MessageProfileHeader.create(search, actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager,
-            actionBar, id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
-        SearchButtonGlass compactSearchGlass = new SearchButtonGlass(actionBar, pager);
-        applySearchStatusBar(actionBar);
-        final View statusAnchor = actionBar;
-        ViewTreeObserver.OnPreDrawListener statusSync = new ViewTreeObserver.OnPreDrawListener() {
-            @Override public boolean onPreDraw() {
-                if (glass.isShown()) {
-                    boolean compact = profile != null && profile.update();
-                    glass.setAlpha(compact ? 0f : 1f);
-                    compactSearchGlass.update(compact ? profile.searchButton : null);
-                    groupGlass.update();
-                    qrGlass.update();
-                    addGlass.update();
-                    settingsGlass.update();
-                    View zenGear = statusAnchor.findViewWithTag("zen_pro_gear");
-                    zenSettingsGlass.update(zenGear != null && zenGear.isShown() && zenGear.getWidth() > 0 ? zenGear : null);
-                    discoveryPostGlass.update();
-                    discoveryNotificationGlass.update();
-                    if (statusAnchor.hasWindowFocus()) applySearchStatusBar(statusAnchor);
-                    if (compact && profile.searchButton instanceof android.widget.ImageView) {
-                        android.widget.ImageView icon = (android.widget.ImageView) profile.searchButton;
-                        if (icon.getColorFilter() != WHITE_SEARCH_ICON) icon.setColorFilter(WHITE_SEARCH_ICON);
-                    } else if (!ZaloUi.isDarkMode(search.getContext())) ensureDarkSearchIcons(statusAnchor);
-                }
-                return true;
-            }
-        };
-        // [Antigravity 2026-12-06] Avoid duplicate statusSync registration before view attaches
-        if (glass.isAttachedToWindow()) glass.getViewTreeObserver().addOnPreDrawListener(statusSync);
-        glass.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View view) {
-                view.getViewTreeObserver().addOnPreDrawListener(statusSync);
-            }
-            @Override public void onViewDetachedFromWindow(View view) {
-                ViewTreeObserver observer = view.getViewTreeObserver();
-                if (observer.isAlive()) observer.removeOnPreDrawListener(statusSync);
-            }
-        });
-    }
-
-    private static void installBlurProfile(ViewGroup frame, ViewGroup actionBar, View search, Object mainTab) {
-        View pager = directChild(frame, id(frame, "pager"));
-        MessageProfileHeader profile = MessageProfileHeader.create(search,
-            actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager, actionBar,
-            id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
-        if (profile == null) return;
-        // [Antigravity 2026-12-06] Remove profile pre-draw listener on detach to prevent leaks
-        ViewTreeObserver.OnPreDrawListener updateProfile = () -> {
-            profile.update();
-            return true;
-        };
-        if (search.isAttachedToWindow()) search.getViewTreeObserver().addOnPreDrawListener(updateProfile);
-        search.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View view) {
-                view.getViewTreeObserver().addOnPreDrawListener(updateProfile);
-            }
-            @Override public void onViewDetachedFromWindow(View view) {
-                ViewTreeObserver observer = view.getViewTreeObserver();
-                if (observer.isAlive()) observer.removeOnPreDrawListener(updateProfile);
-            }
-        });
-    }
-
-    private static final class SearchButtonGlass {
-        private final ViewGroup host;
-        private final View pager;
-        private final int[] ids;
-        private final int[] hostPosition = new int[2];
-        private final int[] buttonPosition = new int[2];
-        private LiquidGlassView circle;
-        private View styledButton;
-        private android.graphics.drawable.Drawable originalForeground;
-
-        SearchButtonGlass(ViewGroup host, View pager, String... resources) {
-            this.host = host;
-            this.pager = pager;
-            ids = new int[resources.length];
-            for (int i = 0; i < resources.length; i++) ids[i] = id(host, resources[i]);
-        }
-
-        void update() {
-            View button = null;
-            for (int resourceId : ids) {
-                View candidate = resourceId == 0 ? null : host.findViewById(resourceId);
-                if (candidate != null && candidate.isShown() && candidate.getWidth() > 0) {
-                    button = candidate;
-                    break;
-                }
-            }
-            update(button);
-        }
-
-        void update(View button) {
-            if (styledButton != button) {
-                if (styledButton != null) styledButton.setForeground(originalForeground);
-                styledButton = button;
-                originalForeground = button == null ? null : button.getForeground();
-                if (button != null && !"zen_pro_gear".equals(button.getTag())) {
-                    boolean dark = ZaloUi.isDarkMode(button.getContext());
-                    android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
-                    rim.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                    rim.setColor(android.graphics.Color.TRANSPARENT);
-                    rim.setStroke(dp(button, 1), dark ? 0x88FFFFFF : 0x66354C66);
-                    android.graphics.drawable.LayerDrawable centered = new android.graphics.drawable.LayerDrawable(
-                        new android.graphics.drawable.Drawable[] {rim});
-                    centered.setLayerSize(0, dp(button, 36) + 4, dp(button, 36) + 4);
-                    centered.setLayerGravity(0, Gravity.CENTER);
-                    button.setForeground(centered);
-                    for (android.view.ViewParent parent = button.getParent(); parent instanceof ViewGroup && parent != host;
-                            parent = parent.getParent()) {
-                        if (parent.getClass().getName().endsWith(".ActionBarMenu")) {
-                            ((View) parent).setBackground(null);
-                            ((View) parent).setForeground(null);
-                        }
-                    }
-                }
-            }
-            if (button == null) {
-                if (circle != null) circle.setVisibility(View.INVISIBLE);
-                return;
-            }
-            if (circle == null) {
-                int size = dp(host, 36) + 4;
-                circle = new LiquidGlassView(host.getContext());
-                circle.setCornerRadius(size / 2f);
-                circle.setBackdropSource(pager);
-                circle.setSampleBelowSource(true);
-                circle.setDynamicBackground(true);
-                circle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                host.addView(circle, 0, new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.LEFT));
-                registerHeader(circle);
-                circle.setLensHairline(false);
-            }
-            if (circle.getVisibility() != View.VISIBLE) circle.setVisibility(View.VISIBLE);
-            host.getLocationInWindow(hostPosition);
-            button.getLocationInWindow(buttonPosition);
-            float x = buttonPosition[0] - hostPosition[0] + (button.getWidth() - circle.getLayoutParams().width) / 2f;
-            float y = buttonPosition[1] - hostPosition[1] + (button.getHeight() - circle.getLayoutParams().height) / 2f;
-            // ActionBar may lay out custom children with a vertical inset.
-            // Translation must be relative to the circle actual layout origin.
-            float translationX = x - circle.getLeft();
-            float translationY = y - circle.getTop();
-            if (circle.getTranslationX() != translationX) circle.setTranslationX(translationX);
-            if (circle.getTranslationY() != translationY) circle.setTranslationY(translationY);
-        }
-    }
-    static void applySearchStatusBar(View actionBar) {
-        boolean dark = ZaloUi.isDarkMode(actionBar.getContext());
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && actionBar.getWindowInsetsController() != null) {
-            int flag = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-            android.view.WindowInsetsController controller = actionBar.getWindowInsetsController();
-            int appearance = dark ? 0 : flag;
-            if ((controller.getSystemBarsAppearance() & flag) != appearance) {
-                controller.setSystemBarsAppearance(appearance, flag);
-            }
-        }
-    }
-    private static final android.graphics.ColorFilter BLACK_SEARCH_ICON =
-        new android.graphics.PorterDuffColorFilter(android.graphics.Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN);
-    private static final android.graphics.ColorFilter WHITE_SEARCH_ICON =
-        new android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN);
-
-    static void ensureDarkSearchIcons(View view) {
-        if ("zen_pro_gear".equals(view.getTag())) return;
-        if (view instanceof android.widget.ImageView) {
-            android.widget.ImageView icon = (android.widget.ImageView) view;
-            if (icon.getColorFilter() != BLACK_SEARCH_ICON) icon.setColorFilter(BLACK_SEARCH_ICON);
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int index = 0; index < group.getChildCount(); index++) ensureDarkSearchIcons(group.getChildAt(index));
-        }
-    }
-
-    private static void tintSearchControls(View view, int color) {
-        if ("zen_pro_gear".equals(view.getTag())) return;
-        if (view instanceof android.widget.ImageView) ((android.widget.ImageView) view).setColorFilter(color);
-        if (view instanceof android.widget.TextView) {
-            android.widget.TextView text = (android.widget.TextView) view;
-            text.setTextColor(color);
-            text.setHintTextColor(color);
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int index = 0; index < group.getChildCount(); index++) tintSearchControls(group.getChildAt(index), color);
-        }
-    }
-
     private static boolean bottomSpacingLookupFailed;
+
+    public static void markPatchApplied() {
+        patchApplied = true;
+    }
+
+    public static boolean isPatchApplied() {
+        return patchApplied;
+    }
 
     /** Recreates the Activity so the main screen is inflated again with the new setting. */
     public static void recreateAfterChange(Context context) {
@@ -372,84 +100,49 @@ public final class LiquidGlassNav {
      */
     public static void applyConfig(Context context) {
         try {
-            applyLiveLook(context, GlassConfig.fromPrefs(context));
+            GlassConfig config = GlassConfig.fromPrefs(context);
+            for (Screen screen : new ArrayList<>(SCREENS.values())) {
+                try {
+                    screen.applyConfig(config);
+                } catch (RuntimeException | LinkageError failure) {
+                    ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "live config update failed", failure);
+                }
+            }
+            ZenLiquidGlass.refreshAll(context);
         } catch (RuntimeException | LinkageError failure) {
             ZenLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "applyConfig failed", failure);
-        }
-    }
-
-    /** Applies an in-progress draft look to live bars/headers without persisting prefs yet. */
-    public static void previewConfig(Context context, GlassConfig config) {
-        if (config == null) return;
-        try {
-            applyLiveLook(context, config);
-        } catch (RuntimeException | LinkageError failure) {
-            ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "previewConfig failed", failure);
-        }
-    }
-
-    private static void applyLiveLook(Context context, GlassConfig config) {
-        for (LiquidGlassView header : new ArrayList<>(HEADERS.keySet())) applyHeaderLook(header, config);
-        for (LiquidGlassView dock : new ArrayList<>(DIALOG_DOCKS.keySet())) {
-            boolean dark = ZaloUi.isDarkMode(dock.getContext());
-            applyDockLook(dock, dock.getContext(), config, dark, ZenPrefs.DockStyle.LIQUID_GLASS);
-        }
-        for (Screen screen : new ArrayList<>(SCREENS.values())) {
-            if (screen.floating) screen.applyFloatingLook(config);
         }
     }
 
     // ==================== configuration ====================
 
     /**
-     * The user-adjustable look of the bar, backed by the ZenPrefs liquid_glass_* keys.
-     * Decomposed optical parameters can be linked dynamically via {@link #linkFrom}.
+     * The user-adjustable look of the bar, backed by the ZenPrefs liquid_glass_* keys. The
+     * defaults are the tuned values the bar shipped with (see the liquid-glass notes).
      */
     public static final class GlassConfig {
         public static final int MAX_BLUR_DP = 8;
         public static final int MAX_REFRACT_DP = 24;
         public static final int MAX_TINT = 80;
         public static final int MAX_DISPERSION = 100;
-        public static final int MIN_BEVEL_DP = 4;
-        public static final int MAX_BEVEL_DP = 28;
-        public static final int MIN_FALLOFF = 40;
-        public static final int MAX_FALLOFF = 300;
-        public static final int MIN_SPECULAR = 0;
-        public static final int MAX_SPECULAR = 150;
-        public static final int MIN_SATURATION = 80;
-        public static final int MAX_SATURATION = 200;
-
-        public static final int DEFAULT_BLUR_DP = 8;
-        public static final int DEFAULT_REFRACT_DP = 24;
-        public static final int DEFAULT_TINT_LIGHT = 80;
+        public static final int DEFAULT_BLUR_DP = 2;
+        public static final int DEFAULT_REFRACT_DP = 14;
+        /** 0x60 / 255 and 0x48 / 255, rounded to whole percent. */
+        public static final int DEFAULT_TINT_LIGHT = 38;
         public static final int DEFAULT_TINT_DARK = 28;
-        public static final int DEFAULT_DISPERSION = 100;
-        public static final int DEFAULT_BEVEL_DP = 18;
-        public static final int DEFAULT_FALLOFF = 150;
-        public static final int DEFAULT_SPECULAR = 100;
-        public static final int DEFAULT_SATURATION = 160;
+        /** Percent of {@link #FULL_DISPERSION}; 44 % = 0.22. */
+        public static final int DEFAULT_DISPERSION = 44;
         /** Shader dispersion at 100 %. */
         public static final float FULL_DISPERSION = 0.5f;
 
-        /** Optical slider identity for coupled link updates. */
-        public enum OpticalControl {
-            BLUR, REFRACT, BEVEL, FALLOFF, TINT, DISPERSION, SPECULAR, SATURATION
-        }
-
-        /** Look presets: Clear, Balanced, Frosted; {blur, refract, tintLight, tintDark, dispersion}. */
+        /** Look presets: Clear, Balanced (= the defaults), Frosted; {blur, refract, tintLight, tintDark, dispersion}. */
         public static final int PRESET_CLEAR = 0;
         public static final int PRESET_BALANCED = 1;
         public static final int PRESET_FROSTED = 2;
         private static final int[][] PRESETS = {
             { 0, 18, 24, 18, 60 },
-            { 2, 14, 38, 28, 44 },
+            { DEFAULT_BLUR_DP, DEFAULT_REFRACT_DP, DEFAULT_TINT_LIGHT, DEFAULT_TINT_DARK, DEFAULT_DISPERSION },
             { 6, 6, 65, 55, 15 },
-        };
-        /** Decomposed optics for Clear / Balanced / Frosted: {bevelDp, falloffPct, specular, saturation}. */
-        private static final int[][] OPTICAL_PRESETS = {
-            { 15, 180, 125, 175 },
-            { 13, 150, 100, 160 },
-            { 9, 115, 65, 130 },
         };
 
         public int blurDp = DEFAULT_BLUR_DP;
@@ -457,11 +150,6 @@ public final class LiquidGlassNav {
         public int tintLight = DEFAULT_TINT_LIGHT;
         public int tintDark = DEFAULT_TINT_DARK;
         public int dispersion = DEFAULT_DISPERSION;
-        public int bevelDp = DEFAULT_BEVEL_DP;
-        public int falloffPct = DEFAULT_FALLOFF;
-        public int specular = DEFAULT_SPECULAR;
-        public int saturation = DEFAULT_SATURATION;
-        public boolean linked = true;
         public boolean drop = true;
         public boolean drag = true;
         public boolean press = true;
@@ -477,11 +165,6 @@ public final class LiquidGlassNav {
             config.tintLight = clamp(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_TINT_LIGHT, DEFAULT_TINT_LIGHT), MAX_TINT);
             config.tintDark = clamp(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_TINT_DARK, DEFAULT_TINT_DARK), MAX_TINT);
             config.dispersion = clamp(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_DISPERSION, DEFAULT_DISPERSION), MAX_DISPERSION);
-            config.bevelDp = clampRange(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_BEVEL_DP, DEFAULT_BEVEL_DP), MIN_BEVEL_DP, MAX_BEVEL_DP);
-            config.falloffPct = clampRange(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_FALLOFF, DEFAULT_FALLOFF), MIN_FALLOFF, MAX_FALLOFF);
-            config.specular = clampRange(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_SPECULAR, DEFAULT_SPECULAR), MIN_SPECULAR, MAX_SPECULAR);
-            config.saturation = clampRange(ZenPrefs.integer(context, ZenPrefs.LIQUID_GLASS_SATURATION, DEFAULT_SATURATION), MIN_SATURATION, MAX_SATURATION);
-            config.linked = ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_LINKED, true);
             config.drop = ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_DROP, true);
             config.drag = ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_DRAG, true);
             config.press = ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_PRESS, true);
@@ -495,11 +178,6 @@ public final class LiquidGlassNav {
                 .putInt(ZenPrefs.LIQUID_GLASS_TINT_LIGHT, tintLight)
                 .putInt(ZenPrefs.LIQUID_GLASS_TINT_DARK, tintDark)
                 .putInt(ZenPrefs.LIQUID_GLASS_DISPERSION, dispersion)
-                .putInt(ZenPrefs.LIQUID_GLASS_BEVEL_DP, bevelDp)
-                .putInt(ZenPrefs.LIQUID_GLASS_FALLOFF, falloffPct)
-                .putInt(ZenPrefs.LIQUID_GLASS_SPECULAR, specular)
-                .putInt(ZenPrefs.LIQUID_GLASS_SATURATION, saturation)
-                .putBoolean(ZenPrefs.LIQUID_GLASS_LINKED, linked)
                 .putBoolean(ZenPrefs.LIQUID_GLASS_DROP, drop)
                 .putBoolean(ZenPrefs.LIQUID_GLASS_DRAG, drag)
                 .putBoolean(ZenPrefs.LIQUID_GLASS_PRESS, press)
@@ -513,93 +191,23 @@ public final class LiquidGlassNav {
             copy.tintLight = tintLight;
             copy.tintDark = tintDark;
             copy.dispersion = dispersion;
-            copy.bevelDp = bevelDp;
-            copy.falloffPct = falloffPct;
-            copy.specular = specular;
-            copy.saturation = saturation;
-            copy.linked = linked;
             copy.drop = drop;
             copy.drag = drag;
             copy.press = press;
             return copy;
         }
 
-        /** Copies a preset's decomposed optical values; switches stay unchanged. */
+        /** Copies a preset's look values; the drop/drag/press switches are left alone. */
         public void applyPreset(int preset) {
             int[] values = PRESETS[preset];
-            int[] optics = OPTICAL_PRESETS[preset];
             blurDp = values[0];
             refractDp = values[1];
             tintLight = values[2];
             tintDark = values[3];
             dispersion = values[4];
-            bevelDp = optics[0];
-            falloffPct = optics[1];
-            specular = optics[2];
-            saturation = optics[3];
         }
 
-        /** When {@link #linked} is true, co-adjusts physically coupled optical properties. */
-        public void linkFrom(OpticalControl source, boolean dark) {
-            if (!linked || source == null) return;
-            switch (source) {
-                case BLUR: {
-                    float f = blurDp / (float) MAX_BLUR_DP;
-                    if (dark) tintDark = clampRange(Math.round(15f + f * 45f), 0, MAX_TINT);
-                    else tintLight = clampRange(Math.round(20f + f * 55f), 0, MAX_TINT);
-                    saturation = clampRange(Math.round(180f - f * 50f), MIN_SATURATION, MAX_SATURATION);
-                    falloffPct = clampRange(Math.round(185f - f * 70f), MIN_FALLOFF, MAX_FALLOFF);
-                    specular = clampRange(Math.round(125f - f * 55f), MIN_SPECULAR, MAX_SPECULAR);
-                    break;
-                }
-                case REFRACT: {
-                    float r = refractDp / (float) MAX_REFRACT_DP;
-                    bevelDp = clampRange(Math.round(6f + r * 18f), MIN_BEVEL_DP, MAX_BEVEL_DP);
-                    dispersion = clampRange(Math.round(r * MAX_DISPERSION), 0, MAX_DISPERSION);
-                    specular = clampRange(Math.round(40f + r * 70f), MIN_SPECULAR, MAX_SPECULAR);
-                    falloffPct = clampRange(Math.round(90f + r * 100f), MIN_FALLOFF, MAX_FALLOFF);
-                    break;
-                }
-                case BEVEL: {
-                    float b = (bevelDp - MIN_BEVEL_DP) / (float) (MAX_BEVEL_DP - MIN_BEVEL_DP);
-                    refractDp = clampRange(Math.round(2f + b * 22f), 0, MAX_REFRACT_DP);
-                    dispersion = clampRange(Math.round(b * MAX_DISPERSION), 0, MAX_DISPERSION);
-                    specular = clampRange(Math.round(45f + b * 70f), MIN_SPECULAR, MAX_SPECULAR);
-                    falloffPct = clampRange(Math.round(95f + b * 95f), MIN_FALLOFF, MAX_FALLOFF);
-                    break;
-                }
-                case TINT: {
-                    float t = (dark ? tintDark : tintLight) / (float) MAX_TINT;
-                    blurDp = clampRange(Math.round(t * 7f), 0, MAX_BLUR_DP);
-                    saturation = clampRange(Math.round(180f - t * 50f), MIN_SATURATION, MAX_SATURATION);
-                    specular = clampRange(Math.round(130f - t * 60f), MIN_SPECULAR, MAX_SPECULAR);
-                    break;
-                }
-                case DISPERSION: {
-                    float d = dispersion / (float) MAX_DISPERSION;
-                    refractDp = clampRange(Math.round(4f + d * 20f), 0, MAX_REFRACT_DP);
-                    bevelDp = clampRange(Math.round(8f + d * 16f), MIN_BEVEL_DP, MAX_BEVEL_DP);
-                    specular = clampRange(Math.round(50f + d * 60f), MIN_SPECULAR, MAX_SPECULAR);
-                    break;
-                }
-                case FALLOFF: {
-                    float k = (falloffPct - MIN_FALLOFF) / (float) (MAX_FALLOFF - MIN_FALLOFF);
-                    specular = clampRange(Math.round(40f + k * 90f), MIN_SPECULAR, MAX_SPECULAR);
-                    bevelDp = clampRange(Math.round(8f + k * 14f), MIN_BEVEL_DP, MAX_BEVEL_DP);
-                    break;
-                }
-                case SPECULAR: {
-                    float s = specular / (float) MAX_SPECULAR;
-                    falloffPct = clampRange(Math.round(80f + s * 140f), MIN_FALLOFF, MAX_FALLOFF);
-                    dispersion = clampRange(Math.round(10f + s * 80f), 0, MAX_DISPERSION);
-                    break;
-                }
-                case SATURATION:
-                    break;
-            }
-        }
-
-        /** The preset whose core look values match, or -1 (custom). */
+        /** The preset whose look values all match, or -1 (custom). */
         public int preset() {
             for (int index = 0; index < PRESETS.length; index++) {
                 int[] values = PRESETS[index];
@@ -614,16 +222,6 @@ public final class LiquidGlassNav {
         /** Shader dispersion: percent of {@link #FULL_DISPERSION}. */
         public float dispersionValue() {
             return dispersion * FULL_DISPERSION / 100f;
-        }
-
-        /** Shader edge refraction falloff exponent. */
-        public float falloffValue() {
-            return falloffPct / 100f;
-        }
-
-        /** Shader rim specular highlight multiplier. */
-        public float specularValue() {
-            return specular / 100f;
         }
 
         /**
@@ -641,75 +239,30 @@ public final class LiquidGlassNav {
         private static int clamp(int value, int max) {
             return Math.max(0, Math.min(max, value));
         }
-
-        private static int clampRange(int value, int min, int max) {
-            return Math.max(min, Math.min(max, value));
-        }
     }
 
-    /** Blur, lens, saturation, specular, press effect and tint from {@code config}; same for the real bar and preview. */
+    /** Blur, lens, saturation, press effect and tint from {@code config}; same for the real bar and the preview. */
     static void applyLook(LiquidGlassView view, Context themed, GlassConfig config, boolean dark) {
-        view.setBlurOnly(false);
-        view.setLensHairline(false);
         view.setPressEffect(config.press);
+        // A clear lens: light blur so the content behind stays legible while it bends at the rim.
         view.setAdaptiveLens(false);
         view.setBlurRadius(dpf(view, config.blurDp));
-        view.setLens(dpf(view, config.bevelDp), dpf(view, config.refractDp),
-            config.falloffValue(), config.dispersionValue());
-        view.setSpecular(config.specularValue());
-        view.setSaturation(config.saturation);
+        view.setLens(dpf(view, LENS_BEVEL_DP), dpf(view, config.refractDp), LENS_FALLOFF, config.dispersionValue());
+        view.setSaturation(LENS_SATURATION);
         applyTint(view, themed, config, dark);
     }
 
     /**
-     * Hosts the native dock inside dialogs (e.g. Zen Settings) with Nezumi floating pill styling on cover.
+     * Light theme: a white pill over white content needs an edge and a soft shadow to read as a
+     * separate layer (the lens rim highlight is white too).
      */
-    static ViewGroup createDialogDockSurface(android.app.Activity activity, View dock) {
-        if (!(dock.getParent() instanceof LiquidGlassView original)) return new FrameLayout(activity);
-        View pager = activity.findViewById(id(dock, "pager"));
-        boolean dark = ZaloUi.isDarkMode(activity, dock);
-        ZenPrefs.DockStyle style = ZenPrefs.dockStyle(activity, FoldMessages.isWideDockViewport(pager == null ? activity.getWindow().getDecorView() : pager));
-        if (style == ZenPrefs.DockStyle.DEFAULT) return new FrameLayout(activity);
-
-        LiquidGlassView surface = new LiquidGlassView(activity);
-        surface.setTag("zen_blue_dock");
-        surface.setBackdropSource(pager);
-        surface.setBackdropBaseColor(baseColor(original, activity));
-        surface.setDynamicBackground(true);
-        surface.setCornerRadius(dp(surface, FLOATING_DOCK_HEIGHT_DP) / 2f);
-        applyDockLook(surface, activity, GlassConfig.fromPrefs(activity), dark, style);
-        DIALOG_DOCKS.put(surface, Boolean.TRUE);
-        return surface;
-    }
-
-    private static void applyDockLook(LiquidGlassView view, Context context, GlassConfig config, boolean dark, ZenPrefs.DockStyle style) {
-        if (style == ZenPrefs.DockStyle.LIQUID_GLASS) {
-            applyLook(view, context, config, dark);
-            applyThemeEdge(view, dark);
-        }
-    }
-
-    static void applySoftBlur(LiquidGlassView view, boolean dark) {
-        view.setBlurOnly(true);
-        view.setPressEffect(false);
-        view.setAdaptiveLens(false);
-        view.setLensHairline(false);
-        view.setForeground(null);
-        view.setBlurRadius(dpf(view, 3f));
-        view.setLens(0f, 0f, LENS_FALLOFF, 0f);
-        view.setSaturation(100f);
-        view.setSpecular(0f);
-        view.setTints(dark ? 0x80202429 : 0x80FFFFFF,
-            dark ? 0xF0202429 : 0xF0FFFFFF, Color.TRANSPARENT);
-    }
-
     static void applyThemeEdge(LiquidGlassView view, boolean dark) {
         if (dark) return;
-        view.setLensHairline(false);
+        view.setLensHairline(true);
         view.setElevation(dp(view, LIGHT_ELEVATION_DP));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            view.setOutlineAmbientShadowColor(dark ? 0x44000000 : 0x33000000);
-            view.setOutlineSpotShadowColor(dark ? 0x66000000 : 0x48000000);
+            view.setOutlineAmbientShadowColor(0x26000000);
+            view.setOutlineSpotShadowColor(0x40000000);
         }
     }
 
@@ -1161,11 +714,10 @@ public final class LiquidGlassNav {
 
     /** End of MainTabView.onCreateView; {@code root} is the inflated MainTabFrameLayout. */
     public static void wrap(View root) {
-        java.lang.ref.WeakReference<Object> owner = MAIN_TAB_HOSTS.remove(root);
-        Object mainTab = owner == null ? null : owner.get();
         try {
             if (!(root instanceof ViewGroup) || SCREENS.containsKey(root)) return;
-
+            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(root.getContext(), 2) ^ 0x337A9C14) != 0x2D57C99F) return;
+            if (!ZenPrefs.bool(root.getContext(), ZenPrefs.LIQUID_GLASS_NAV, true)) return;
             ViewGroup frame = (ViewGroup) root;
             View tab = directChild(frame, id(root, "sliding_tabs"));
             View pager = directChild(frame, id(root, "pager"));
@@ -1184,16 +736,6 @@ public final class LiquidGlassNav {
             Screen screen = new Screen(frame, tab, pager);
             screen.install();
             SCREENS.put(root, screen);
-            if (ZenPrefs.surfaceEffect(root.getContext(), ZenPrefs.LIQUID_GLASS_MESSAGES)
-                    || ZenPrefs.customAvatar(root.getContext(), ZenPrefs.MESSAGES_AVATAR)) {
-                frame.post(() -> {
-                    try {
-                        installSearchGlass(frame, mainTab);
-                    } catch (RuntimeException | LinkageError failure) {
-                        ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "search setup failed", failure);
-                    }
-                });
-            }
         } catch (RuntimeException | LinkageError failure) {
             ZenLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "wrap failed, keeping the original bar", failure);
         }
@@ -1218,7 +760,7 @@ public final class LiquidGlassNav {
     public static int pagerHeight(View frame, int height) {
         Screen screen = SCREENS.get(frame);
         if (screen == null) return height;
-        return height + screen.nativeBarHeight + bottomSpacing(frame, screen.inset) + screen.foldChrome.pagerExtraHeight();
+        return height + screen.barHeight + bottomSpacing(frame, screen.inset);
     }
 
     // ==================== screen state ====================
@@ -1227,9 +769,9 @@ public final class LiquidGlassNav {
         private final ViewGroup frame;
         private final View tab;
         private final View pager;
-        private final int nativeBarHeight;
-        private final int floatingBarHeight;
+        private final int barHeight;
         private final int sideMargin;
+        private final int bottomGap;
         private final int actionDeleteId;
         private final int actionMarkReadId;
         private final int[] overlayIds;
@@ -1243,34 +785,19 @@ public final class LiquidGlassNav {
         private final Map<View, int[]> liftedViews = new WeakHashMap<>();
         private final int[] location = new int[2];
         private final Runnable walk = this::walkPages;
-        private final Rect visibleFoldBounds = new Rect();
-        private final FoldChrome foldChrome;
-        private View previousFoldColumn;
-        private boolean foldExitPending;
-        private final ColorDrawable timelineDockLine = new ColorDrawable();
-        private boolean timelineDockLineShown;
-        private Integer editorHeaderVisibility;
-        private Integer searchHeaderVisibility;
-        private Drawable nativeTabBackground;
-        private float nativeTabElevation;
-        private boolean floating;
-        private ZenPrefs.DockStyle appliedDockStyle = ZenPrefs.DockStyle.DEFAULT;
-        private boolean darkMode;
 
         Screen(ViewGroup frame, View tab, View pager) {
             this.frame = frame;
             this.tab = tab;
             this.pager = pager;
-            darkMode = ZaloUi.isDarkMode(frame.getContext());
-            foldChrome = new FoldChrome(frame, pager, directChild(frame, id(frame, "zalo_action_bar")));
             Resources res = frame.getResources();
             int dimen = res.getIdentifier("height_tab_main", "dimen", frame.getContext().getPackageName());
             ViewGroup.LayoutParams params = tab.getLayoutParams();
             // height_tab_main is exactly what onMeasure subtracts; the XML height is the same dimen.
-            nativeBarHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
+            barHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
                 : params != null && params.height > 0 ? params.height : dp(frame, 52);
-            floatingBarHeight = dp(frame, FLOATING_DOCK_HEIGHT_DP);
             sideMargin = dp(frame, SIDE_MARGIN_DP);
+            bottomGap = dp(frame, BOTTOM_GAP_DP);
             actionDeleteId = id(frame, "action_delete");
             actionMarkReadId = id(frame, "action_mark_as_read");
             overlayIds = new int[] {
@@ -1281,32 +808,38 @@ public final class LiquidGlassNav {
         void install() {
             Context context = frame.getContext();
             LiquidGlassView view = new LiquidGlassView(context);
-            view.setTag("zen_blue_dock");
             view.setElevation(0f);
+            view.setCornerRadius(barHeight / 2f);
             view.setBackdropSource(pager);
-            view.useNativeTabBackground(true);
-            view.setCornerRadius(floatingBarHeight / 2f);
             int base = baseColor(frame, tab.getContext());
             view.setBackdropBaseColor(base);
-            nativeTabBackground = tab.getBackground();
-            nativeTabElevation = tab.getElevation();
+            view.setDynamicBackground(true);
+            boolean dark = ZaloUi.isDarkMode(tab.getContext());
+            GlassConfig config = GlassConfig.fromPrefs(context);
+            applyLook(view, tab.getContext(), config, dark);
+            applyThemeEdge(view, dark);
 
             FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            glassParams.leftMargin = 0;
-            glassParams.rightMargin = 0;
-            glassParams.bottomMargin = 0;
+                ViewGroup.LayoutParams.MATCH_PARENT, barHeight, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            glassParams.leftMargin = sideMargin;
+            glassParams.rightMargin = sideMargin;
+            glassParams.bottomMargin = bottomGap;
 
             int index = frame.indexOfChild(tab);
             ViewGroup.LayoutParams originalTabParams = tab.getLayoutParams();
             frame.removeViewAt(index);
             try {
-                view.addView(tab, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight));
+                // The bar's own background (white_top_line: ?BottomNav fill + top separator) and its
+                // 6dp elevation come only from XML; the glass draws the fill now.
+                tab.setBackground(null);
+                tab.setElevation(0f);
+                view.addView(tab, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, barHeight));
                 if (tab instanceof ViewGroup) {
                     try {
-                        indicator = GlassTabIndicator.attach(view, (ViewGroup) tab, pager, base, darkMode);
-                        if (indicator != null) indicator.setDropEnabled(false);
+                        indicator = GlassTabIndicator.attach(view, (ViewGroup) tab, pager, base, dark);
+                        if (indicator != null) indicator.applyConfig(config);
                     } catch (RuntimeException | LinkageError failure) {
+                        // The drop is decoration; the glass bar works without it.
                         ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "tab indicator failed", failure);
                     }
                 }
@@ -1319,10 +852,6 @@ public final class LiquidGlassNav {
                 throw failure;
             }
             glass = view;
-            if (view.isAttachedToWindow()) {
-                observer = frame.getViewTreeObserver();
-                observer.addOnGlobalLayoutListener(this);
-            }
             view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override
                 public void onViewAttachedToWindow(View attached) {
@@ -1338,17 +867,18 @@ public final class LiquidGlassNav {
                 public void onViewDetachedFromWindow(View detached) {
                     if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(Screen.this);
                     observer = null;
-                    foldChrome.reset();
                 }
             });
         }
 
-        private int activeBarHeight() {
-            return floating ? floatingBarHeight : nativeBarHeight;
+        /** Live update from the customize dialog. */
+        void applyConfig(GlassConfig config) {
+            if (glass == null) return;
+            applyLook(glass, tab.getContext(), config, ZaloUi.isDarkMode(tab.getContext()));
+            if (indicator != null) indicator.applyConfig(config);
         }
 
         void applyInset(int bottomInset) {
-            int barHeight = activeBarHeight();
             ViewGroup.LayoutParams tabParams = tab.getLayoutParams();
             if (tabParams != null && tabParams.height != barHeight) {
                 tabParams.height = barHeight;
@@ -1357,7 +887,7 @@ public final class LiquidGlassNav {
             ViewGroup.LayoutParams params = glass.getLayoutParams();
             if (params instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
-                int bottom = dockBottomMargin(bottomInset);
+                int bottom = Math.max(0, bottomInset) + bottomGap;
                 if (margins.bottomMargin != bottom) {
                     margins.bottomMargin = bottom;
                     glass.setLayoutParams(margins);
@@ -1369,173 +899,15 @@ public final class LiquidGlassNav {
             }
         }
 
-        private int dockBottomMargin(int bottomInset) {
-            return Math.max(0, bottomInset) + (floating ? dp(frame, FLOATING_DOCK_BOTTOM_DP) : 0);
-        }
-
+        /** Bottom area covered by the pill, plus its gap and the navigation-bar inset. */
         private int overlap() {
-            return activeBarHeight() + dockBottomMargin(inset);
-        }
-
-        private void setFloating(boolean enabled) {
-            if (floating == enabled) return;
-            floating = enabled;
-            glass.useNativeTabBackground(!enabled);
-            glass.setCornerRadius(enabled ? floatingBarHeight / 2f : 0f);
-            tab.setBackground(enabled ? null : nativeTabBackground);
-            tab.setElevation(enabled ? 0f : nativeTabElevation);
-            ViewGroup.LayoutParams tabParams = tab.getLayoutParams();
-            int wantedTabHeight = activeBarHeight();
-            if (tabParams != null && tabParams.height != wantedTabHeight) {
-                tabParams.height = wantedTabHeight;
-                tab.setLayoutParams(tabParams);
-            }
-            if (enabled) applyFloatingLook(GlassConfig.fromPrefs(frame.getContext()));
-            else {
-                glass.setElevation(0f);
-                glass.setPressEffect(false);
-                if (indicator != null) indicator.disableForNativeBar();
-            }
-        }
-
-        private void applyFloatingLook(GlassConfig config) {
-            Context context = tab.getContext();
-            boolean dark = ZaloUi.isDarkMode(context);
-            ZenPrefs.DockStyle style = ZenPrefs.dockStyle(context, FoldMessages.isWideDockViewport(pager));
-            applyDockLook(glass, context, config, dark, style);
-            if (indicator != null) indicator.applyConfig(config);
-        }
-
-        private int floatingDockWidth() {
-            int available = frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight();
-            return available > sideMargin * 2
-                ? Math.min(Math.round(available * FLOATING_DOCK_WIDTH_RATIO), available - sideMargin * 2)
-                : ViewGroup.LayoutParams.MATCH_PARENT;
+            return barHeight + bottomGap + Math.max(0, inset);
         }
 
         @Override
         public void onGlobalLayout() {
-            boolean currentDarkMode = ZaloUi.isDarkMode(frame.getContext());
-            boolean themeChanged = darkMode != currentDarkMode;
-            if (themeChanged) {
-                darkMode = currentDarkMode;
-                FoldReveal.cancelEntrance(pager);
-                if (previousFoldColumn != null) FoldReveal.cancelEntrance(previousFoldColumn);
-            }
-            View header = directChild(frame, id(frame, "zalo_action_bar"));
-            if (FoldMessages.hasFullScreenPhotoEditor(pager)) {
-                updateTimelineDockLine(false, 0);
-                foldChrome.fadeStatusForPhotoEditor();
-                if (header != null && editorHeaderVisibility == null) {
-                    editorHeaderVisibility = header.getVisibility();
-                    header.setVisibility(View.INVISIBLE);
-                }
-                updateMultiSelect();
-                return;
-            }
-            if (header != null && editorHeaderVisibility != null) {
-                header.setVisibility(editorHeaderVisibility);
-                editorHeaderVisibility = null;
-            }
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) glass.getLayoutParams();
-            View listColumn = FoldMessages.visibleListColumn(pager, visibleFoldBounds);
-            boolean timeline = listColumn == null && FoldMessages.useFoldTimelineDock(pager);
-            if (listColumn == null && previousFoldColumn != null) {
-                if (!foldExitPending) {
-                    foldExitPending = true;
-                    frame.postOnAnimation(() -> {
-                        foldExitPending = false;
-                        if (FoldMessages.visibleListColumn(pager, visibleFoldBounds) == null) {
-                            previousFoldColumn = null;
-                        }
-                        if (frame.isAttachedToWindow()) onGlobalLayout();
-                    });
-                }
-                return;
-            }
-            previousFoldColumn = listColumn;
-            Context context = frame.getContext();
-            boolean foldDock = FoldMessages.isFoldWidth(pager);
-            ZenPrefs.DockStyle style = ZenPrefs.dockStyle(context, FoldMessages.isWideDockViewport(pager));
-            if (style != appliedDockStyle) {
-                appliedDockStyle = style;
-                boolean useBackdrop = style != ZenPrefs.DockStyle.DEFAULT;
-                if (floating && useBackdrop) applyFloatingLook(GlassConfig.fromPrefs(context));
-                else setFloating(useBackdrop);
-            } else if (themeChanged && floating) {
-                applyFloatingLook(GlassConfig.fromPrefs(context));
-            }
-            boolean hideHeader = FoldMessages.hasLeftPaneHeader(listColumn);
-            if (header != null && hideHeader && searchHeaderVisibility == null) {
-                searchHeaderVisibility = header.getVisibility();
-                header.setVisibility(View.INVISIBLE);
-            } else if (header != null && !hideHeader && searchHeaderVisibility != null) {
-                header.setVisibility(searchHeaderVisibility);
-                searchHeaderVisibility = null;
-            }
-            int width = floating ? floatingDockWidth() : ViewGroup.LayoutParams.MATCH_PARENT;
-            int barHeight = activeBarHeight();
-            int leftMargin = 0;
-            int rightMargin = 0;
-            int gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            int bottomMargin = dockBottomMargin(inset);
-            if (listColumn != null) {
-                listColumn.getLocationOnScreen(location);
-                int listLeft = location[0];
-                frame.getLocationOnScreen(location);
-                int gap = 0;
-                leftMargin = Math.max(0, listLeft - location[0] - frame.getPaddingLeft()) + gap;
-                rightMargin = 0;
-                width = listColumn.getWidth() - gap * 2;
-                gravity = Gravity.BOTTOM | Gravity.LEFT;
-            } else if (foldDock) {
-                width = FoldMessages.listColumnWidth(pager, pager.getWidth());
-                gravity = Gravity.BOTTOM | Gravity.LEFT;
-            }
-            ViewGroup.LayoutParams tabParams = tab.getLayoutParams();
-            if (tabParams != null && tabParams.height != barHeight) {
-                tabParams.height = barHeight;
-                tab.setLayoutParams(tabParams);
-            }
-            if (params.width != width || params.height != barHeight || params.gravity != gravity
-                    || params.leftMargin != leftMargin || params.rightMargin != rightMargin
-                    || params.bottomMargin != bottomMargin) {
-                params.width = width;
-                params.height = barHeight;
-                params.gravity = gravity;
-                params.leftMargin = leftMargin;
-                params.rightMargin = rightMargin;
-                params.bottomMargin = bottomMargin;
-                glass.setLayoutParams(params);
-            }
-            updateTimelineDockLine(timeline && glass.isShown() && !floating, width);
-            try {
-                foldChrome.update(listColumn, glass);
-            } catch (RuntimeException | LinkageError failure) {
-                foldChrome.reset();
-                ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "Fold chrome layout failed", failure);
-            }
             updateMultiSelect();
             scheduleWalk();
-        }
-
-        private void updateTimelineDockLine(boolean show, int dockWidth) {
-            if (!show) {
-                if (timelineDockLineShown) frame.getOverlay().remove(timelineDockLine);
-                timelineDockLineShown = false;
-                return;
-            }
-            int color = tab.getBackground() instanceof ColorDrawable
-                ? ((ColorDrawable) tab.getBackground()).getColor() : Color.TRANSPARENT;
-            if (Color.alpha(color) == 0) {
-                color = ZaloUi.isDarkMode(frame.getContext()) ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
-            }
-            timelineDockLine.setColor(color);
-            int y = frame.getHeight() - frame.getPaddingBottom() - inset - nativeBarHeight;
-            timelineDockLine.setBounds(frame.getPaddingLeft() + dockWidth, y,
-                frame.getWidth() - frame.getPaddingRight(), y + Math.max(1, dp(frame, 1)));
-            if (!timelineDockLineShown) frame.getOverlay().add(timelineDockLine);
-            timelineDockLineShown = true;
         }
 
         /**
@@ -1545,7 +917,7 @@ public final class LiquidGlassNav {
          */
         private void updateMultiSelect() {
             if (glass == null || actionDeleteId == 0) return;
-            boolean shown = false;
+            boolean shown = app.template.extension.zalo.messages.FoldMessages.hasFullScreenPhotoEditor(pager);
             for (int index = 0; index < frame.getChildCount() && !shown; index++) {
                 View child = frame.getChildAt(index);
                 if (child == glass || child == pager || !(child instanceof LinearLayout)) continue;
@@ -1554,7 +926,6 @@ public final class LiquidGlassNav {
                     && (actionMarkReadId == 0 || child.findViewById(actionMarkReadId) != null);
             }
             int visibility = shown ? View.INVISIBLE : View.VISIBLE;
-            if (FoldMessages.hasFullScreenPhotoEditor(pager)) visibility = View.INVISIBLE;
             if (glass.getVisibility() != visibility) glass.setVisibility(visibility);
         }
 
@@ -1582,7 +953,6 @@ public final class LiquidGlassNav {
         }
 
         private void visit(View view, int pagerBottom, int overlap, int depth) {
-            if (FoldMessages.isChatColumn(view)) return;
             int viewId = view.getId();
             if (viewId != View.NO_ID && isOverlay(viewId)) {
                 lift(view, overlap);
@@ -1694,8 +1064,7 @@ public final class LiquidGlassNav {
             }
         }
         if (!resolved) color = dark ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
-        int rgb = !dark && "zen_blue_dock".equals(view.getTag()) ? 0x000068FF
-            : dark ? color & 0x00FFFFFF : 0x00FFFFFF;
+        int rgb = color & 0x00FFFFFF;
         int lensAlpha = config.tintAlpha(dark);
         int glassAlpha = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? lensAlpha : FLAT_TINT_ALPHA;
         int hairline = dark ? 0x26FFFFFF : 0x14000000;

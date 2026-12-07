@@ -1,5 +1,7 @@
 package app.zeldrisho.patches.zalo.navigation
 
+import app.template.patches.zalo.zenSupportPatch
+
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -24,6 +26,7 @@ val hideZaloNavigationTabsPatch = bytecodePatch(
     description = "Chọn các tab muốn ẩn trên thanh điều hướng.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(COMPATIBILITY_ZALO_261002_AND_EXPERIMENTAL)
     dependsOn(zeldrisSettingsPatch)
 

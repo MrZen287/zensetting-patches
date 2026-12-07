@@ -78,6 +78,7 @@ val unlimitedQuickMessagesPatch = bytecodePatch(
     description = "Bỏ giới hạn số lượng mẫu tin nhắn nhanh.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

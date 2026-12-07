@@ -67,8 +67,7 @@ public final class ThanosEffect {
     private ThanosEffect() {}
 
     public static boolean isEnabled(Context context) {
-        return !ZenPrefs.stockAppearance(context)
-            && ZenPrefs.of(context).getBoolean(ZenPrefs.THANOS_EFFECT, true);
+        return !ZenPrefs.stockAppearance(context);
     }
 
     public static boolean isHapticEnabled(Context context) {
@@ -221,6 +220,53 @@ public final class ThanosEffect {
         animateSurface(page, () -> {});
     }
 
+    /** Dissolves a pre-captured snapshot bitmap in host's overlay and recycles it on end/detach. */
+    public static Runnable playSnapshotDissolve(View host, Bitmap snapshot) {
+        if (host == null || snapshot == null || snapshot.isRecycled()) return () -> {};
+        if (!isEnabled(host.getContext()) || !android.animation.ValueAnimator.areAnimatorsEnabled()
+                || !host.isAttachedToWindow() || host.getWidth() <= 0 || host.getHeight() <= 0) {
+            snapshot.recycle();
+            return () -> {};
+        }
+        ChatDissolve dissolve = new ChatDissolve(snapshot, host.getContext());
+        dissolve.setBounds(0, 0, host.getWidth(), host.getHeight());
+        host.getOverlay().add(dissolve);
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(dissolve.durationMs);
+        animator.setInterpolator(new LinearInterpolator());
+        animator.addUpdateListener(a -> {
+            dissolve.progress = (float) a.getAnimatedValue();
+            dissolve.invalidateSelf();
+        });
+        boolean[] cleaned = { false };
+        Runnable cleanup = () -> {
+            if (cleaned[0]) return;
+            cleaned[0] = true;
+            animator.cancel();
+            host.getOverlay().remove(dissolve);
+            dissolve.recycle();
+            cancelActiveHaptic(host.getContext());
+        };
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (cleaned[0]) return;
+                cleaned[0] = true;
+                host.getOverlay().remove(dissolve);
+                dissolve.recycle();
+            }
+        });
+        host.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                v.removeOnAttachStateChangeListener(this);
+                cleanup.run();
+            }
+        });
+        animator.start();
+        playDissolveHaptic(host.getContext(), dissolve.durationMs, 1f);
+        return cleanup;
+    }
+
     public static boolean animateSurface(View page, Runnable completion) {
         return animateSurface(page, 1f, completion);
     }
@@ -293,7 +339,43 @@ public final class ThanosEffect {
         try {
             Object presenter = dialog.getClass().getField("A1").get(dialog);
             if (presenter == null) return false;
-            Class<?> message = Class.forName("h04", false, dialog.getClass().getClassLoader());
+            ClassLoader loader = dialog.getClass().getClassLoader();
+            Class<?> message = Class.forName("h04", false, loader);
+            Class<?> kf7 = null;
+            try {
+                kf7 = Class.forName("kf7", false, loader);
+            } catch (ClassNotFoundException ignored) { }
+            if (kf7 != null && kf7.isInstance(selected)) {
+                // Both `fvi` (v6: delete own recent message) and `up` (p6: admin delete) implement `kf7`.
+                // Always run Zalo's delete-for-me path `rd4.S4(kf7)` instead of recalling or deleting for everyone.
+                Object rawList = selected.getClass().getField("a").get(selected);
+                if (!(rawList instanceof java.util.List<?> raw)) return false;
+                java.util.List<?> messages = new java.util.ArrayList<>(raw);
+                if (messages.isEmpty() || !messages.stream().allMatch(message::isInstance)) return false;
+                final Class<?> kf7Type = kf7;
+                return new Handler(Looper.getMainLooper()).post(() -> {
+                    try {
+                        presenter.getClass().getMethod("S4", kf7Type).invoke(presenter, selected);
+                    } catch (NoSuchMethodException fallback) {
+                        try {
+                            Object source = selected.getClass().getField("b").get(selected);
+                            String sourceName = source instanceof Enum<?> e ? e.name() : "";
+                            if ("MULTI_SELECT".equals(sourceName)) {
+                                presenter.getClass().getMethod("U4", java.util.List.class, boolean.class)
+                                    .invoke(presenter, messages, false);
+                            } else if ("MESSAGE_MORE".equals(sourceName) || messages.size() > 1) {
+                                invokeDelete(presenter, messages, false, true);
+                            } else {
+                                invokeDelete(presenter, messages.get(0), false, false);
+                            }
+                        } catch (ReflectiveOperationException | RuntimeException failure) {
+                            Log.w(TAG, "Could not delete messages directly", failure);
+                        }
+                    } catch (ReflectiveOperationException | RuntimeException failure) {
+                        Log.w(TAG, "Could not delete messages directly", failure);
+                    }
+                });
+            }
             boolean multiple = selected instanceof java.util.List;
             Object pendingSelection = selected;
             if (multiple) {
@@ -303,13 +385,13 @@ public final class ThanosEffect {
             } else if (!message.isInstance(selected)) {
                 return false;
             }
-            java.lang.reflect.Method delete = presenter.getClass().getMethod("P4", Object.class,
-                boolean.class, boolean.class);
+            // Pre-resolve delete method before returning true so missing methods never swallow clicks silently.
+            resolveDeleteMethod(presenter);
             Object selection = pendingSelection;
             // Let Zalo finish the dialog navigation before deletion updates the chat.
             return new Handler(Looper.getMainLooper()).post(() -> {
                 try {
-                    delete.invoke(presenter, selection, false, multiple);
+                    invokeDelete(presenter, selection, false, multiple);
                 } catch (ReflectiveOperationException | RuntimeException failure) {
                     Log.w(TAG, "Could not delete messages directly", failure);
                 }
@@ -320,7 +402,99 @@ public final class ThanosEffect {
         }
     }
 
+    public static boolean recallImmediately(Object dialog, Object selected) {
+        if (dialog == null || selected == null) return false;
+        try {
+            Object presenter = dialog.getClass().getField("A1").get(dialog);
+            if (presenter == null) return false;
+            ClassLoader loader = dialog.getClass().getClassLoader();
+            Class<?> message = Class.forName("h04", false, loader);
+            if (selected instanceof java.util.List<?> raw) {
+                java.util.List<?> messages = new java.util.ArrayList<>(raw);
+                if (messages.isEmpty() || !messages.stream().allMatch(message::isInstance)) return false;
+                return new Handler(Looper.getMainLooper()).post(() -> executeMultiRecall(presenter, messages));
+            }
+            if (selected.getClass().getName().equals("fvi")) {
+                Object rawList = selected.getClass().getField("a").get(selected);
+                if (!(rawList instanceof java.util.List<?> raw)) return false;
+                java.util.List<?> messages = new java.util.ArrayList<>(raw);
+                if (messages.isEmpty() || !messages.stream().allMatch(message::isInstance)) return false;
+                Object source = selected.getClass().getField("b").get(selected);
+                String sourceName = source instanceof Enum<?> e ? e.name() : "";
+                return new Handler(Looper.getMainLooper()).post(() -> {
+                    try {
+                        try {
+                            Object tracker = presenter.getClass().getMethod("k2").invoke(presenter);
+                            if (tracker != null) tracker.getClass().getMethod("a", int.class).invoke(tracker, 2);
+                        } catch (ReflectiveOperationException ignored) { }
+                        if ("MULTI_SELECT".equals(sourceName)) {
+                            executeMultiRecall(presenter, messages);
+                        } else if ("MESSAGE_MORE".equals(sourceName) || messages.size() > 1) {
+                            presenter.getClass().getMethod("Z7", java.util.List.class).invoke(presenter, messages);
+                        } else {
+                            presenter.getClass().getMethod("Y7", message).invoke(presenter, messages.get(0));
+                        }
+                    } catch (ReflectiveOperationException | RuntimeException failure) {
+                        Log.w(TAG, "Could not recall messages directly", failure);
+                    }
+                });
+            }
+            if (message.isInstance(selected)) {
+                return new Handler(Looper.getMainLooper()).post(() -> {
+                    try {
+                        presenter.getClass().getMethod("Y7", message).invoke(presenter, selected);
+                    } catch (ReflectiveOperationException | RuntimeException failure) {
+                        Log.w(TAG, "Could not recall message directly", failure);
+                    }
+                });
+            }
+            return false;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            Log.w(TAG, "Could not recall messages directly", failure);
+            return false;
+        }
+    }
+
+    private static java.lang.reflect.Method resolveDeleteMethod(Object presenter) throws NoSuchMethodException {
+        try {
+            return presenter.getClass().getMethod("T4", Object.class, boolean.class, boolean.class);
+        } catch (NoSuchMethodException fallback) {
+            return presenter.getClass().getMethod("P4", Object.class, boolean.class, boolean.class);
+        }
+    }
+
+    private static void invokeDelete(Object presenter, Object target, boolean forEveryone, boolean multiple)
+            throws ReflectiveOperationException {
+        resolveDeleteMethod(presenter).invoke(presenter, target, forEveryone, multiple);
+    }
+
+    private static void executeMultiRecall(Object presenter, java.util.List<?> messages) {
+        try {
+            boolean ok = Boolean.TRUE.equals(presenter.getClass()
+                .getMethod("fa", java.util.List.class).invoke(presenter, messages));
+            if (ok) {
+                try {
+                    presenter.getClass().getMethod("i5", String.class, java.util.List.class)
+                        .invoke(presenter, "csc_multiselect_recall", messages);
+                } catch (ReflectiveOperationException ignored) { }
+                try {
+                    presenter.getClass().getMethod("A0").invoke(presenter);
+                } catch (ReflectiveOperationException ignored) { }
+            }
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            Log.w(TAG, "Could not execute multi-select recall", failure);
+        }
+    }
+
     public static void captureDeletedMessages(Object presenter, Object selected) {
+        captureMessages(presenter, selected, false);
+    }
+
+    public static void captureRecalledMessages(Object presenter, Object selected) {
+        captureMessages(presenter, selected, true);
+    }
+
+    private static void captureMessages(Object presenter, Object selected, boolean recallMode) {
         if (presenter == null || selected == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
         try {
             ClassLoader loader = presenter.getClass().getClassLoader();
@@ -355,7 +529,7 @@ public final class ThanosEffect {
                 ChatDissolve effect = captureDeletedRow(root, row);
                 if (effect != null) effects.put(row, effect);
             }
-            if (!effects.isEmpty()) playDeletion(root, list, suppressLayout, effects, getMessage, idField, ids);
+            if (!effects.isEmpty()) playDeletion(root, list, suppressLayout, effects, getMessage, idField, ids, recallMode);
         } catch (ReflectiveOperationException | RuntimeException failure) {
             Log.w(TAG, "Could not capture the selected messages", failure);
         }
@@ -413,7 +587,7 @@ public final class ThanosEffect {
 
     private static void playDeletion(ViewGroup root, ViewGroup list, java.lang.reflect.Method suppressLayout,
             java.util.Map<View, ChatDissolve> effects, java.lang.reflect.Method getMessage,
-            java.lang.reflect.Field idField, java.util.Set<Object> removedIds) throws ReflectiveOperationException {
+            java.lang.reflect.Field idField, java.util.Set<Object> removedIds, boolean recallMode) throws ReflectiveOperationException {
         android.animation.ValueAnimator motion = android.animation.ValueAnimator.ofFloat(0f, 1f);
         motion.setDuration(effects.values().iterator().next().durationMs);
         motion.setInterpolator(new LinearInterpolator());
@@ -439,7 +613,7 @@ public final class ThanosEffect {
         };
         Runnable startLanding = () -> {
             try {
-                animateRowsAfterDeletion(list, getMessage, idField, removedIds);
+                animateRowsAfterDeletion(list, getMessage, idField, removedIds, recallMode);
             } catch (RuntimeException failure) {
                 Log.w(TAG, "Could not animate remaining messages after deletion", failure);
             } finally {
@@ -489,7 +663,7 @@ public final class ThanosEffect {
     }
 
     private static void animateRowsAfterDeletion(ViewGroup list, java.lang.reflect.Method getMessage,
-            java.lang.reflect.Field idField, java.util.Set<Object> removedIds) {
+            java.lang.reflect.Field idField, java.util.Set<Object> removedIds, boolean recallMode) {
         java.util.Map<Object, Integer> previousTops = new java.util.HashMap<>();
         for (int index = 0; index < list.getChildCount(); index++) {
             View row = list.getChildAt(index);
@@ -497,7 +671,7 @@ public final class ThanosEffect {
             if (id != null && !removedIds.contains(id)) previousTops.put(id, row.getTop());
         }
         android.view.ViewTreeObserver observer = list.getViewTreeObserver();
-        if (previousTops.isEmpty() || !observer.isAlive()) return;
+        if ((!recallMode && previousTops.isEmpty()) || !observer.isAlive()) return;
         observer.addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 if (observer.isAlive()) observer.removeOnPreDrawListener(this);
@@ -508,27 +682,26 @@ public final class ThanosEffect {
                 float maxImpact = 0f;
                 for (int index = 0; index < list.getChildCount(); index++) {
                     View row = list.getChildAt(index);
-                    Integer previousTop = previousTops.get(rowMessageId(row, getMessage, idField));
+                    Object id = rowMessageId(row, getMessage, idField);
+                    if (recallMode && id != null && removedIds.contains(id)) {
+                        row.animate().cancel();
+                        row.setAlpha(0f);
+                        row.animate().alpha(1f).setDuration(180L).start();
+                        continue;
+                    }
+                    Integer previousTop = previousTops.get(id);
                     if (previousTop == null || row.getTop() <= previousTop) continue;
                     int distance = row.getTop() - previousTop;
                     drops.add(new RowDrop(row, distance));
                     maxImpact = Math.max(maxImpact, Math.min(1f, distance / (24f * density)));
                 }
                 if (drops.isEmpty()) return true;
-                // Cascade bottom-up so lower messages settle first and upper bubbles never clip into them.
+                // Cascade bottom-up so lower messages settle first smoothly without landing bounce or vibration.
                 drops.sort((a, b) -> Integer.compare(b.row.getTop(), a.row.getTop()));
-                boolean[] hapticFired = {false};
-                float batchImpact = maxImpact;
-                Runnable onTouchdown = () -> {
-                    if (!hapticFired[0]) {
-                        hapticFired[0] = true;
-                        playLandingHaptic(list.getContext(), batchImpact);
-                    }
-                };
                 for (int rank = 0; rank < drops.size(); rank++) {
                     RowDrop drop = drops.get(rank);
                     long staggerMs = Math.min(48L, rank * 12L);
-                    animateRowLanding(drop.row, drop.distance, staggerMs, onTouchdown);
+                    animateRowLanding(drop.row, drop.distance, staggerMs);
                 }
                 return true;
             }
@@ -544,19 +717,12 @@ public final class ThanosEffect {
         }
     }
 
-    /** Computes vertical translation offset during row drop and cushioned settle without squash/stretch. */
+    /** Computes smooth monotonic vertical translation during row drop with zero overshoot/jiggle. */
     public static float computeLandingOffset(float progress, float distancePx, float density) {
         if (progress <= 0f) return -distancePx;
         if (progress >= 1f) return 0f;
-        if (progress < LANDING_TOUCHDOWN_PROGRESS) {
-            float t = progress / LANDING_TOUCHDOWN_PROGRESS;
-            float drop = t * t * (1.7f - 0.7f * t);
-            return -distancePx * (1f - drop);
-        }
-        float u = (progress - LANDING_TOUCHDOWN_PROGRESS) / (1f - LANDING_TOUCHDOWN_PROGRESS);
-        float cushion = Math.min(4.5f * density, Math.max(1.5f * density, distancePx * 0.045f));
-        float wave = (float) Math.sin(Math.PI * u) * (1f - u) * (1f - u);
-        return cushion * wave;
+        float inv = 1f - progress;
+        return -distancePx * (inv * inv * inv);
     }
 
     private static void cancelRowLanding(View row) {
@@ -564,7 +730,7 @@ public final class ThanosEffect {
         if (existing != null) existing.cancel();
     }
 
-    private static void animateRowLanding(View row, int distance, long startDelayMs, Runnable onTouchdown) {
+    private static void animateRowLanding(View row, int distance, long startDelayMs) {
         cancelRowLanding(row);
         row.clearAnimation();
         float density = row.getResources().getDisplayMetrics().density;
@@ -573,13 +739,8 @@ public final class ThanosEffect {
         landing.setDuration(ROW_LANDING_MS);
         landing.setStartDelay(startDelayMs);
         landing.setInterpolator(new LinearInterpolator());
-        boolean[] reachedTouchdown = {false};
         landing.addUpdateListener(animation -> {
             float progress = (Float) animation.getAnimatedValue();
-            if (!reachedTouchdown[0] && progress >= LANDING_TOUCHDOWN_PROGRESS) {
-                reachedTouchdown[0] = true;
-                if (onTouchdown != null) onTouchdown.run();
-            }
             row.setTranslationY(computeLandingOffset(progress, distance, density));
         });
         View.OnAttachStateChangeListener detach = new View.OnAttachStateChangeListener() {

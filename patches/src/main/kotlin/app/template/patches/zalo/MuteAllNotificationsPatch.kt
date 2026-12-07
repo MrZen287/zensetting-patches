@@ -191,6 +191,7 @@ val muteAllNotificationsPatch = bytecodePatch(
     description = "Tùy chọn chặn thông báo @All và thông báo bắt buộc trong nhóm đã tắt thông báo.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

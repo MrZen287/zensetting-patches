@@ -26,12 +26,7 @@ private object MediaBoxListFingerprint : Fingerprint(
     ),
 )
 
-@Suppress("unused")
-val hideMediaBoxPatch = bytecodePatch(
-    name = "Ẩn Media Box",
-    description = "Ẩn Media Box trong tab Tin nhắn.",
-    default = true,
-) {
+internal val hideMediaBoxPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

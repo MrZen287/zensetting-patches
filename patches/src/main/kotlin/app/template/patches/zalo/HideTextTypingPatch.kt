@@ -34,6 +34,7 @@ val hideTextTypingPatch = bytecodePatch(
     description = "Thêm tùy chọn ẩn báo hiệu đang nhập tin nhắn.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

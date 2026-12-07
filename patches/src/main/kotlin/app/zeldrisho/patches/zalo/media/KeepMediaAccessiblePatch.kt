@@ -19,12 +19,7 @@ import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO
  * is absent locally, bypass server authorization for a new download, or make
  * a remote URL live again.
  */
-@Suppress("unused")
-val keepZaloMediaAccessiblePatch = bytecodePatch(
-    name = "Giữ quyền mở media hết hạn",
-    description = "Giữ khả năng mở ảnh và video còn lưu trên máy.",
-    default = true,
-) {
+internal val keepZaloMediaAccessiblePatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO)
 
     execute {

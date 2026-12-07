@@ -1,5 +1,7 @@
 package app.zeldrisho.patches.zalo.notif
 
+import app.template.patches.zalo.zenSupportPatch
+
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.patch.bytecodePatch
@@ -17,6 +19,7 @@ val enableZaloStrangerNotificationsPatch = bytecodePatch(
     description = "Cho phép nhận thông báo khi người lạ nhắn tin.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(COMPATIBILITY_ZALO_261002_AND_EXPERIMENTAL)
     dependsOn(zeldrisSettingsPatch)
 

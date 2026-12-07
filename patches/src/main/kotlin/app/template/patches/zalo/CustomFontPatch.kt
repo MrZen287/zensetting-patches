@@ -59,6 +59,7 @@ val customFontPatch = bytecodePatch(
     description = "Dùng phông chữ tùy chọn trong Zalo.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

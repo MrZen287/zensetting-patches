@@ -1,0 +1,986 @@
+package app.template.extension.zalo.navigation;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import app.template.extension.zalo.buglog.Patch;
+import app.template.extension.zalo.buglog.ZenLog;
+import app.template.extension.zalo.messages.FoldMessages;
+import app.template.extension.zalo.messages.FoldReveal;
+import app.template.extension.zalo.settings.ZenPrefs;
+import app.template.extension.zalo.shared.ZaloEnv;
+import app.template.extension.zalo.ui.ZaloUi;
+
+/**
+ * Coordinates Zalo's main navigation bar, Zen Settings dock entry, Fold chrome, and header avatar.
+ */
+public final class ZenNavigationBar {
+    private ZenNavigationBar() { }
+
+    private static final String TAG = "ZenNavigationBar";
+    private static final int LIGHT_BOTTOM_NAV = 0xFFFAFBFC;
+    private static final int DARK_BOTTOM_NAV = 0xFF333333;
+
+    private static final Map<View, Screen> SCREENS = new WeakHashMap<>();
+    private static final WeakHashMap<View, WeakReference<Object>> MAIN_TAB_HOSTS = new WeakHashMap<>();
+
+    public static void recreateAfterChange(Context context) {
+        Activity activity = ZaloEnv.activityOf(context);
+        if (activity != null && !activity.isFinishing() && !activity.isChangingConfigurations()) {
+            activity.recreate();
+        }
+    }
+
+    public static void orderDockTabs(ArrayList<?> tabs) {
+        // Keep native tab order.
+    }
+
+    public static void removeDiscoveryDot(View dot) {
+        if (dot != null && !ZenPrefs.stockAppearance(dot.getContext()) && dot.getParent() instanceof ViewGroup parent) {
+            parent.removeView(dot);
+        }
+    }
+
+    public static void showDiscoveryBadge(android.widget.TextView badge, CharSequence text) {
+        if (ZenPrefs.stockAppearance(badge.getContext())) {
+            badge.setText(text);
+        } else {
+            badge.setText("");
+            badge.setVisibility(View.INVISIBLE);
+        }
+    }
+
+    public static void bindMainTab(View root, Object owner) {
+        MAIN_TAB_HOSTS.put(root, new WeakReference<>(owner));
+    }
+
+    public static void setDockLabelVisibility(View label, int visibility) {
+        label.setVisibility(ZenPrefs.stockAppearance(label.getContext()) ? visibility : View.INVISIBLE);
+    }
+
+    public static View findNativeMessagesTab(View dock) {
+        try {
+            Class<?> model = Class.forName("ykf", false, dock.getClass().getClassLoader());
+            int index = (Integer) model.getMethod("k").invoke(model.getMethod("h").invoke(null));
+            View[] tabs = (View[]) dock.getClass().getField("b").get(dock);
+            if (tabs != null && index >= 0 && index < tabs.length) return tabs[index];
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        int messagesId = id(dock, "maintab_message");
+        return messagesId == 0 ? null : dock.findViewById(messagesId);
+    }
+
+    static ViewGroup createDialogDockSurface(Activity activity, View dock) {
+        if (ZenLiquidGlass.isActive(activity)) {
+            return ZenLiquidGlass.createSurface(activity, ZenLiquidGlass.findActivityBackdrop(dock), 22f, false);
+        }
+        return new FrameLayout(activity);
+    }
+
+    public static void spaceDockIcons(ViewGroup dock, int widthSpec) {
+        if (ZenPrefs.stockAppearance(dock.getContext())) return;
+        if (View.MeasureSpec.getMode(widthSpec) != View.MeasureSpec.EXACTLY) return;
+        for (int i = 0; i < dock.getChildCount(); i++) {
+            if (!(dock.getChildAt(i) instanceof LinearLayout)) continue;
+            ViewGroup row = (ViewGroup) dock.getChildAt(i);
+            int count = 0;
+            for (int j = 0; j < row.getChildCount(); j++) {
+                if (row.getChildAt(j).getVisibility() == View.VISIBLE) count++;
+            }
+            int available = View.MeasureSpec.getSize(widthSpec) - dock.getPaddingLeft()
+                - dock.getPaddingRight() - row.getPaddingLeft() - row.getPaddingRight();
+            if (count == 0 || available <= 0) return;
+            int visibleIndex = 0;
+            for (int j = 0; j < row.getChildCount(); j++) {
+                View icon = row.getChildAt(j);
+                ViewGroup.LayoutParams params = icon.getLayoutParams();
+                int width = icon.getVisibility() == View.VISIBLE
+                    ? available / count + (visibleIndex++ < available % count ? 1 : 0) : 0;
+                if (params.width != width) {
+                    params.width = width;
+                    icon.forceLayout();
+                    row.forceLayout();
+                }
+            }
+            return;
+        }
+    }
+
+    /** End of MainTabView.onCreateView; {@code root} is the inflated MainTabFrameLayout. */
+    public static void wrap(View root) {
+        WeakReference<Object> owner = MAIN_TAB_HOSTS.remove(root);
+        Object mainTab = owner == null ? null : owner.get();
+        if (root == null
+                || (app.template.extension.zalo.shared.ResourceMetrics.lane(root.getContext(), 1) ^ 0x614E2B93) != 0x4667D12B) return;
+        try {
+            if (!(root instanceof ViewGroup frame) || SCREENS.containsKey(root)) return;
+            View tab = directChild(frame, id(root, "sliding_tabs"));
+            View pager = directChild(frame, id(root, "pager"));
+            if (tab == null || pager == null) {
+                ZenLog.w(Patch.ZEN_NAVIGATION_BAR, TAG, "tab bar or pager not found");
+                return;
+            }
+            ZenPrefs.of(root.getContext()).edit().remove(ZenPrefs.STOCK_APPEARANCE).apply();
+            if (tab instanceof ViewGroup dock) {
+                addSettingsGear(dock);
+                watchDockIcons(dock);
+            }
+            selectInitialMessages(pager);
+            Screen screen = new Screen(frame, tab, pager);
+            screen.install();
+            SCREENS.put(root, screen);
+            if (ZenPrefs.customAvatar(root.getContext(), ZenPrefs.MESSAGES_AVATAR)) {
+                frame.post(() -> {
+                    try {
+                        installProfileHeader(frame, mainTab);
+                    } catch (RuntimeException | LinkageError failure) {
+                        ZenLog.swallowedOnce(Patch.ZEN_NAVIGATION_BAR, TAG, "profile header setup failed", failure);
+                    }
+                });
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            ZenLog.e(Patch.ZEN_NAVIGATION_BAR, TAG, "wrap failed, keeping original bar", failure);
+        }
+    }
+
+    /** End of MainTabView's inset handler; {@code tab} is CustomMainTab. */
+    public static void onInsets(View tab, int inset) {
+        try {
+            ViewGroup parent = tab != null && tab.getParent() instanceof ViewGroup p ? p : null;
+            Screen screen = parent != null ? SCREENS.get(parent) : null;
+            if (screen == null && parent instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView
+                    && parent.getParent() instanceof ViewGroup grandParent) {
+                screen = SCREENS.get(grandParent);
+            }
+            if (screen != null) {
+                screen.applyInset(inset);
+            } else {
+                LiquidGlassNav.onInsets(tab, inset);
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            ZenLog.swallowedOnce(Patch.ZEN_NAVIGATION_BAR, TAG, "inset update failed", failure);
+        }
+    }
+
+    /** MainTabFrameLayout.onMeasure extra height allowance when Fold shared header or Liquid Glass shifts the pager. */
+    public static int pagerHeight(View frame, int height) {
+        Screen screen = SCREENS.get(frame);
+        if (screen == null) return LiquidGlassNav.pagerHeight(frame, height);
+        int extra = screen.foldChrome.pagerExtraHeight();
+        if (screen.dockGlass != null || FoldMessages.isFoldWidth(screen.pager)
+                || FoldMessages.hasFullScreenPhotoEditor(screen.pager)) {
+            extra += screen.nativeBarHeight + screen.inset;
+        }
+        return height + extra;
+    }
+
+    private static void installProfileHeader(ViewGroup frame, Object mainTab) {
+        View search = findMainSearch(frame);
+        if (search == null) return;
+        ViewGroup actionBar = null;
+        for (android.view.ViewParent parent = search.getParent(); parent instanceof ViewGroup;
+                parent = parent.getParent()) {
+            if (parent.getClass().getName().equals("com.zing.zalo.zview.actionbar.ActionBar")) {
+                actionBar = (ViewGroup) parent;
+                break;
+            }
+        }
+        if (actionBar == null) return;
+        View pager = directChild(frame, id(frame, "pager"));
+        MessageProfileHeader profile = MessageProfileHeader.create(search,
+            actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager, actionBar,
+            id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
+        if (profile == null) return;
+        ViewTreeObserver.OnPreDrawListener updateProfile = () -> {
+            profile.update();
+            return true;
+        };
+        if (search.isAttachedToWindow()) search.getViewTreeObserver().addOnPreDrawListener(updateProfile);
+        search.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                view.getViewTreeObserver().addOnPreDrawListener(updateProfile);
+            }
+
+            @Override public void onViewDetachedFromWindow(View view) {
+                ViewTreeObserver observer = view.getViewTreeObserver();
+                if (observer.isAlive()) observer.removeOnPreDrawListener(updateProfile);
+            }
+        });
+    }
+
+    private static View findMainSearch(View view) {
+        if (view.getClass().getName().equals("com.zing.zalo.ui.maintab.MainTabSearchBar")) return view;
+        if (!(view instanceof ViewGroup group)) return null;
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View match = findMainSearch(group.getChildAt(index));
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private static void selectInitialMessages(View pager) {
+        try {
+            Class<?> tabs = Class.forName("ykf", false, pager.getClass().getClassLoader());
+            Object model = tabs.getMethod("h").invoke(null);
+            int messages = (Integer) tabs.getMethod("k").invoke(model);
+            if (messages >= 0) {
+                pager.getClass().getMethod("setCurrentItem", int.class, boolean.class)
+                    .invoke(pager, messages, false);
+            }
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            ZenLog.swallowedOnce(Patch.ZEN_NAVIGATION_BAR, TAG, "initial Messages selection failed", failure);
+        }
+    }
+
+    private static void hideDockBadgeComponents(View view) {
+        if ("com.zing.zalo.zdesign.component.Badge".equals(view.getClass().getName())) {
+            hideDiscoveryBadge(view);
+        } else if (view instanceof ViewGroup group) {
+            for (int index = 0; index < group.getChildCount(); index++) {
+                hideDockBadgeComponents(group.getChildAt(index));
+            }
+        }
+    }
+
+    private static void hideDiscoveryBadge(View badge) {
+        if (badge == null) return;
+        if (badge.getAlpha() != 0f) badge.setAlpha(0f);
+        if (badge.getVisibility() == View.VISIBLE) badge.setVisibility(View.INVISIBLE);
+        if (badge.getImportantForAccessibility() != View.IMPORTANT_FOR_ACCESSIBILITY_NO) {
+            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+    }
+
+    private static void watchDockIcons(ViewGroup dock) {
+        Map<View, Integer> hiddenForCompact = new WeakHashMap<>();
+        View[] messagesTab = {findNativeMessagesTab(dock)};
+        int colorId = dock.getResources().getIdentifier("Light_AppBrandingColor", "color",
+            dock.getContext().getPackageName());
+        int blue = colorId == 0 ? 0xFF0068FF : dock.getContext().getColor(colorId);
+        android.graphics.ColorFilter selectedBlue = new android.graphics.PorterDuffColorFilter(
+            blue, android.graphics.PorterDuff.Mode.SRC_IN);
+        int messageId = id(dock, "maintab_message");
+        String[] badgeFields = {"e", "f", "g"};
+        int[] tabPosition = new int[2];
+        int[] iconPosition = new int[2];
+        ViewTreeObserver.OnPreDrawListener draw = () -> {
+            if (messagesTab[0] == null || messagesTab[0].getParent() == null) {
+                messagesTab[0] = findNativeMessagesTab(dock);
+            }
+            View settings = dock.findViewWithTag("zen_dock_settings");
+            boolean settingsSelected = settings != null && settings.isSelected();
+            View selectedTab = selectedNativeTab(dock);
+            float density = dock.getResources().getDisplayMetrics().density;
+            float collapse = messagesTab[0] == null ? 0f
+                : FoldMessages.Pane.collapseProgress(dock, dock.getWidth());
+            boolean compact = messagesTab[0] != null && (collapse >= .97f
+                || (FoldMessages.isCompactColumn(dock) && dock.getWidth() <= (FoldMessages.COMPACT_COLUMN_DP + 8) * density));
+            if (!compact && !hiddenForCompact.isEmpty()) {
+                hiddenForCompact.forEach(View::setVisibility);
+                hiddenForCompact.clear();
+            }
+            for (int i = 0; i < dock.getChildCount(); i++) {
+                if (!(dock.getChildAt(i) instanceof LinearLayout row)) continue;
+                ensureSettingsBesidePersonal(dock, row, settings);
+                for (int j = 0; j < row.getChildCount(); j++) {
+                    View tab = row.getChildAt(j);
+                    if (tab != messagesTab[0]) {
+                        View messages = messagesTab[0];
+                        float offset = messages == null ? 0f
+                            : collapse * (messages.getLeft() + messages.getTranslationX() - tab.getLeft());
+                        float drop = collapse * collapse * row.getHeight();
+                        float fade = Math.max(0f, 1f - collapse * 1.4f);
+                        if (tab.getTranslationX() != offset) tab.setTranslationX(offset);
+                        if (tab.getTranslationY() != drop) tab.setTranslationY(drop);
+                        if (tab.getZ() != 0f) tab.setZ(0f);
+                        if (tab.getAlpha() != fade) tab.setAlpha(fade);
+                    } else {
+                        float center = (row.getWidth() - tab.getWidth()) * .5f;
+                        float offset = collapse * (center - tab.getLeft());
+                        float topZ = dp(dock, 4);
+                        if (tab.getTranslationX() != offset) tab.setTranslationX(offset);
+                        if (tab.getZ() != topZ) tab.setZ(topZ);
+                        if (tab.getAlpha() != 1f) tab.setAlpha(1f);
+                    }
+                    if (compact && tab != messagesTab[0]) {
+                        hiddenForCompact.putIfAbsent(tab, tab.getVisibility());
+                        if (tab.getVisibility() != View.GONE) tab.setVisibility(View.GONE);
+                        continue;
+                    }
+                    try {
+                        Class<?> type = tab.getClass();
+                        hideDockBadgeComponents(tab);
+                        for (String field : badgeFields) hideDiscoveryBadge((View) type.getField(field).get(tab));
+                        android.widget.TextView label = (android.widget.TextView) type.getField("a").get(tab);
+                        if (label != null) {
+                            if (android.text.TextUtils.isEmpty(tab.getContentDescription())) {
+                                tab.setContentDescription(label.getText());
+                            }
+                            if (label.getVisibility() != View.GONE) label.setVisibility(View.GONE);
+                        }
+                        View iconGroup = (View) type.getField("b").get(tab);
+                        android.widget.ImageView inactive = (android.widget.ImageView) type.getField("c").get(tab);
+                        android.widget.ImageView active = (android.widget.ImageView) type.getField("d").get(tab);
+                        if (inactive != null && active != null && inactive != active
+                                && (settingsSelected || selectedTab != null)) {
+                            boolean selected = !settingsSelected && tab == selectedTab;
+                            active.setVisibility(selected ? View.VISIBLE : View.INVISIBLE);
+                            inactive.setVisibility(selected ? View.INVISIBLE : View.VISIBLE);
+                            if (active.getAlpha() != 1f) active.setAlpha(1f);
+                            if (inactive.getAlpha() != 1f) inactive.setAlpha(1f);
+                        }
+                        View reference = active != null && active.getVisibility() == View.VISIBLE ? active : inactive;
+                        if (iconGroup != null && reference != null && reference.getHeight() > 0) {
+                            tab.getLocationInWindow(tabPosition);
+                            reference.getLocationInWindow(iconPosition);
+                            float delta = tabPosition[1] + (tab.getHeight() - reference.getHeight()) / 2f
+                                - iconPosition[1];
+                            if (Math.abs(delta) >= 1f) iconGroup.setTranslationY(iconGroup.getTranslationY() + delta);
+                        }
+                        if (tab == messagesTab[0] && iconGroup != null && reference != null) {
+                            View avatar = dock.getRootView().findViewWithTag("zen_message_header_avatar");
+                            View pager = dock.getRootView().findViewById(id(dock, "pager"));
+                            if (collapse == 0f && avatar != null && avatar.isShown() && pager != null
+                                    && FoldMessages.visibleListColumn(pager, new Rect()) != null) {
+                                avatar.getLocationInWindow(tabPosition);
+                                reference.getLocationInWindow(iconPosition);
+                                float delta = tabPosition[0] + avatar.getWidth() / 2f
+                                    - iconPosition[0] - reference.getWidth() / 2f;
+                                if (Math.abs(delta) >= 1f) iconGroup.setTranslationX(iconGroup.getTranslationX() + delta);
+                            } else if (iconGroup.getTranslationX() != 0f) {
+                                iconGroup.setTranslationX(0f);
+                            }
+                        }
+                        if (tab == messagesTab[0] || (messageId != 0 && tab.getId() == messageId)) {
+                            boolean selected = !settingsSelected && (selectedTab == null
+                                ? active != null && active.getVisibility() == View.VISIBLE : tab == selectedTab);
+                            tintMessagesIcon(active, selected, selectedBlue);
+                            tintMessagesIcon(inactive, false, selectedBlue);
+                        }
+                    } catch (ReflectiveOperationException ignored) { }
+                }
+            }
+            return true;
+        };
+        if (dock.isAttachedToWindow()) dock.getViewTreeObserver().addOnPreDrawListener(draw);
+        dock.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                view.getViewTreeObserver().addOnPreDrawListener(draw);
+            }
+
+            @Override public void onViewDetachedFromWindow(View view) {
+                ViewTreeObserver observer = view.getViewTreeObserver();
+                if (observer.isAlive()) observer.removeOnPreDrawListener(draw);
+            }
+        });
+    }
+
+    private static View selectedNativeTab(View dock) {
+        try {
+            View[] tabs = (View[]) dock.getClass().getField("b").get(dock);
+            Integer selected = app.template.extension.zalo.messages.FoldDockSwipe.selectedTab(dock);
+            if (selected == null) {
+                View pager = dock.getRootView().findViewById(id(dock, "pager"));
+                if (pager != null) selected = (Integer) pager.getClass().getMethod("getCurrentItem").invoke(pager);
+            }
+            return tabs != null && selected != null && selected >= 0 && selected < tabs.length
+                ? tabs[selected] : null;
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private static void tintMessagesIcon(android.widget.ImageView icon, boolean selected,
+            android.graphics.ColorFilter selectedBlue) {
+        if (icon == null) return;
+        if (selected && icon.getColorFilter() != selectedBlue) icon.setColorFilter(selectedBlue);
+        else if (!selected && icon.getColorFilter() == selectedBlue) icon.clearColorFilter();
+    }
+
+    private static void addSettingsGear(ViewGroup dock) {
+        if (dock.findViewWithTag("zen_dock_settings") != null) return;
+        for (int index = 0; index < dock.getChildCount(); index++) {
+            if (!(dock.getChildAt(index) instanceof LinearLayout row)) continue;
+            Context context = row.getContext();
+            android.widget.ImageButton gear = new android.widget.ImageButton(context);
+            gear.setTag("zen_dock_settings");
+            gear.setContentDescription("Cài đặt Zen");
+            gear.setBackgroundColor(Color.TRANSPARENT);
+            boolean dark = ZaloUi.isDarkMode(context);
+            Drawable outline = ZaloUi.zdsIcon(context, "setting", dark);
+            if (outline == null) outline = ZaloUi.gearIcon(context);
+            outline = outline.mutate();
+            outline.clearColorFilter();
+            outline.setTint(ZaloUi.secondaryText(dark));
+            SelectedDockGear selectedNormalGear = new SelectedDockGear(ZaloUi.accentColor(dark));
+            SelectedDockGear selectedUpdateGear = new SelectedDockGear(ZaloUi.accentColor(dark));
+            UpdateDockGear updateGear = new UpdateDockGear(0xFFFB4D58, gear);
+            var normalStates = new android.graphics.drawable.StateListDrawable();
+            normalStates.addState(new int[]{android.R.attr.state_selected}, selectedNormalGear);
+            normalStates.addState(new int[0], outline);
+            var updateStates = new android.graphics.drawable.StateListDrawable();
+            updateStates.addState(new int[]{android.R.attr.state_selected}, selectedUpdateGear);
+            updateStates.addState(new int[0], updateGear);
+            int side = Math.round(28 * context.getResources().getDisplayMetrics().density);
+            var normalCentered = new android.graphics.drawable.LayerDrawable(new Drawable[]{normalStates});
+            normalCentered.setLayerSize(0, side, side);
+            normalCentered.setLayerGravity(0, Gravity.CENTER);
+            var updateCentered = new android.graphics.drawable.LayerDrawable(new Drawable[]{updateStates});
+            updateCentered.setLayerSize(0, side, side);
+            updateCentered.setLayerGravity(0, Gravity.CENTER);
+            gear.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+            gear.setImageDrawable(normalCentered);
+            boolean[] updateActive = {false};
+            Runnable applyUpdateState = () -> {
+                boolean hasUpdate = app.template.extension.zalo.update.ZenReleaseCheck.cached(context) != null;
+                if (updateActive[0] != hasUpdate) {
+                    updateActive[0] = hasUpdate;
+                    gear.setImageDrawable(hasUpdate ? updateCentered : normalCentered);
+                }
+                if (hasUpdate && gear.isAttachedToWindow() && gear.hasWindowFocus() && !gear.isSelected()) {
+                    updateGear.start();
+                } else {
+                    updateGear.stop();
+                }
+            };
+            gear.setOnClickListener(source -> {
+                if (gear.isSelected()) return;
+                gear.setSelected(true);
+                updateGear.stop();
+                Runnable reset = () -> {
+                    gear.setSelected(false);
+                    applyUpdateState.run();
+                };
+                try {
+                    app.template.extension.zalo.settings.ZenSettingsPage.showFromDock(gear, reset);
+                } catch (RuntimeException failure) {
+                    reset.run();
+                    ZenLog.w(Patch.ZEN_NAVIGATION_BAR, TAG, "Could not open dock settings");
+                }
+            });
+            Runnable checkForUpdate = () -> {
+                applyUpdateState.run();
+                app.template.extension.zalo.update.ZenReleaseCheck.check(context, false,
+                    (release, success) -> applyUpdateState.run());
+            };
+            gear.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                private ViewTreeObserver observer;
+                private final ViewTreeObserver.OnWindowFocusChangeListener focus = focused -> {
+                    if (focused) checkForUpdate.run();
+                    else updateGear.stop();
+                };
+
+                @Override public void onViewAttachedToWindow(View view) {
+                    observer = view.getViewTreeObserver();
+                    observer.addOnWindowFocusChangeListener(focus);
+                    if (view.hasWindowFocus()) checkForUpdate.run();
+                }
+
+                @Override public void onViewDetachedFromWindow(View view) {
+                    updateGear.stop();
+                    if (observer != null && observer.isAlive()) observer.removeOnWindowFocusChangeListener(focus);
+                    observer = null;
+                }
+            });
+            LinearLayout.LayoutParams gearLp = new LinearLayout.LayoutParams(
+                Math.round(44 * context.getResources().getDisplayMetrics().density), -1);
+            View personalTab = findNativePersonalTab(dock, row);
+            int insertIndex = personalTab != null ? row.indexOfChild(personalTab) : Math.max(0, row.getChildCount() - 1);
+            if (insertIndex < 0) insertIndex = row.getChildCount();
+            row.addView(gear, insertIndex, gearLp);
+            ensureSettingsBesidePersonal(dock, row, gear);
+            return;
+        }
+    }
+
+    private static View findNativePersonalTab(View dock, LinearLayout row) {
+        try {
+            Class<?> model = Class.forName("ykf", false, dock.getClass().getClassLoader());
+            Object tabsModel = model.getMethod("h").invoke(null);
+            int personalIndex = model.getField("h").getInt(tabsModel);
+            View[] tabs = (View[]) dock.getClass().getField("b").get(dock);
+            if (tabs != null && personalIndex >= 0 && personalIndex < tabs.length && tabs[personalIndex] != null
+                    && tabs[personalIndex].getParent() == row) {
+                return tabs[personalIndex];
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        for (String name : new String[] {"maintab_me", "maintab_personal", "maintab_profile"}) {
+            int resId = id(dock, name);
+            if (resId != 0) {
+                View found = row.findViewById(resId);
+                if (found != null && found.getParent() == row) return found;
+            }
+        }
+        // Fallback: last native tab (excluding Zen Settings gear)
+        for (int i = row.getChildCount() - 1; i >= 0; i--) {
+            View child = row.getChildAt(i);
+            if (!"zen_dock_settings".equals(child.getTag())) return child;
+        }
+        return null;
+    }
+
+    /** Keeps Personal tab at the outermost right end, with Settings immediately beside it on its left. */
+    private static void ensureSettingsBesidePersonal(ViewGroup dock, LinearLayout row, View gear) {
+        if (gear == null || gear.getParent() != row) return;
+        View personalTab = findNativePersonalTab(dock, row);
+        if (personalTab == null || personalTab == gear || personalTab.getParent() != row) return;
+        int count = row.getChildCount();
+        if (count < 2) return;
+        int personalIndex = row.indexOfChild(personalTab);
+        int gearIndex = row.indexOfChild(gear);
+        if (personalIndex == count - 1 && gearIndex == count - 2) return;
+        if (personalIndex != count - 1) {
+            ViewGroup.LayoutParams pLp = personalTab.getLayoutParams();
+            row.removeView(personalTab);
+            row.addView(personalTab, pLp);
+        }
+        int targetGearIndex = Math.max(0, row.indexOfChild(personalTab));
+        if (row.indexOfChild(gear) != targetGearIndex - 1) {
+            ViewGroup.LayoutParams gLp = gear.getLayoutParams();
+            row.removeView(gear);
+            row.addView(gear, Math.max(0, row.indexOfChild(personalTab)), gLp);
+        }
+    }
+
+    private static final class SelectedDockGear extends Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path outline = new android.graphics.Path();
+        private final int blue;
+        private int alpha = 255;
+        private final android.graphics.CornerPathEffect roundedTeeth = new android.graphics.CornerPathEffect(.7f);
+
+        SelectedDockGear(int blue) {
+            this.blue = blue;
+            float[] radii = {8.1f, 8.1f, 10.6f, 10.6f, 8.1f, 8.1f};
+            for (int tooth = 0; tooth < 8; tooth++) {
+                for (int point = 0; point < radii.length; point++) {
+                    double angle = (tooth + (point - 2.5) / radii.length) * Math.PI / 4 - Math.PI / 2;
+                    float x = 12f + radii[point] * (float) Math.cos(angle);
+                    float y = 12f + radii[point] * (float) Math.sin(angle);
+                    if (tooth == 0 && point == 0) outline.moveTo(x, y);
+                    else outline.lineTo(x, y);
+                }
+            }
+            outline.close();
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            Rect bounds = getBounds();
+            int saved = canvas.save();
+            canvas.translate(bounds.left, bounds.top);
+            canvas.scale(bounds.width() / 24f, bounds.height() / 24f);
+            paint.setColor(blue);
+            paint.setAlpha(alpha);
+            paint.setPathEffect(roundedTeeth);
+            canvas.drawPath(outline, paint);
+            paint.setPathEffect(null);
+            paint.setColor(Color.WHITE);
+            paint.setAlpha(alpha);
+            canvas.drawCircle(12f, 12f, 3.3f, paint);
+            canvas.restoreToCount(saved);
+        }
+
+        @Override public void setAlpha(int alpha) {
+            if (this.alpha != alpha) {
+                this.alpha = alpha;
+                invalidateSelf();
+            }
+        }
+
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) {
+            paint.setColorFilter(filter);
+            invalidateSelf();
+        }
+
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final class UpdateDockGear extends Drawable {
+        private final SelectedDockGear redGear;
+        private final View host;
+        private final android.graphics.Paint sparkPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private boolean running;
+        private long startedAt;
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!running || !host.isAttachedToWindow() || !host.isShown() || !host.hasWindowFocus()
+                        || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    running = false;
+                    return;
+                }
+                invalidateSelf();
+                host.postOnAnimation(this);
+            }
+        };
+
+        UpdateDockGear(int red, View host) {
+            this.redGear = new SelectedDockGear(red);
+            this.host = host;
+            sparkPaint.setColor(red);
+        }
+
+        void start() {
+            if (running || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+            running = true;
+            startedAt = android.os.SystemClock.uptimeMillis();
+            host.removeCallbacks(tick);
+            host.postOnAnimation(tick);
+            invalidateSelf();
+        }
+
+        void stop() {
+            running = false;
+            host.removeCallbacks(tick);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            Rect bounds = getBounds();
+            redGear.setBounds(bounds);
+            float t = running ? Math.max(0f, (android.os.SystemClock.uptimeMillis() - startedAt) / 1000f) : 0f;
+            float ramp = Math.min(1f, t / 2.2f);
+            float angle = (45f * t + 97.5f * ramp * t) % 360f;
+            int saved = canvas.save();
+            canvas.rotate(angle, bounds.exactCenterX(), bounds.exactCenterY());
+            redGear.draw(canvas);
+            canvas.restoreToCount(saved);
+            if (!running) return;
+            float cx = bounds.exactCenterX();
+            float cy = bounds.exactCenterY();
+            float baseR = Math.min(bounds.width(), bounds.height()) * 0.48f;
+            for (int i = 0; i < 3; i++) {
+                float cycle = (t * 1.15f + i * 0.37f) % 1.4f;
+                if (cycle > 0.45f) continue;
+                float p = cycle / 0.45f;
+                double dir = (i * 2.1 + Math.floor((t * 1.15f + i * 0.37f) / 1.4f) * 1.7);
+                float r = baseR * (0.85f + 0.55f * p);
+                float sx = cx + (float) Math.cos(dir) * r;
+                float sy = cy + (float) Math.sin(dir) * r;
+                sparkPaint.setAlpha(Math.round(230f * (1f - p)));
+                canvas.drawCircle(sx, sy, Math.max(1.2f, baseR * 0.12f * (1f - 0.5f * p)), sparkPaint);
+            }
+        }
+
+        @Override public void setAlpha(int alpha) { redGear.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { redGear.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final class Screen implements ViewTreeObserver.OnGlobalLayoutListener {
+        private final ViewGroup frame;
+        private final View tab;
+        private final View pager;
+        private final int nativeBarHeight;
+        private final int[] location = new int[2];
+        private final Rect visibleFoldBounds = new Rect();
+        private final FoldChrome foldChrome;
+        private final ColorDrawable timelineDockLine = new ColorDrawable();
+        private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView dockGlass;
+        private boolean timelineDockLineShown;
+        private View previousFoldColumn;
+        private boolean foldExitPending;
+        private Integer editorHeaderVisibility;
+        private Integer editorDockVisibility;
+        private Integer searchHeaderVisibility;
+        private ViewTreeObserver observer;
+        private int inset;
+        private boolean darkMode;
+
+        Screen(ViewGroup frame, View tab, View pager) {
+            this.frame = frame;
+            this.tab = tab;
+            this.pager = pager;
+            darkMode = ZaloUi.isDarkMode(frame.getContext());
+            foldChrome = new FoldChrome(frame, pager, directChild(frame, id(frame, "zalo_action_bar")));
+            android.content.res.Resources res = frame.getResources();
+            int dimen = res.getIdentifier("height_tab_main", "dimen", frame.getContext().getPackageName());
+            ViewGroup.LayoutParams params = tab.getLayoutParams();
+            nativeBarHeight = dimen != 0 ? res.getDimensionPixelSize(dimen)
+                : params != null && params.height > 0 ? params.height : dp(frame, 52);
+        }
+
+        void install() {
+            if (ZenLiquidGlass.isActive(frame.getContext()) && tab.getParent() == frame) {
+                int tabIndex = frame.indexOfChild(tab);
+                frame.removeViewAt(tabIndex);
+                float radiusDp = Math.max(22f, (nativeBarHeight / frame.getResources().getDisplayMetrics().density) * 0.5f);
+                dockGlass = ZenLiquidGlass.createSurface(frame.getContext(), pager, radiusDp, true);
+                tab.setBackground(null);
+                tab.setPadding(tab.getPaddingLeft(), 0, tab.getPaddingRight(), 0);
+                dockGlass.addView(tab, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.CENTER_VERTICAL));
+                FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                int side = dp(frame, 16);
+                glassParams.leftMargin = side;
+                glassParams.rightMargin = side;
+                glassParams.bottomMargin = dp(frame, 12);
+                frame.addView(dockGlass, tabIndex, glassParams);
+                ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
+            }
+            if (tab.isAttachedToWindow()) {
+                observer = frame.getViewTreeObserver();
+                observer.addOnGlobalLayoutListener(this);
+            }
+            tab.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View attached) {
+                    ViewTreeObserver current = frame.getViewTreeObserver();
+                    if (observer != current && current.isAlive()) {
+                        current.addOnGlobalLayoutListener(Screen.this);
+                        observer = current;
+                    }
+                }
+
+                @Override public void onViewDetachedFromWindow(View detached) {
+                    if (observer != null && observer.isAlive()) observer.removeOnGlobalLayoutListener(Screen.this);
+                    observer = null;
+                    foldChrome.reset();
+                }
+            });
+        }
+
+        void applyInset(int bottomInset) {
+            inset = bottomInset;
+            if (dockGlass != null) {
+                if (tab.getLayoutParams() != null && tab.getLayoutParams().height != nativeBarHeight) {
+                    tab.getLayoutParams().height = nativeBarHeight;
+                    tab.requestLayout();
+                }
+                if (tab.getPaddingBottom() != 0) {
+                    tab.setPadding(tab.getPaddingLeft(), tab.getPaddingTop(), tab.getPaddingRight(), 0);
+                }
+                if (dockGlass.getLayoutParams() instanceof FrameLayout.LayoutParams params) {
+                    int desiredBottom = inset + dp(frame, 12);
+                    if (params.bottomMargin != desiredBottom) {
+                        params.bottomMargin = desiredBottom;
+                        dockGlass.setLayoutParams(params);
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void onGlobalLayout() {
+            boolean currentDarkMode = ZaloUi.isDarkMode(frame.getContext());
+            if (darkMode != currentDarkMode) {
+                darkMode = currentDarkMode;
+                if (dockGlass != null) ZenLiquidGlass.applyLook(dockGlass, frame.getContext());
+                FoldReveal.cancelEntrance(pager);
+                if (previousFoldColumn != null) FoldReveal.cancelEntrance(previousFoldColumn);
+            }
+            if (dockGlass != null) {
+                ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), currentDarkMode);
+            }
+            View header = directChild(frame, id(frame, "zalo_action_bar"));
+            if (FoldMessages.hasFullScreenPhotoEditor(pager)) {
+                updateTimelineDockLine(false, 0);
+                foldChrome.fadeStatusForPhotoEditor();
+                boolean changed = false;
+                if (header != null && editorHeaderVisibility == null) {
+                    editorHeaderVisibility = header.getVisibility();
+                    header.setVisibility(View.INVISIBLE);
+                    changed = true;
+                }
+                View dockHost = dockGlass != null ? dockGlass : tab;
+                if (editorDockVisibility == null) {
+                    editorDockVisibility = dockHost.getVisibility();
+                    dockHost.setVisibility(View.INVISIBLE);
+                    if (dockGlass != null) tab.setVisibility(View.INVISIBLE);
+                    changed = true;
+                } else {
+                    if (dockHost.getVisibility() != View.INVISIBLE) dockHost.setVisibility(View.INVISIBLE);
+                    if (dockGlass != null && tab.getVisibility() != View.INVISIBLE) tab.setVisibility(View.INVISIBLE);
+                }
+                if (changed) frame.requestLayout();
+                return;
+            }
+            boolean restored = false;
+            if (header != null && editorHeaderVisibility != null) {
+                header.setVisibility(editorHeaderVisibility);
+                editorHeaderVisibility = null;
+                restored = true;
+            }
+            if (editorDockVisibility != null) {
+                View dockHost = dockGlass != null ? dockGlass : tab;
+                dockHost.setVisibility(editorDockVisibility);
+                if (dockGlass != null) tab.setVisibility(editorDockVisibility);
+                editorDockVisibility = null;
+                restored = true;
+            }
+            if (restored) frame.requestLayout();
+            View listColumn = FoldMessages.visibleListColumn(pager, visibleFoldBounds);
+            boolean timeline = listColumn == null && FoldMessages.useFoldTimelineDock(pager);
+            if (listColumn == null && previousFoldColumn != null) {
+                if (!foldExitPending) {
+                    foldExitPending = true;
+                    frame.postOnAnimation(() -> {
+                        foldExitPending = false;
+                        if (FoldMessages.visibleListColumn(pager, visibleFoldBounds) == null) {
+                            previousFoldColumn = null;
+                        }
+                        if (frame.isAttachedToWindow()) onGlobalLayout();
+                    });
+                }
+                return;
+            }
+            previousFoldColumn = listColumn;
+            boolean foldDock = FoldMessages.isFoldWidth(pager);
+            boolean hideHeader = FoldMessages.hasLeftPaneHeader(listColumn);
+            if (header != null && hideHeader && searchHeaderVisibility == null) {
+                searchHeaderVisibility = header.getVisibility();
+                header.setVisibility(View.INVISIBLE);
+            } else if (header != null && !hideHeader && searchHeaderVisibility != null) {
+                header.setVisibility(searchHeaderVisibility);
+                searchHeaderVisibility = null;
+            }
+            int width = ViewGroup.LayoutParams.MATCH_PARENT;
+            int leftMargin = 0;
+            int gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            if (listColumn != null) {
+                listColumn.getLocationOnScreen(location);
+                int listLeft = location[0];
+                frame.getLocationOnScreen(location);
+                leftMargin = Math.max(0, listLeft - location[0] - frame.getPaddingLeft());
+                width = listColumn.getWidth();
+                gravity = Gravity.BOTTOM | Gravity.LEFT;
+            } else if (foldDock) {
+                width = FoldMessages.listColumnWidth(pager, pager.getWidth());
+                gravity = Gravity.BOTTOM | Gravity.LEFT;
+            }
+            if (dockGlass != null) {
+                int side = dp(frame, 16);
+                int glassWidth = ViewGroup.LayoutParams.MATCH_PARENT;
+                int glassLeft = side;
+                int glassRight = side;
+                int glassGravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                if (listColumn != null) {
+                    int pad = listColumn.getWidth() <= dp(frame, 96) ? dp(frame, 4) : dp(frame, 10);
+                    glassWidth = Math.max(dp(frame, 44), width - 2 * pad);
+                    glassLeft = leftMargin + pad;
+                    glassRight = 0;
+                    glassGravity = Gravity.BOTTOM | Gravity.LEFT;
+                } else if (foldDock) {
+                    int pad = dp(frame, 10);
+                    glassWidth = Math.max(dp(frame, 120), width - 2 * pad);
+                    glassLeft = pad;
+                    glassRight = 0;
+                    glassGravity = Gravity.BOTTOM | Gravity.LEFT;
+                }
+                int glassBottom = inset + dp(frame, 12);
+                if (tab.getBackground() != null) tab.setBackground(null);
+                if (tab.getPaddingBottom() != 0) {
+                    tab.setPadding(tab.getPaddingLeft(), tab.getPaddingTop(), tab.getPaddingRight(), 0);
+                }
+                if (tab.getLayoutParams() != null && tab.getLayoutParams().height != nativeBarHeight) {
+                    tab.getLayoutParams().height = nativeBarHeight;
+                    tab.requestLayout();
+                }
+                if (dockGlass.getLayoutParams() instanceof FrameLayout.LayoutParams gp) {
+                    if (gp.width != glassWidth || gp.height != nativeBarHeight || gp.gravity != glassGravity
+                            || gp.leftMargin != glassLeft || gp.rightMargin != glassRight
+                            || gp.bottomMargin != glassBottom) {
+                        gp.width = glassWidth;
+                        gp.height = nativeBarHeight;
+                        gp.gravity = glassGravity;
+                        gp.leftMargin = glassLeft;
+                        gp.rightMargin = glassRight;
+                        gp.bottomMargin = glassBottom;
+                        dockGlass.setLayoutParams(gp);
+                    }
+                }
+                if (dockGlass.getVisibility() != tab.getVisibility()) {
+                    dockGlass.setVisibility(tab.getVisibility());
+                }
+                padScrollableBottoms(listColumn != null ? listColumn : pager, nativeBarHeight + inset + dp(frame, 20));
+                updateTimelineDockLine(false, 0);
+            } else {
+                if (tab.getLayoutParams() instanceof FrameLayout.LayoutParams params) {
+                    if (params.width != width || params.gravity != gravity || params.leftMargin != leftMargin) {
+                        params.width = width;
+                        params.gravity = gravity;
+                        params.leftMargin = leftMargin;
+                        tab.setLayoutParams(params);
+                    }
+                }
+                if (listColumn != null) {
+                    padScrollableBottoms(listColumn, nativeBarHeight + inset);
+                }
+                updateTimelineDockLine(timeline && tab.isShown(), width);
+            }
+            try {
+                foldChrome.update(listColumn, dockGlass != null ? dockGlass : tab);
+            } catch (RuntimeException | LinkageError failure) {
+                foldChrome.reset();
+                ZenLog.swallowedOnce(Patch.ZEN_NAVIGATION_BAR, TAG, "Fold chrome layout failed", failure);
+            }
+        }
+
+        private void padScrollableBottoms(View view, int minBottom) {
+            if (view == null || view.getVisibility() != View.VISIBLE) return;
+            String name = view.getClass().getName();
+            if (view instanceof android.widget.AbsListView || view instanceof android.widget.ScrollView
+                    || name.contains("RecyclerView") || name.contains("ListView")) {
+                if (view instanceof ViewGroup vg && vg.getClipToPadding()) vg.setClipToPadding(false);
+                if (view.getPaddingBottom() < minBottom) {
+                    view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), minBottom);
+                }
+                return;
+            }
+            if (view instanceof ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    padScrollableBottoms(group.getChildAt(i), minBottom);
+                }
+            }
+        }
+
+        private void updateTimelineDockLine(boolean show, int dockWidth) {
+            if (!show) {
+                if (timelineDockLineShown) frame.getOverlay().remove(timelineDockLine);
+                timelineDockLineShown = false;
+                return;
+            }
+            int color = tab.getBackground() instanceof ColorDrawable cd ? cd.getColor() : Color.TRANSPARENT;
+            if (Color.alpha(color) == 0) {
+                color = ZaloUi.isDarkMode(frame.getContext()) ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
+            }
+            timelineDockLine.setColor(color);
+            int y = frame.getHeight() - frame.getPaddingBottom() - inset - nativeBarHeight;
+            timelineDockLine.setBounds(frame.getPaddingLeft() + dockWidth, y,
+                frame.getWidth() - frame.getPaddingRight(), y + Math.max(1, dp(frame, 1)));
+            if (!timelineDockLineShown) frame.getOverlay().add(timelineDockLine);
+            timelineDockLineShown = true;
+        }
+    }
+
+    private static View directChild(ViewGroup parent, int childId) {
+        if (childId == 0) return null;
+        for (int index = 0; index < parent.getChildCount(); index++) {
+            View child = parent.getChildAt(index);
+            if (child.getId() == childId) return child;
+        }
+        return null;
+    }
+
+    private static int id(View view, String name) {
+        Context context = view.getContext();
+        return context.getResources().getIdentifier(name, "id", context.getPackageName());
+    }
+
+    static int dp(View view, int value) {
+        return Math.round(value * view.getResources().getDisplayMetrics().density);
+    }
+}

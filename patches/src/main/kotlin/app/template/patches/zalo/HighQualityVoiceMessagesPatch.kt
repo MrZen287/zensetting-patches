@@ -61,6 +61,7 @@ val highQualityVoiceMessagesPatch = bytecodePatch(
     description = "Nâng chất lượng ghi âm tin nhắn thoại AAC từ 16 kHz / 64 kbps lên 44.1 kHz / 128 kbps.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

@@ -197,6 +197,7 @@ val callBackgroundPatch = bytecodePatch(
     description = "Thêm tùy chọn nền đen khi gọi ở chế độ tối.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(amoledCompatibility)
     dependsOn(nativeSignaturePatch)
     extendWith("extensions/extension.mpe")

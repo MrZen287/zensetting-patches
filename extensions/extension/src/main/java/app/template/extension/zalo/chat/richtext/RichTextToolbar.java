@@ -161,7 +161,7 @@ public final class RichTextToolbar {
 
         private RichTextEditor editor;
         private FrameLayout host;
-        private ToggleButton toggle;
+        private RichTextToolbar.ToggleButton toggle;
         private ToolButton bold;
         private ToolButton italic;
         private ToolButton underline;
@@ -381,15 +381,33 @@ public final class RichTextToolbar {
             editor = new RichTextEditor(edit, this);
             host = new FrameLayout(context);
             host.setTag(TOOLBAR_TAG);
-            host.setClipChildren(true);
+            host.setClipChildren(false);
             host.setVisibility(View.GONE);
-            // The row hangs from the host's top edge, so it unrolls downward from the input row.
-            host.addView(buildRow(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowHeight,
-                Gravity.TOP));
-            View border = new View(context);
-            border.setBackgroundColor(separatorColor);
-            border.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            host.addView(border, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.TOP));
+            View row = buildRow();
+            boolean glassOn = app.template.extension.zalo.navigation.ZenLiquidGlass.isActive(context);
+            if (glassOn) {
+                app.template.extension.zalo.navigation.liquidglass.LiquidGlassView glass =
+                    app.template.extension.zalo.navigation.ZenLiquidGlass.createSurface(
+                        context,
+                        app.template.extension.zalo.navigation.ZenLiquidGlass.findActivityBackdrop(bar),
+                        20f,
+                        false);
+                glass.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+                FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, rowHeight, Gravity.TOP);
+                int side = Math.round(8 * context.getResources().getDisplayMetrics().density);
+                glassParams.setMargins(side, 0, side, 0);
+                host.addView(glass, glassParams);
+            } else {
+                // The row hangs from the host's top edge, so it unrolls downward from the input row.
+                host.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowHeight,
+                    Gravity.TOP));
+                View border = new View(context);
+                border.setBackgroundColor(separatorColor);
+                border.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                host.addView(border, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.TOP));
+            }
             int index = bar.indexOfChild(inputRow);
             bar.addView(host, index < 0 ? bar.getChildCount() : index + 1,
                 new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM));
@@ -561,8 +579,9 @@ public final class RichTextToolbar {
             }
             if (inputRow.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams rowParams = (ViewGroup.MarginLayoutParams) inputRow.getLayoutParams();
-                if (rowParams.bottomMargin != revealed) {
-                    rowParams.bottomMargin = revealed;
+                int gap = revealed;
+                if (rowParams.bottomMargin != gap) {
+                    rowParams.bottomMargin = gap;
                     inputRow.setLayoutParams(rowParams);
                 }
             }

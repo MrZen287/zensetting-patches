@@ -40,7 +40,7 @@ public enum Patch {
     HIDE_READ_RECEIPTS("hide-read-receipts", "chat.ChatOptions#isReadReceiptsHidden", "chat.MarkAsRead"),
     HIDE_TEXT_TYPING("hide-text-typing", "chat.ChatOptions#isTypingHidden"),
     KEEP_RECALLED_MESSAGES("keep-recalled-messages", "chat.RecalledMessages"),
-    LIQUID_GLASS_NAVIGATION_BAR("liquid-glass-navigation-bar", "navigation.LiquidGlassNav", "navigation.liquidglass."),
+    ZEN_NAVIGATION_BAR("zen-navigation-bar", "navigation.ZenNavigationBar"),
     MARK_AS_READ_FROM_NOTIFICATIONS("mark-as-read-from-notifications", "chat.NotificationMarkAsRead"),
     // [Antigravity 2026-12-06] Message input lines patch
     MESSAGE_INPUT_LINES("message-input-lines", "chat.MessageInputLines"),
@@ -59,7 +59,8 @@ public enum Patch {
     CLEAN_ZALO_CLUTTER("clean-zalo-clutter", "extras."),
     BLOCK_BACKGROUND_TRACKERS("block-background-trackers", "extras.ZenExtras#filterBackgroundTrackerFlag"),
     BLOCK_ZALO_TRACKING_ENDPOINTS("block-zalo-tracking-endpoints", "extras.ZenExtras#shouldBlockZaloService", "extras.ZenExtras#filterZaloApiUrl", "extras.ZenExtras#isZaloTrackingEndpointsBlocked"),
-    NOTIFICATION_COOLDOWN("notification-cooldown", "messages.NotificationCooldown");
+    NOTIFICATION_COOLDOWN("notification-cooldown", "messages.NotificationCooldown"),
+    LIQUID_GLASS_NAVIGATION_BAR("liquid-glass-navigation-bar", "navigation.LiquidGlassNav", "navigation.LiquidGlassDialog", "navigation.ZenLiquidGlass", "navigation.ChatLiquidGlass", "navigation.liquidglass.");
 
     static final String EXTENSION_PACKAGE = "app.template.extension.zalo.";
 

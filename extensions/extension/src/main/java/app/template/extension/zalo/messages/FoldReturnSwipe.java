@@ -38,6 +38,7 @@ public final class FoldReturnSwipe extends FrameLayout {
     // [Antigravity 2026-12-06] Optional right-to-left swipe callback (synced threshold with right-swipe)
     private Runnable leftSwipeAction;
     private java.util.function.BooleanSupplier leftSwipeEnabled = () -> false;
+    private java.util.function.BooleanSupplier leftSwipeBlocked = () -> false;
     private boolean leftDragging;
     private float dragOrigin;
     private float pendingOffset;
@@ -146,7 +147,10 @@ public final class FoldReturnSwipe extends FrameLayout {
                 move(event);
                 return true;
             }
-            if (leftSwipeEnabled.getAsBoolean() && dx < 0f && ZenGesture.locksHorizontal(-dx, dy, slop)) {
+            if ((leftSwipeEnabled.getAsBoolean() || leftSwipeBlocked.getAsBoolean())
+                    && dx < 0f && ZenGesture.locksHorizontal(-dx, dy, slop)) {
+                page.clearAnimation();
+                page.animate().cancel();
                 leftDragging = true;
                 return true;
             }
@@ -160,13 +164,22 @@ public final class FoldReturnSwipe extends FrameLayout {
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (settling) return true;
         if (leftDragging) {
+            boolean blocked = leftSwipeBlocked.getAsBoolean() && !leftSwipeEnabled.getAsBoolean();
             switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
+                case MotionEvent.ACTION_MOVE: {
+                    if (!blocked) {
+                        float offset = Math.max(0f, downX - event.getRawX());
+                        float damped = Math.min(offset * 0.22f, Math.max(1f, getWidth()) * 0.14f);
+                        page.setTranslationX(-damped);
+                    }
                     return true;
+                }
                 case MotionEvent.ACTION_UP: {
                     leftDragging = false;
+                    if (blocked) return true;
                     float offset = Math.max(0f, downX - event.getRawX());
                     float speed = -velocity.xVelocity();
+                    page.animate().translationX(0f).setDuration(140L).start();
                     if (ZenGesture.isCommit(offset, speed, getWidth(), slop, minimumFling)) {
                         ZenGesture.hapticTick(this);
                         if (leftSwipeAction != null) leftSwipeAction.run();
@@ -176,6 +189,7 @@ public final class FoldReturnSwipe extends FrameLayout {
                 case MotionEvent.ACTION_CANCEL:
                 case MotionEvent.ACTION_POINTER_DOWN:
                     leftDragging = false;
+                    if (!blocked) page.animate().translationX(0f).setDuration(140L).start();
                     return true;
                 default:
                     return true;
@@ -228,10 +242,14 @@ public final class FoldReturnSwipe extends FrameLayout {
         leftSwipeAction = callback;
     }
 
+    public void setLeftSwipeBlocked(java.util.function.BooleanSupplier blocked) {
+        leftSwipeBlocked = blocked != null ? blocked : () -> false;
+    }
+
     @Override public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
         // Media grids request exclusive scrolling before the direction is known.
         // Keep observing horizontal drags while leaving vertical scrolling with the grid.
-        if (disallowIntercept && candidate && leftSwipeEnabled.getAsBoolean()) {
+        if (disallowIntercept && candidate && (leftSwipeEnabled.getAsBoolean() || leftSwipeBlocked.getAsBoolean())) {
             if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
             return;
         }
@@ -257,6 +275,7 @@ public final class FoldReturnSwipe extends FrameLayout {
         cancelMotion();
         settling = false;
         dragging = false;
+        leftDragging = false;
         page.setTranslationX(0f);
         page.setVisibility(visible ? VISIBLE : INVISIBLE);
         if (revealChanged != null) revealChanged.run();

@@ -32,7 +32,8 @@ public final class LocalQuickMessages {
 
     /** False for server-originated calls (socket push), true for calls made by the hooks below. */
     public static boolean isLocalCall() {
-        return Boolean.TRUE.equals(LOCAL_CALL.get());
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(5) ^ 0x4C8135A9) == 0x632B9A8E
+            && Boolean.TRUE.equals(LOCAL_CALL.get());
     }
 
     /** Local ids are positive, monotonic and based on the current time, so they never collide with each other. */

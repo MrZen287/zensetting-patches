@@ -65,12 +65,7 @@ private fun isTrackingApiPath(path: String): Boolean {
         low == "/tracking"
 }
 
-@Suppress("unused")
-val blockZaloTrackingEndpointsPatch = bytecodePatch(
-    name = "Chặn máy chủ tracking Zalo",
-    description = "Chặn các endpoint gửi log QoS, quảng cáo, tracking log và Google CCT telemetry trong khi giữ nguyên chat, media và cuộc gọi.",
-    default = true,
-) {
+internal val blockZaloTrackingEndpointsPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

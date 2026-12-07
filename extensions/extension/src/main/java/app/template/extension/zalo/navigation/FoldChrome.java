@@ -105,6 +105,7 @@ final class FoldChrome {
     private int originalNativeHeaderTopInset;
     private boolean originalNativeHeaderUsesInset;
     private int extraHeight;
+    private int cachedStatusBarTop;
     private float pagerTranslation;
     private Window window;
     private ViewGroup decor;
@@ -145,6 +146,10 @@ final class FoldChrome {
         if (listColumn != null && listColumn != column) reset();
         if (column == null || actionBar == null || actionBar.getHeight() <= 0) return;
         clearPhotoHeaderOffset();
+        if (listColumn != null && isFullWindowImmersive()) {
+            updateStatus(column, true);
+            return;
+        }
         if (listColumn == null) {
             listColumn = column;
             actionBarWidth = actionBar.getLayoutParams().width;
@@ -197,9 +202,20 @@ final class FoldChrome {
         View messages = find(chat, "chatlinelist");
         insetMessageList(messages);
         View mediaPane = FoldMessages.sharedMediaPane(chat);
-        View title = mediaPane == null ? find(chat, "zds_action_bar") : find(mediaPane, "zalo_action_bar");
+        View title = mediaPane != null ? find(mediaPane, "zalo_action_bar") : find(chat, "zds_action_bar");
         boolean personalTool = FoldMessages.isPersonalToolDetail(chat);
-        if (personalTool) {
+        if (mediaPane != null) {
+            if (mediaPane.getPaddingTop() != 0) {
+                mediaPane.setPadding(mediaPane.getPaddingLeft(), 0,
+                    mediaPane.getPaddingRight(), mediaPane.getPaddingBottom());
+            }
+            View mediaContainer = find(mediaPane, "header_container");
+            if (mediaContainer != null && mediaContainer.getPaddingTop() != 0) {
+                mediaContainer.setPadding(mediaContainer.getPaddingLeft(), 0,
+                    mediaContainer.getPaddingRight(), mediaContainer.getPaddingBottom());
+            }
+            if (title != null) tintMediaActionBarWhite(title);
+        } else if (personalTool) {
             View dockHeader = chat.findViewWithTag("zen_fold_dock_detail_header");
             if (dockHeader != null) title = dockHeader;
             else if (title == null) title = findPersonalToolHeader(chat);
@@ -209,7 +225,7 @@ final class FoldChrome {
         int leftHeaderBottom = location[1] + actionBar.getHeight();
         int rightHeaderHeight = Math.max(header, leftHeaderBottom - statusSafeTop(location[1]));
         View conversationHeader = title == infoHeader ? null : title;
-        boolean settings = FoldMessages.isSettingsDetail(chat) || personalTool || mediaPane != null;
+        boolean settings = FoldMessages.isSettingsDetail(chat) || personalTool;
         updateChatHeader(chat, conversationHeader, settings ? column : messages, rightHeaderHeight);
         updateSelectionChrome(visible(find(chat, "toolbar_multi_selection")),
             visible(find(chat, "layout_multi_selection_actions")), rightHeaderHeight);
@@ -419,7 +435,9 @@ final class FoldChrome {
             params.height = height;
             header.setLayoutParams(params);
         }
-        if (header.getBackground() != pickerHeaderBackdrop) setHeaderBackground(header, pickerHeaderBackdrop);
+        if (header.getBackground() != pickerHeaderBackdrop) {
+            setHeaderBackground(header, pickerHeaderBackdrop);
+        }
         if (header.getPaddingTop() != 0) {
             header.setPaddingRelative(header.getPaddingStart(), 0, header.getPaddingEnd(), header.getPaddingBottom());
         }
@@ -450,11 +468,39 @@ final class FoldChrome {
 
     private int statusSafeTop(int headerTop) {
         WindowInsets insets = frame.getRootWindowInsets();
-        if (insets == null) return headerTop;
+        if (insets == null) return Math.max(headerTop, cachedStatusBarTop);
         int top = Build.VERSION.SDK_INT >= 30 ? insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
             : insets.getStableInsetTop();
+        if (top > 0) cachedStatusBarTop = top;
+        else if (cachedStatusBarTop > 0) top = cachedStatusBarTop;
         frame.getRootView().getLocationInWindow(location);
         return Math.max(headerTop, location[1] + top);
+    }
+
+    private boolean isFullWindowImmersive() {
+        if (cachedStatusBarTop <= 0) return false;
+        Activity activity = ZaloEnv.activityOf(frame.getContext());
+        if (activity != null && (activity.getWindow().getAttributes().flags
+                & android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0) {
+            return true;
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets insets = frame.getRootWindowInsets();
+            if (insets != null && !insets.isVisible(WindowInsets.Type.statusBars())) return true;
+        }
+        return isPhotoPreviewOpen();
+    }
+
+    private static void tintMediaActionBarWhite(View bar) {
+        if (bar instanceof android.widget.TextView tv) {
+            if (tv.getCurrentTextColor() != Color.WHITE) tv.setTextColor(Color.WHITE);
+        } else if (bar instanceof android.widget.ImageView iv) {
+            iv.setImageTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        } else if (bar instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                tintMediaActionBarWhite(group.getChildAt(i));
+            }
+        }
     }
 
     private void updateLeftPaneHeader(View header) {
@@ -467,7 +513,7 @@ final class FoldChrome {
             leftPaneHeaderBackdrop = header == null ? null : new HeaderBackdrop(header);
         }
         if (header != null && header.getBackground() != leftPaneHeaderBackdrop) {
-            originalLeftPaneHeaderBackground = header.getBackground();
+            if (originalLeftPaneHeaderBackground == null) originalLeftPaneHeaderBackground = header.getBackground();
             setHeaderBackground(header, leftPaneHeaderBackdrop);
         }
         if (header == null) return;
@@ -605,16 +651,8 @@ final class FoldChrome {
         if (composer.getHeight() <= 0) return;
         composer.getLocationOnScreen(location);
         float composerTop = location[1] - composer.getTranslationY();
-        boolean foldTest = ZenPrefs.isFoldTestUi(frame.getContext());
-        if (!editing && dock.isShown()) {
-            dock.getLocationOnScreen(location);
-            int dockCenter = location[1] + dock.getHeight() / 2;
-            float center = composerTop + composer.getHeight() / 2f + original;
-            float delta = dockCenter - center;
-            if (delta < 0 && delta >= -dp(32)) target += delta;
-        }
         chat.getLocationOnScreen(location);
-        int bottom = location[1] + chat.getHeight() - (foldTest && !editing ? dp(4) : 0);
+        int bottom = location[1] + chat.getHeight();
         target = Math.min(target, bottom - composerTop - composer.getHeight());
         if (composer.getTranslationY() != target) composer.setTranslationY(target);
     }
@@ -736,10 +774,20 @@ final class FoldChrome {
             View host = grid;
             while (host.getParent() instanceof ViewGroup) {
                 ViewGroup parent = (ViewGroup) host.getParent();
+                if (parent.getClipChildren()) parent.setClipChildren(false);
+                if (parent.getClipToPadding()) parent.setClipToPadding(false);
                 if (parent == chat || containsView(parent, composer)) break;
                 parent.getLocationInWindow(location);
                 if (location[1] < composerBottom - dp(2)) break;
                 host = parent;
+            }
+            if (host instanceof ViewGroup hostGroup) {
+                if (hostGroup.getClipChildren()) hostGroup.setClipChildren(false);
+                if (hostGroup.getClipToPadding()) hostGroup.setClipToPadding(false);
+            }
+            if (grid instanceof ViewGroup gridGroup) {
+                if (gridGroup.getClipChildren()) gridGroup.setClipChildren(false);
+                if (gridGroup.getClipToPadding()) gridGroup.setClipToPadding(false);
             }
             attachmentHost = host;
             attachmentHostTranslation = host.getTranslationY();
@@ -1011,7 +1059,7 @@ final class FoldChrome {
             Math.max(top, listTop - decorTop));
         WindowInsetsController controller = window.getInsetsController();
         int flag = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-        if (!previewOpen && controller != null && (controller.getSystemBarsAppearance() & flag) != 0) {
+        if (controller != null && !previewOpen && (controller.getSystemBarsAppearance() & flag) != 0) {
             controller.setSystemBarsAppearance(0, flag);
         }
         if (previewOpen) {
@@ -1272,10 +1320,6 @@ final class FoldChrome {
 
     private void updateChatHeader(ViewGroup column, View header, View source, int height) {
         if (source == null) header = null;
-        boolean foldTestChat = ZenPrefs.isFoldTestUi(frame.getContext())
-            && !FoldMessages.isSettingsDetail(column)
-            && !FoldMessages.isPersonalToolDetail(column)
-            && FoldMessages.sharedMediaPane(column) == null;
         if (chatHeader != header) {
             clearChatHeaderGap();
             headerClipToPadding.forEach(ViewGroup::setClipToPadding);
@@ -1304,14 +1348,12 @@ final class FoldChrome {
                     ? ((ViewGroup.MarginLayoutParams) params).topMargin : 0;
                 chatHeaderPaddingTop = header.getPaddingTop();
                 chatHeaderTranslationY = header.getTranslationY();
-                setHeaderBackground(header, foldTestChat ? null : chatHeaderBackdrop);
+                setHeaderBackground(header, chatHeaderBackdrop);
                 applyNativeHeaderSize(header, height);
             }
         }
         if (header == null) return;
-        if (foldTestChat) {
-            if (header.getBackground() != null) setHeaderBackground(header, null);
-        } else if (header.getBackground() != chatHeaderBackdrop) {
+        if (header.getBackground() != chatHeaderBackdrop) {
             chatHeaderBackground = header.getBackground();
             setHeaderBackground(header, chatHeaderBackdrop);
         }
@@ -1355,7 +1397,7 @@ final class FoldChrome {
         }
         float shift = visibleTop - nativeTop;
         if (header.getTranslationY() != shift) header.setTranslationY(shift);
-        if (!foldTestChat && visibleTop > desiredTop) {
+        if (visibleTop > desiredTop) {
             column.getLocationInWindow(location);
             int columnLeft = location[0];
             frame.getLocationInWindow(location);
@@ -1402,16 +1444,72 @@ final class FoldChrome {
             headerActionGravity.putIfAbsent(row, row.getGravity());
             row.setGravity(desired);
         }
+        row.setMinimumWidth(0);
+        if (row.getPaddingStart() != 0 || row.getPaddingEnd() != 0) {
+            row.setPaddingRelative(0, row.getPaddingTop(), 0, row.getPaddingBottom());
+        }
+        ViewGroup.LayoutParams rowLp = row.getLayoutParams();
+        if (rowLp != null && rowLp.width != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            headerActionSizes.putIfAbsent(row, rowLp instanceof android.widget.LinearLayout.LayoutParams llp
+                ? new android.widget.LinearLayout.LayoutParams(llp)
+                : new android.widget.LinearLayout.LayoutParams(rowLp.width, rowLp.height));
+            rowLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            row.setLayoutParams(rowLp);
+        }
         compactActionRow(row);
-        if (drawer == null || drawer.getParent() != row || drawer.getWidth() == 0 || row.isLayoutRequested()) return;
-        // Measure both edges in the moving header's coordinate space.
+        if (row.isLayoutRequested()) return;
+
+        // Locate leftmost and rightmost visible action buttons (call, video, recording list, drawer)
+        int firstActionLeft = Integer.MAX_VALUE;
+        int lastActionRight = Integer.MIN_VALUE;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE || child.getWidth() <= 0 || child instanceof android.widget.Space) continue;
+            child.getLocationInWindow(location);
+            if (location[0] < firstActionLeft) firstActionLeft = location[0];
+            if (location[0] + child.getWidth() > lastActionRight) lastActionRight = location[0] + child.getWidth();
+        }
+        if (drawer != null && drawer.getVisibility() == View.VISIBLE && drawer.getWidth() > 0) {
+            drawer.getLocationInWindow(location);
+            if (location[0] + drawer.getWidth() > lastActionRight) lastActionRight = location[0] + drawer.getWidth();
+            if (location[0] < firstActionLeft) firstActionLeft = location[0];
+        }
+        if (lastActionRight == Integer.MIN_VALUE) return;
+
+        // Pack all action icons flush against the right edge of the chat header
         header.getLocationInWindow(location);
-        int rightEdge = location[0] + header.getWidth() - dp(4);
-        drawer.getLocationInWindow(location);
-        float offset = row.getTranslationX() + rightEdge - location[0] - drawer.getWidth();
+        int rightEdge = location[0] + header.getWidth() - dp(3);
+        float shiftDelta = rightEdge - lastActionRight;
+        float offset = row.getTranslationX() + shiftDelta;
         if (Math.abs(row.getTranslationX() - offset) >= 1f) {
             headerActionOffsets.putIfAbsent(row, row.getTranslationX());
             row.setTranslationX(offset);
+            firstActionLeft += Math.round(shiftDelta);
+        }
+
+        // Expand title container and inner title/subtitle TextViews to claim all freed width
+        View titleContainer = find(header, "title_container");
+        if (titleContainer != null && titleContainer.getLayoutParams() != null && firstActionLeft < Integer.MAX_VALUE) {
+            titleContainer.getLocationInWindow(location);
+            int avail = firstActionLeft - dp(6) - location[0];
+            ViewGroup.LayoutParams tlp = titleContainer.getLayoutParams();
+            if (avail > dp(60) && Math.abs(titleContainer.getWidth() - avail) > dp(2) && tlp.width != avail) {
+                headerActionSizes.putIfAbsent(titleContainer,
+                    new android.widget.LinearLayout.LayoutParams(tlp.width, tlp.height));
+                tlp.width = avail;
+                titleContainer.setLayoutParams(tlp);
+            }
+            unlockTitleTextWidth(titleContainer, avail);
+        }
+    }
+
+    private static void unlockTitleTextWidth(View view, int maxWidth) {
+        if (view instanceof android.widget.TextView tv) {
+            if (maxWidth > 0 && tv.getMaxWidth() < maxWidth) tv.setMaxWidth(Integer.MAX_VALUE);
+        } else if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                unlockTitleTextWidth(group.getChildAt(i), maxWidth);
+            }
         }
     }
 
@@ -1426,21 +1524,37 @@ final class FoldChrome {
 
     private void compactActionRow(android.widget.LinearLayout row) {
         if (row.getOrientation() != android.widget.LinearLayout.HORIZONTAL) return;
+        row.setMinimumWidth(0);
         for (int i = 0; i < row.getChildCount(); i++) {
             View action = row.getChildAt(i);
             if (action.getVisibility() != View.VISIBLE
                     || !(action.getLayoutParams() instanceof android.widget.LinearLayout.LayoutParams)) continue;
             android.widget.LinearLayout.LayoutParams params =
                 (android.widget.LinearLayout.LayoutParams) action.getLayoutParams();
-            int width = dp(32);
+            action.setMinimumWidth(0);
+            int width = dp(30);
             if (action instanceof android.widget.LinearLayout) {
                 compactActionRow((android.widget.LinearLayout) action);
                 width = ViewGroup.LayoutParams.WRAP_CONTENT;
             } else if (action instanceof android.widget.Space) {
                 width = 0;
             } else if (!action.isClickable() && !(action instanceof android.widget.ImageView)
+                    && !(action instanceof ViewGroup)
                     && !action.getClass().getSimpleName().equals("ChatViewActionBarButton")) {
                 continue;
+            } else {
+                if (action.getPaddingStart() > dp(2) || action.getPaddingEnd() > dp(2)) {
+                    action.setPaddingRelative(dp(2), action.getPaddingTop(), dp(2), action.getPaddingBottom());
+                }
+                if (action instanceof ViewGroup vg) {
+                    for (int c = 0; c < vg.getChildCount(); c++) {
+                        View inner = vg.getChildAt(c);
+                        inner.setMinimumWidth(0);
+                        if (inner.getPaddingStart() > dp(2) || inner.getPaddingEnd() > dp(2)) {
+                            inner.setPaddingRelative(dp(2), inner.getPaddingTop(), dp(2), inner.getPaddingBottom());
+                        }
+                    }
+                }
             }
             if (params.width == width && params.weight == 0f
                     && params.getMarginStart() == 0 && params.getMarginEnd() == 0) continue;
@@ -1590,6 +1704,7 @@ final class FoldChrome {
         }
 
         @Override public void draw(Canvas canvas) {
+            if (ZenLiquidGlass.isActive(source.getContext())) return;
             boolean dark = ZaloUi.isDarkMode(source.getContext());
             tint.setColor(dark ? darkColor : lightColor);
             tint.setAlpha(alpha);

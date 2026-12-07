@@ -47,6 +47,7 @@ val sendPhotoAsFilePatch = bytecodePatch(
     description = "Thêm tùy chọn gửi ảnh dưới dạng tệp gốc.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

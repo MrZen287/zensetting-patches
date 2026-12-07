@@ -252,6 +252,7 @@ val openLinksExternallyPatch = bytecodePatch(
     description = "Mở liên kết trong trình duyệt của thiết bị.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

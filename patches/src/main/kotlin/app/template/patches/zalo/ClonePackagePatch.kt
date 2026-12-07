@@ -142,6 +142,7 @@ val clonePackagePatch = bytecodePatch(
     description = "Đổi tên gói để cài song song với Zalo hiện có.",
     default = false,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(cloneCompatibility)
     dependsOn(nativeSignaturePatch, clonePackageResources)
     clonePackageOption()

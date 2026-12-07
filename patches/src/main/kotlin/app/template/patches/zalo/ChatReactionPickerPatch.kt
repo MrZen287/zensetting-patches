@@ -49,6 +49,7 @@ val chatReactionPickerPatch = bytecodePatch(
     description = "Mở rộng lựa chọn cảm xúc cho tin nhắn.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

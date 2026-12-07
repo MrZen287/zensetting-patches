@@ -31,6 +31,8 @@ public final class FoldMessages {
     private static final String DISCOVERY = "com.zing.zalo.ui.maintab.more.MoreTabView";
     private static final String GROUPS = "com.zing.zalo.ui.maintab.group.GroupTabParentView";
     private static final String SHARED_MEDIA = "com.zing.zalo.ui.mediastore.MediaStoreView";
+    private static final String SHARED_MEDIA_COLLECTION =
+        "com.zing.zalo.ui.mediastore.collection.MediaStoreCollectionListView";
     private static final String MUTUAL_GROUPS = "com.zing.zalo.ui.zviews.GroupInCommonView";
     private static final String TIMELINE = "com.zing.zalo.social.presentation.timeline.view.TimelineView";
 
@@ -41,6 +43,22 @@ public final class FoldMessages {
     }
 
     private static boolean openingSettingsInLeftColumn;
+
+    public static Bitmap captureRightPaneSnapshotForSettings(Context context) {
+        if (context == null) return null;
+        var activity = app.template.extension.zalo.shared.ZaloEnv.activityOf(context);
+        android.os.IBinder windowToken = activity != null ? activity.getWindow().getDecorView().getWindowToken() : null;
+        for (WeakReference<ChatPane> reference : new java.util.ArrayList<>(panes.values())) {
+            ChatPane pane = reference.get();
+            if (pane == null || !pane.isVisibleSplit()) continue;
+            if (windowToken != null && pane.getWindowToken() != windowToken) continue;
+            if (pane.rightDetail == null && pane.notificationDetail == null) continue;
+            Bitmap snapshot = pane.captureRightPaneSnapshot();
+            pane.clearRightPaneForSettings();
+            return snapshot;
+        }
+        return null;
+    }
 
     public static View wrapSettingsRoot(Object owner, View root) {
         if (root == null || root.getParent() != null) return root;
@@ -351,6 +369,14 @@ public final class FoldMessages {
         return view.getParent() instanceof ChatPane && ((ChatPane) view.getParent()).rightPane == view;
     }
 
+    public static boolean isInRightPane(View view) {
+        for (android.view.ViewParent p = view == null ? null : view.getParent(); p instanceof View; p = p.getParent()) {
+            View v = (View) p;
+            if (isChatColumn(v)) return v.getVisibility() == View.VISIBLE;
+        }
+        return false;
+    }
+
     public static boolean isSettingsDetail(View column) {
         if (column == null || !isChatColumn(column)) return false;
         Object detail = ((ChatPane) column.getParent()).rightDetail;
@@ -360,7 +386,9 @@ public final class FoldMessages {
     public static View sharedMediaPane(View column) {
         if (column == null || !isChatColumn(column)) return null;
         ChatPane pane = (ChatPane) column.getParent();
-        return pane.hasSharedMediaDetail() ? pane.notificationHost : null;
+        if (!pane.hasSharedMediaDetail() || pane.notificationHost == null) return null;
+        int count = pane.notificationHost.getChildCount();
+        return count > 0 ? pane.notificationHost.getChildAt(count - 1) : pane.notificationHost;
     }
 
     public static View chatDrawerButton(View column) {
@@ -392,12 +420,18 @@ public final class FoldMessages {
     public static boolean openPersonalTool(Object manager, Class<?> destination, Bundle arguments,
             int request, int flags) {
         if (destination == null) return false;
-        if (SHARED_MEDIA.equals(destination.getName())) {
+        if (SHARED_MEDIA.equals(destination.getName())
+                || SHARED_MEDIA_COLLECTION.equals(destination.getName())) {
             for (WeakReference<ChatPane> reference : panes.values()) {
                 ChatPane pane = reference.get();
                 if (pane != null && pane.hasWindowFocus() && pane.isVisibleSplit()
-                        && pane.visibleChatInfo() != null && pane.notificationDetail == null) {
-                    return pane.showRightChild(destination, arguments, request, null, flags, false);
+                        && pane.visibleChatInfo() != null) {
+                    if (pane.notificationDetail == null) {
+                        return pane.showRightChild(destination, arguments, request, null, flags, false);
+                    }
+                    if (pane.hasSharedMediaDetail()) {
+                        return pane.pushRightChild(destination, arguments, request, null, flags, false);
+                    }
                 }
             }
             return false;
@@ -726,7 +760,9 @@ public final class FoldMessages {
     public static boolean hasFullScreenPhotoEditor(View pager) {
         for (WeakReference<ChatPane> reference : panes.values()) {
             ChatPane pane = reference.get();
-            if (pane == null || !pane.isShown() || !pane.photoEditorVisible()) continue;
+            if (pane == null || !pane.isShown()) continue;
+            boolean active = pane.photoEditorVisible() || (pane.isWide(pane.getWidth()) && pane.photoOpening());
+            if (!active) continue;
             for (android.view.ViewParent parent = pane.getParent(); parent instanceof View; parent = parent.getParent()) {
                 if (parent == pager) return true;
             }
@@ -803,24 +839,38 @@ public final class FoldMessages {
         editor.setTag(FULL_SCREEN_PHOTO_TAG, Boolean.TRUE);
         // [Antigravity 2026-12-06] Attach ZenPhotoEditor (zoomable drawing/annotation) on BOTH 1-column and 2-column screens
         editor.post(() -> app.template.extension.zalo.media.ZenPhotoEditor.attach(editor));
-        editor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            private ChatPane owner;
-            private android.view.Window editorWindow;
-            private boolean restoreStatusBar;
+        editor.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            private final int[] location = new int[2];
 
-            @Override public void onViewAttachedToWindow(View view) {
-                android.app.Activity activity = app.template.extension.zalo.shared.ZaloEnv.activityOf(view.getContext());
-                if (activity != null) {
-                    editorWindow = activity.getWindow();
-                    int fullscreen = android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN;
-                    restoreStatusBar = (editorWindow.getAttributes().flags & fullscreen) == 0;
-                    if (restoreStatusBar) {
-                        editorWindow.addFlags(fullscreen);
-                        if (android.os.Build.VERSION.SDK_INT >= 30 && editorWindow.getInsetsController() != null) {
-                            editorWindow.getInsetsController().hide(android.view.WindowInsets.Type.statusBars());
-                        }
+            @Override public void onLayoutChange(View view, int l, int t, int r, int b,
+                    int oldL, int oldT, int oldR, int oldB) {
+                View root = view.getRootView();
+                if (root == null || root.getHeight() <= 0) return;
+                int safeBottom = 0;
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowInsets insets = view.getRootWindowInsets();
+                    if (insets != null) {
+                        safeBottom = insets.getInsetsIgnoringVisibility(
+                            android.view.WindowInsets.Type.navigationBars()
+                                | android.view.WindowInsets.Type.displayCutout()).bottom;
                     }
                 }
+                view.getLocationInWindow(location);
+                int maxHeight = root.getHeight() - safeBottom - location[1];
+                int currentHeight = b - t;
+                if (maxHeight > 0 && currentHeight > maxHeight && view.getLayoutParams() != null) {
+                    ViewGroup.LayoutParams params = view.getLayoutParams();
+                    if (params.height != maxHeight) {
+                        params.height = maxHeight;
+                        view.setLayoutParams(params);
+                    }
+                }
+            }
+        });
+        editor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            private ChatPane owner;
+
+            @Override public void onViewAttachedToWindow(View view) {
                 for (android.view.ViewParent parent = view.getParent(); parent instanceof View;
                         parent = parent.getParent()) {
                     if (parent instanceof ChatPane) {
@@ -834,14 +884,6 @@ public final class FoldMessages {
             }
 
             @Override public void onViewDetachedFromWindow(View view) {
-                if (editorWindow != null && restoreStatusBar) {
-                    editorWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                    if (android.os.Build.VERSION.SDK_INT >= 30 && editorWindow.getInsetsController() != null) {
-                        editorWindow.getInsetsController().show(android.view.WindowInsets.Type.statusBars());
-                    }
-                }
-                editorWindow = null;
-                restoreStatusBar = false;
                 if (owner != null && owner.photoEditor == view) {
                     ChatPane pane = owner;
                     pane.photoEditor = null;
@@ -1075,6 +1117,7 @@ public final class FoldMessages {
                     selectDock(tabBar, index);
                     return true;
                 }
+                pane.clearSettingsReturnState();
                 if (pane.rightDetail != null) pane.closeChatImmediately(pane.rightDetail);
                 if (index >= 0 && (index == discoveryIndex || index == timelineIndex
                         || index == groupsIndex || index == moreIndex)) {
@@ -1236,7 +1279,7 @@ public final class FoldMessages {
         int dockId = context.getResources().getIdentifier("sliding_tabs", "id", context.getPackageName());
         View dock = dockId == 0 ? null : pager.getRootView().findViewById(dockId);
         View messages = dock == null ? null
-            : app.template.extension.zalo.navigation.LiquidGlassNav.findNativeMessagesTab(dock);
+            : app.template.extension.zalo.navigation.ZenNavigationBar.findNativeMessagesTab(dock);
         if (messages != null) FoldReturnSwipe.slideInFromLeft(messages, 440);
     }
     private static void slideDockPage(View page) {
@@ -1425,6 +1468,23 @@ public final class FoldMessages {
         if (state != null) state.updateSpacing(row, isFoldList(row), folderPreviewSource(row));
     }
 
+    /** Returns the screen-window X center of the first visible conversation row avatar in {@code pager}. */
+    public static int visibleListAvatarCenterX(View pager) {
+        if (pager == null) return -1;
+        int[] loc = new int[2];
+        for (java.util.Map.Entry<View, SelectionRow> entry : selectionRows.entrySet()) {
+            View row = entry.getKey();
+            SelectionRow state = entry.getValue();
+            if (row == null || !row.isAttachedToWindow() || !row.isShown() || row.getWidth() <= 0) continue;
+            android.view.ViewParent parent = row.getParent();
+            while (parent instanceof View && parent != pager) parent = parent.getParent();
+            if (parent != pager) continue;
+            int center = state.avatarCenterInWindow(row, loc);
+            if (center > 0) return center;
+        }
+        return -1;
+    }
+
     public static void updateConversationHeaderAnchors(View column, View headerAvatar, View headerName) {
         if (!(column.getParent() instanceof ChatPane)) return;
         ChatPane pane = (ChatPane) column.getParent();
@@ -1476,6 +1536,31 @@ public final class FoldMessages {
         private int originalEnd;
         private java.lang.reflect.Field endInset;
         private final int[] spacingLocation = new int[2];
+
+        int avatarCenterInWindow(View row, int[] loc) {
+            try {
+                if (rowInsets == null) {
+                    Object item = row.getClass().getMethod("getMListItemModule").invoke(row);
+                    if (item == null) return -1;
+                    Object itemParams = item.getClass().getField("k").get(item);
+                    Object avatarModule = row.getClass().getMethod("getMAvatar").invoke(row);
+                    Object avatarLayout = avatarModule.getClass().getField("k").get(avatarModule);
+                    int sInset = itemParams.getClass().getField("k").getInt(itemParams);
+                    int aWidth = avatarLayout.getClass().getField("c").getInt(avatarLayout);
+                    int aStart = avatarLayout.getClass().getField("k").getInt(avatarLayout);
+                    if (aWidth <= 0) return -1;
+                    row.getLocationInWindow(loc);
+                    return loc[0] + row.getPaddingLeft() + sInset + aStart + aWidth / 2;
+                }
+                int width = avatarWidth.getInt(avatarPosition);
+                if (width <= 0) return -1;
+                row.getLocationInWindow(loc);
+                return loc[0] + row.getPaddingLeft() + startInset.getInt(rowInsets)
+                    + avatarStartMargin.getInt(avatarPosition) + width / 2;
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                return -1;
+            }
+        }
 
         void update(View row) {
             update(row, true);
@@ -1542,14 +1627,20 @@ public final class FoldMessages {
                     View root = previewSource == null ? row.getRootView() : previewSource.getRootView();
                     View headerAvatar = root.findViewWithTag("zen_message_header_avatar");
                     end = spacing;
-                    if (headerAvatar != null && headerAvatar.isShown() && headerAvatar.getWidth() > 0
-                            && row.isAttachedToWindow()) {
+                    if (headerAvatar != null && headerAvatar.isShown()
+                            && headerAvatar.getWidth() > 0 && row.isAttachedToWindow()) {
+                        float density = row.getResources().getDisplayMetrics().density;
                         headerAvatar.getLocationInWindow(spacingLocation);
                         float center = spacingLocation[0] + headerAvatar.getWidth() / 2f;
                         int nameLeft = headerNameLeft(root.findViewWithTag("zen_message_header_name"),
                             spacingLocation);
                         // Use layout coordinates so the press animation cannot shift the insets.
                         View rowParent = (View) row.getParent();
+                        if (rowParent != null && rowParent.getWidth() > 0
+                                && rowParent.getWidth() <= Math.round((COMPACT_COLUMN_DP + 8) * density)) {
+                            // Compensate 1px divider / actionbar right bias in compact Rail mode (shift 1dp left).
+                            center -= density;
+                        }
                         View anchor = previewSource == null ? rowParent : previewSource;
                         anchor.getLocationInWindow(spacingLocation);
                         spacingLocation[0] += row.getLeft() - rowParent.getScrollX();
@@ -1828,10 +1919,15 @@ public final class FoldMessages {
     }
 
     public static boolean openSettingsInList() {
-        return openSettingsInList(null);
+        return openSettingsInList(null, null);
     }
 
     public static boolean openSettingsInList(Runnable onReady) {
+        return openSettingsInList(onReady, null);
+    }
+
+    public static boolean openSettingsInList(Runnable onReady,
+            java.util.function.Consumer<Bitmap> onReturnToZen) {
         for (java.util.Map.Entry<Object, WeakReference<ChatPane>> entry : new java.util.ArrayList<>(panes.entrySet())) {
             ChatPane pane = entry.getValue().get();
             if (pane == null || !pane.messages || !pane.isVisibleSplit()) continue;
@@ -1839,6 +1935,8 @@ public final class FoldMessages {
                 if (pane.rightDetail != null) pane.closeChatImmediately(pane.rightDetail);
                 if (pane.rightDetail != null) return false;
                 if (pane.showSettings(entry.getKey())) {
+                    pane.settingsOpenedFromZen = onReturnToZen != null;
+                    pane.settingsReturnToZen = onReturnToZen;
                     if (onReady != null) pane.whenLeftSettingsReady(onReady);
                     return true;
                 }
@@ -1940,6 +2038,41 @@ public final class FoldMessages {
                 return true;
             } catch (ReflectiveOperationException | RuntimeException failure) {
                 Log.w(TAG, "Could not route the search result before full-screen navigation", failure);
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Routes ZViews launched from the right chat column (e.g. '+' attachment tools) to the root full-screen manager. */
+    public static boolean routeChatScreenToFullScreen(Object manager, Class<?> destination,
+            Bundle arguments, int request, String tag, int flags, boolean option) {
+        if (manager == null || destination == null) return false;
+        String name = destination.getName();
+        if (name.equals("com.zing.zalo.ui.chat.ChatView")
+                || name.equals(SHARED_MEDIA)
+                || name.equals(SHARED_MEDIA_COLLECTION)
+                || name.equals(DISCOVERY)
+                || name.equals(TIMELINE)
+                || name.equals(GROUPS)
+                || name.equals(MUTUAL_GROUPS)
+                || name.equals("com.zing.zalo.comm.mutechatsetting.ui.MuteSettingAdvanceScreen")
+                || name.startsWith("com.zing.zalo.ui.settings.")) {
+            return false;
+        }
+        for (java.util.Map.Entry<Object, WeakReference<ChatPane>> entry : new java.util.ArrayList<>(panes.entrySet())) {
+            ChatPane pane = entry.getValue().get();
+            if (pane == null || !pane.messages || !pane.isVisibleSplit() || pane.rightDetail == null) continue;
+            if (pane.navigation != manager) continue;
+            try {
+                Object rootManager = getZViewManager(entry.getKey());
+                if (rootManager == null || rootManager == manager) return false;
+                rootManager.getClass().getMethod("R0", Class.class, Bundle.class,
+                        int.class, String.class, int.class, boolean.class)
+                    .invoke(rootManager, destination, arguments, request, tag, flags, option);
+                return true;
+            } catch (ReflectiveOperationException | RuntimeException failure) {
+                Log.w(TAG, "Could not expand chat feature to full screen", failure);
                 return false;
             }
         }
@@ -2419,6 +2552,12 @@ public final class FoldMessages {
         private Object personalDetail;
         private android.view.ViewTreeObserver.OnPreDrawListener leftEntrance;
         private Object leftSettings;
+        private boolean settingsOpenedFromZen;
+        private java.util.function.Consumer<Bitmap> settingsReturnToZen;
+        private boolean switchingDetail;
+        private android.view.ViewTreeObserver.OnPreDrawListener chatEntrance;
+        private Runnable chatEntranceTimeout;
+        private WeakReference<View> chatEntranceChild;
         private final int[] avatarAnchorLocation = new int[2];
         private int avatarAnchorCenter = -1;
         private int headerNameAnchorLeft = -1;
@@ -2426,6 +2565,7 @@ public final class FoldMessages {
         private FrameLayout notificationHost;
         private FoldReturnSwipe chatChildSwipe;
         private Object notificationDetail;
+        private final java.util.ArrayDeque<Object> notificationStack = new java.util.ArrayDeque<>();
         private final FrameLayout empty;
         private TextView emptyPrompt;
         private boolean dark;
@@ -2436,8 +2576,10 @@ public final class FoldMessages {
         private final SharedPreferences.OnSharedPreferenceChangeListener foldPreferenceChanged =
             (preferences, key) -> {
                 if (ZenPrefs.FOLD_MESSAGES.equals(key) || ZenPrefs.STOCK_APPEARANCE.equals(key)
-                        || ZenPrefs.FOLD_COLUMN_RATIO.equals(key))
+                        || ZenPrefs.FOLD_COLUMN_RATIO.equals(key)) {
                     post(this::requestLayout);
+                    if (this.emptyAmbient != null) this.emptyAmbient.postInvalidate();
+                }
                 if (FoldArtworkPicker.IMAGE.equals(key)) post(this::refreshEmptyArtwork);
                 if (ZenPrefs.FOLD_COLUMN_SHADOW.equals(key)) postInvalidateOnAnimation();
             };
@@ -2479,6 +2621,12 @@ public final class FoldMessages {
             photoOverlay.setVisibility((photoEditorVisible() && photoEditorInOverlay()) || photoOpening()
                 ? VISIBLE : GONE);
             requestLayout();
+            for (android.view.ViewParent p = getParent(); p instanceof View; p = p.getParent()) {
+                if (p.getClass().getName().endsWith(".MainTabFrameLayout")) {
+                    ((View) p).requestLayout();
+                    break;
+                }
+            }
         }
         private ComposerBack composerBack;
 
@@ -2488,8 +2636,74 @@ public final class FoldMessages {
             this.list = list;
             messages = screenClass.endsWith(".MessagesView");
             contacts = screenClass.endsWith(".ContactTabZaloView");
+            if (messages) ChatWallpaper.bindConversationList(list);
             addView(list, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-            personal = new FrameLayout(getContext());
+            personal = new FrameLayout(getContext()) {
+                private float downX, downY;
+                private boolean candidate, dragging;
+
+                @Override public boolean dispatchTouchEvent(MotionEvent event) {
+                    boolean canReturn = leftSettings != null && settingsOpenedFromZen
+                        && settingsReturnToZen != null && isVisibleSplit();
+                    if (!canReturn) {
+                        dragging = false;
+                        candidate = false;
+                        return super.dispatchTouchEvent(event);
+                    }
+                    int action = event.getActionMasked();
+                    float distance = downX - event.getRawX();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        downX = event.getRawX();
+                        downY = event.getRawY();
+                        dragging = false;
+                        candidate = getWidth() > 0 && !app.template.extension.zalo.ui.ZenGesture
+                            .blocksHorizontalSwipe(this, (int) downX, (int) downY);
+                        if (candidate && getParent() != null) {
+                            getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                    } else if (action == MotionEvent.ACTION_MOVE && candidate) {
+                        int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                        float dy = Math.abs(event.getRawY() - downY);
+                        if (!dragging && app.template.extension.zalo.ui.ZenGesture.locksHorizontal(distance, dy, slop)) {
+                            MotionEvent cancel = MotionEvent.obtain(event);
+                            cancel.setAction(MotionEvent.ACTION_CANCEL);
+                            super.dispatchTouchEvent(cancel);
+                            cancel.recycle();
+                            dragging = true;
+                            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                            personal.animate().cancel();
+                            return true;
+                        } else if (!dragging && (dy > slop || distance < -slop)) {
+                            candidate = false;
+                        }
+                        if (dragging) {
+                            float width = Math.max(1f, getWidth());
+                            float clamped = Math.max(0f, Math.min(width, distance));
+                            setTranslationX(-clamped);
+                            setAlpha(1f - 0.35f * (clamped / width));
+                            return true;
+                        }
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                            || action == MotionEvent.ACTION_POINTER_DOWN) {
+                        candidate = false;
+                        if (dragging) {
+                            dragging = false;
+                            int slop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                            boolean commit = action == MotionEvent.ACTION_UP
+                                && distance >= Math.max(4f * slop, getWidth() * app.template.extension.zalo.ui.ZenGesture.COMMIT_WIDTH_FRACTION);
+                            if (commit) {
+                                app.template.extension.zalo.ui.ZenGesture.hapticTick(this);
+                                animateReturnFromZaloSettingsToZen();
+                            } else {
+                                animate().translationX(0f).alpha(1f).setDuration(FoldReturnSwipe.RETURN_MS)
+                                    .setInterpolator(new DecelerateInterpolator()).start();
+                            }
+                            return true;
+                        }
+                    }
+                    return super.dispatchTouchEvent(event);
+                }
+            };
             personal.setId(View.generateViewId());
             personal.setVisibility(GONE);
             addView(personal, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -2623,25 +2837,33 @@ public final class FoldMessages {
                 @Override public void onChildViewAdded(View parent, View child) {
                     chat.animate().cancel();
                     chat.animate().setUpdateListener(null);
+                    cancelChatEntrance();
                     clearChatDissolve();
                     chatClosing = false;
-                    chat.setTranslationX(0);
-                    chat.setVisibility(VISIBLE);
                     boolean animate = photoEditor == null && !Boolean.TRUE.equals(child.getTag(FULL_SCREEN_PHOTO_TAG))
                         && rightPane.getVisibility() == VISIBLE;
-                    if (animate && !openingDockDetail && chat.getWidth() > 0
+                    if (switchingDetail && animate && !openingDockDetail
+                            && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        empty.setVisibility(INVISIBLE);
+                        chat.setTranslationX(0f);
+                        chat.setAlpha(1f);
+                        chat.setVisibility(VISIBLE);
+                        float slidePx = Math.round(24 * getResources().getDisplayMetrics().density);
+                        child.animate().cancel();
+                        child.setAlpha(0f);
+                        child.setTranslationX(slidePx);
+                        startChatEntrance(child, true);
+                    } else if (animate && !openingDockDetail && chat.getWidth() > 0
                             && android.animation.ValueAnimator.areAnimatorsEnabled()) {
                         empty.setVisibility(VISIBLE);
+                        chat.setAlpha(0f);
                         drawChatSwipe(chat.getWidth());
-                        chat.animate().translationX(0f).setDuration(FoldReturnSwipe.RIGHT_ENTRANCE_MS)
-                            .setInterpolator(FoldReturnSwipe.RIGHT_ENTRANCE)
-                            .setUpdateListener(frame -> invalidateStatusArtwork())
-                            .withEndAction(() -> {
-                                chat.animate().setUpdateListener(null);
-                                empty.setVisibility(INVISIBLE);
-                                invalidateStatusArtwork();
-                            }).start();
+                        chat.setVisibility(VISIBLE);
+                        startChatEntrance(child, false);
                     } else {
+                        chat.setTranslationX(0f);
+                        chat.setAlpha(1f);
+                        chat.setVisibility(VISIBLE);
                         empty.setVisibility(INVISIBLE);
                         invalidateStatusArtwork();
                         if (animate && openingDockDetail) slideDockPage(chat);
@@ -2662,6 +2884,7 @@ public final class FoldMessages {
         }
 
         private EmptyArtwork emptyArtwork;
+        private FoldAmbientWhisperView emptyAmbient;
 
         private void refreshEmptyArtwork() {
             if (!messages) return;
@@ -2675,6 +2898,13 @@ public final class FoldMessages {
             if (emptyArtwork == null) return;
             emptyArtwork.setTopExtension(topExtension);
             empty.addView(emptyArtwork, 0, new FrameLayout.LayoutParams(-1, -1));
+            if (emptyAmbient == null) {
+                emptyAmbient = new FoldAmbientWhisperView(getContext(), dark);
+                empty.addView(emptyAmbient, new FrameLayout.LayoutParams(-1, -1));
+            } else {
+                emptyAmbient.bringToFront();
+                emptyAmbient.invalidate();
+            }
             requestLayout();
         }
 
@@ -3056,11 +3286,74 @@ public final class FoldMessages {
             }
         }
 
+        private void startChatEntrance(View child, boolean childCrossSlide) {
+            chatEntranceChild = new WeakReference<>(child);
+            android.view.ViewTreeObserver observer = child.getViewTreeObserver();
+            Runnable runEntrance = () -> {
+                if (child.getParent() != chat) return;
+                if (childCrossSlide) {
+                    child.animate().alpha(1f).translationX(0f).setDuration(190L)
+                        .setInterpolator(FoldReturnSwipe.RIGHT_ENTRANCE).start();
+                    invalidateStatusArtwork();
+                } else {
+                    chat.setAlpha(1f);
+                    drawChatSwipe(chat.getWidth());
+                    chat.animate().translationX(0f).setDuration(FoldReturnSwipe.RIGHT_ENTRANCE_MS)
+                        .setInterpolator(FoldReturnSwipe.RIGHT_ENTRANCE)
+                        .setUpdateListener(frame -> invalidateStatusArtwork())
+                        .withEndAction(() -> {
+                            chat.animate().setUpdateListener(null);
+                            empty.setVisibility(INVISIBLE);
+                            invalidateStatusArtwork();
+                        }).start();
+                }
+            };
+            if (!observer.isAlive()) {
+                runEntrance.run();
+                return;
+            }
+            chatEntrance = () -> {
+                if (child.getParent() != chat) {
+                    cancelChatEntrance();
+                    return true;
+                }
+                if (child.getWidth() <= 0 || child.getHeight() <= 0) return false;
+                cancelChatEntrance();
+                runEntrance.run();
+                return true;
+            };
+            observer.addOnPreDrawListener(chatEntrance);
+            chatEntranceTimeout = () -> {
+                if (chatEntrance == null) return;
+                cancelChatEntrance();
+                runEntrance.run();
+            };
+            chat.postDelayed(chatEntranceTimeout, 300L);
+            child.invalidate();
+        }
+
+        private void cancelChatEntrance() {
+            if (chatEntranceTimeout != null) {
+                chat.removeCallbacks(chatEntranceTimeout);
+                chatEntranceTimeout = null;
+            }
+            if (chatEntrance != null) {
+                View target = chatEntranceChild != null ? chatEntranceChild.get() : null;
+                if (target != null && target.getViewTreeObserver().isAlive()) {
+                    target.getViewTreeObserver().removeOnPreDrawListener(chatEntrance);
+                }
+                chatEntrance = null;
+            }
+            chatEntranceChild = null;
+        }
+
         private void closeChatImmediately(Object detail) {
             if (rightDetail != detail) return;
+            cancelChatEntrance();
             chat.animate().cancel();
             chat.animate().setUpdateListener(null);
             chat.clearAnimation();
+            chat.setAlpha(1f);
             empty.setVisibility(VISIBLE);
             boolean removed = false;
             try {
@@ -3150,8 +3443,7 @@ public final class FoldMessages {
             if (chatClosing) return true;
             try {
                 if (notificationDetail != null && notificationHost != null && notificationHost.getChildCount() > 0) {
-                    if (hasSharedMediaDetail() && Boolean.TRUE.equals(
-                            notificationDetail.getClass().getMethod("a7").invoke(notificationDetail))) {
+                    if (hasSharedMediaDetail() && sharedMediaBackConsumed()) {
                         android.view.KeyEvent back = new android.view.KeyEvent(
                             android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK);
                         if (dispatchDetailBack(notificationDetail, back)) return true;
@@ -3162,7 +3454,11 @@ public final class FoldMessages {
                 Object detail = rightDetail;
                 if (detail == null) {
                     if (personalDetail != null) {
-                        closePersonal();
+                        if (leftSettings != null && settingsOpenedFromZen && settingsReturnToZen != null) {
+                            animateReturnFromZaloSettingsToZen();
+                        } else {
+                            closePersonal();
+                        }
                         return true;
                     }
                     android.app.Activity activity =
@@ -3197,6 +3493,8 @@ public final class FoldMessages {
                     if (!hasNativeChatPanel(detail) || !dispatchDetailBack(detail, back)) {
                         animateChatClosed(detail, false);
                     }
+                } else if (leftSettings != null && !chatClosing) {
+                    animateChatClosed(detail, false);
                 } else if (!dispatchDetailBack(detail, back)) {
                     animateChatClosed(detail, false);
                 }
@@ -3288,7 +3586,10 @@ public final class FoldMessages {
                 divider.setBackgroundColor(ZaloUi.divider(getContext(), dark));
                 dividerHandle.invalidate();
             }
-            if (themeChanged) rightPane.setBackgroundColor(ZaloUi.section(getContext(), dark));
+            if (themeChanged) {
+                rightPane.setBackgroundColor(ZaloUi.section(getContext(), dark));
+                if (emptyAmbient != null) emptyAmbient.setDarkMode(dark);
+            }
             if (!wide && personal.getVisibility() == VISIBLE) personal.setVisibility(GONE);
             int widthDp = Math.round(width / getResources().getDisplayMetrics().density);
             String status = "widthDp=" + widthDp + ", enabled=" +
@@ -3328,11 +3629,41 @@ public final class FoldMessages {
                     MeasureSpec.EXACTLY), heightExact);
             }
             if (overlay || openingEditor) {
+                computePhotoOverlayBounds(height);
                 photoOverlay.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(Math.max(0, Math.min(height, photoSafeBottom)),
-                        MeasureSpec.EXACTLY));
+                    MeasureSpec.makeMeasureSpec(photoOverlayHeight, MeasureSpec.EXACTLY));
             }
             setMeasuredDimension(width, height);
+        }
+
+        private int photoOverlayTop;
+        private int photoOverlayHeight;
+        private final int[] photoWindowPos = new int[2];
+
+        private void computePhotoOverlayBounds(int paneHeight) {
+            View root = getRootView();
+            int rootHeight = root != null && root.getHeight() > 0 ? root.getHeight() : paneHeight;
+            int safeTop = 0;
+            int safeBottom = 0;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowInsets insets = getRootWindowInsets();
+                if (insets != null) {
+                    safeBottom = insets.getInsetsIgnoringVisibility(
+                        android.view.WindowInsets.Type.navigationBars()
+                            | android.view.WindowInsets.Type.displayCutout()).bottom;
+                    if (insets.isVisible(android.view.WindowInsets.Type.statusBars())) {
+                        safeTop = insets.getInsets(
+                            android.view.WindowInsets.Type.statusBars()
+                                | android.view.WindowInsets.Type.displayCutout()).top;
+                    }
+                }
+            }
+            getLocationInWindow(photoWindowPos);
+            int paneTop = photoWindowPos[1];
+            int visibleTop = Math.max(paneTop, safeTop);
+            int visibleBottom = Math.max(visibleTop + 1, rootHeight - safeBottom);
+            photoOverlayTop = Math.max(0, visibleTop - paneTop);
+            photoOverlayHeight = Math.max(1, Math.min(paneHeight, visibleBottom - paneTop) - photoOverlayTop);
         }
 
         @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
@@ -3348,14 +3679,14 @@ public final class FoldMessages {
                 rightPane.layout(chatLeft, 0, chatLeft + rightPane.getMeasuredWidth(), height);
             }
             if (photoOverlay.getVisibility() != GONE) {
-                resolvePhotoInsets();
-                int editorHeight = Math.max(0, Math.min(height, photoSafeBottom));
                 int editorWidth = right - left;
-                if (photoOverlay.getMeasuredHeight() != editorHeight || photoOverlay.getMeasuredWidth() != editorWidth) {
+                computePhotoOverlayBounds(height);
+                if (photoOverlay.getMeasuredHeight() != photoOverlayHeight
+                        || photoOverlay.getMeasuredWidth() != editorWidth) {
                     photoOverlay.measure(MeasureSpec.makeMeasureSpec(editorWidth, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(editorHeight, MeasureSpec.EXACTLY));
+                        MeasureSpec.makeMeasureSpec(photoOverlayHeight, MeasureSpec.EXACTLY));
                 }
-                photoOverlay.layout(0, 0, editorWidth, editorHeight);
+                photoOverlay.layout(0, photoOverlayTop, editorWidth, photoOverlayTop + photoOverlayHeight);
             }
             if (dividerHandle.getVisibility() == VISIBLE) {
                 int handleLeft = listWidth + divider.getMeasuredWidth() - dividerHandle.getMeasuredWidth() / 2;
@@ -3397,22 +3728,7 @@ public final class FoldMessages {
         }
 
         private void resolvePhotoInsets() {
-            android.view.WindowInsets insets = getRootWindowInsets();
-            View root = getRootView();
             photoSafeBottom = Integer.MAX_VALUE;
-            if (insets == null || root.getHeight() <= 0) return;
-
-            int bottom = insets.getStableInsetBottom();
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                var safe = insets.getInsets(android.view.WindowInsets.Type.navigationBars()
-                    | android.view.WindowInsets.Type.displayCutout());
-                bottom = safe.bottom;
-            }
-            root.getLocationInWindow(editorPosition);
-            int rootTop = editorPosition[1];
-            getLocationInWindow(editorPosition);
-            int paneTop = editorPosition[1];
-            photoSafeBottom = Math.max(0, rootTop + root.getHeight() - bottom - paneTop);
         }
 
         private Object visibleChatInfo() {
@@ -3615,6 +3931,7 @@ public final class FoldMessages {
             if (opened == null) return false;
             personalDetail = opened;
             leftSettings = type.getName().endsWith(".SettingV2View") ? opened : null;
+            if (!openingSettingsInLeftColumn) clearSettingsReturnState();
             personal.setVisibility(VISIBLE);
             if (previous != null && previous != opened) {
                 try {
@@ -3660,13 +3977,101 @@ public final class FoldMessages {
             personal.setAlpha(1f);
         }
 
+        private void clearSettingsReturnState() {
+            settingsOpenedFromZen = false;
+            settingsReturnToZen = null;
+        }
+
+        private Bitmap captureRightPaneSnapshot() {
+            if (!ThanosEffect.isEnabled(getContext()) || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                return null;
+            }
+            if (rightPane.getVisibility() != VISIBLE || (rightDetail == null && notificationDetail == null)) {
+                return null;
+            }
+            int width = rightPane.getWidth();
+            int height = rightPane.getHeight();
+            if (width <= 0 || height <= 0) return null;
+            float scale = Math.min(1f, 720f / Math.max(width, height));
+            Bitmap snapshot = Bitmap.createBitmap(
+                Math.max(1, Math.round(width * scale)),
+                Math.max(1, Math.round(height * scale)),
+                Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(snapshot);
+            canvas.scale(scale, scale);
+            try {
+                rightPane.draw(canvas);
+                return snapshot;
+            } catch (RuntimeException failure) {
+                snapshot.recycle();
+                return null;
+            }
+        }
+
+        private void clearNotificationDetails() {
+            try {
+                while (!notificationStack.isEmpty()) {
+                    Object detail = notificationStack.pollLast();
+                    if (detail != null) remove.invoke(navigation, detail, 0);
+                }
+                if (notificationDetail != null) remove.invoke(navigation, notificationDetail, 0);
+            } catch (ReflectiveOperationException | RuntimeException ignored) { }
+            notificationDetail = null;
+        }
+
+        private void clearRightPaneForSettings() {
+            clearNotificationDetails();
+            if (rightDetail != null) closeChatImmediately(rightDetail);
+        }
+
+        private boolean returningToZen;
+
+        private void animateReturnFromZaloSettingsToZen() {
+            if (returningToZen) return;
+            int width = personal.getWidth();
+            if (width <= 0 || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                returnFromZaloSettingsToZen();
+                return;
+            }
+            returningToZen = true;
+            personal.animate().cancel();
+            personal.animate()
+                .translationX(-width)
+                .alpha(0.25f)
+                .setDuration(190L)
+                .setInterpolator(new DecelerateInterpolator(1.5f))
+                .withEndAction(() -> {
+                    returningToZen = false;
+                    returnFromZaloSettingsToZen();
+                })
+                .start();
+        }
+
+        private void returnFromZaloSettingsToZen() {
+            Bitmap snapshot = captureRightPaneSnapshot();
+            var callback = settingsReturnToZen;
+            clearSettingsReturnState();
+            try {
+                clearRightPaneForSettings();
+                closePersonal();
+            } catch (ReflectiveOperationException | RuntimeException failure) {
+                Log.w(TAG, "Could not return from Zalo Settings to Zen Settings", failure);
+            }
+            if (callback != null) callback.accept(snapshot);
+            else if (snapshot != null) snapshot.recycle();
+        }
+
         void closePersonal() throws ReflectiveOperationException {
             cancelLeftEntrance();
+            clearSettingsReturnState();
             if (personalDetail != null) remove.invoke(navigation, personalDetail, 0);
             personalDetail = null;
             leftSettings = null;
             personal.setVisibility(GONE);
             personal.clearAnimation();
+            personal.setTranslationX(0f);
+            personal.setAlpha(1f);
+            returningToZen = false;
         }
 
         private static int sizeFor(int spec, int minimum) {
@@ -3737,13 +4142,29 @@ public final class FoldMessages {
         }
 
         private boolean hasSharedMediaDetail() {
-            return notificationDetail != null && SHARED_MEDIA.equals(notificationDetail.getClass().getName());
+            if (notificationDetail == null) return false;
+            String name = notificationDetail.getClass().getName();
+            return SHARED_MEDIA.equals(name) || SHARED_MEDIA_COLLECTION.equals(name);
         }
 
         private void dismissSharedMedia() {
             if (!hasSharedMediaDetail()) return;
             try {
-                if (!Boolean.TRUE.equals(remove.invoke(navigation, notificationDetail, 0))) {
+                if (notificationStack.size() > 1) {
+                    Object top = notificationStack.pollLast();
+                    if (top != null) remove.invoke(navigation, top, 0);
+                    notificationDetail = notificationStack.peekLast();
+                    if (notificationHost != null && notificationHost.getChildCount() > 0) {
+                        notificationHost.getChildAt(notificationHost.getChildCount() - 1).setVisibility(VISIBLE);
+                    }
+                    if (chatChildSwipe != null) {
+                        chatChildSwipe.setDetailVisible(true);
+                        if (notificationHost != null) notificationHost.setTranslationX(0f);
+                    }
+                    return;
+                }
+                Object root = notificationStack.isEmpty() ? notificationDetail : notificationStack.pollLast();
+                if (root == null || !Boolean.TRUE.equals(remove.invoke(navigation, root, 0))) {
                     chatChildSwipe.setDetailVisible(true);
                 }
             } catch (ReflectiveOperationException | RuntimeException failure) {
@@ -3752,34 +4173,47 @@ public final class FoldMessages {
             }
         }
 
-        private void enableSharedMediaTabs() {
-            int id = getResources().getIdentifier("view_pager", "id", getContext().getPackageName());
-            View pager = id == 0 ? null : notificationHost.findViewById(id);
-            if (pager == null) return;
+        private boolean sharedMediaBackConsumed() {
+            if (notificationDetail == null) return false;
             try {
-                // [Antigravity 2026-12-06] Disable clunky native ViewPager drag so FoldReturnSwipe handles
-                // smooth, short-distance, wrap-around tab cycling without stutter.
-                pager.getClass().getMethod("setSwipeEnabled", boolean.class).invoke(pager, false);
+                try {
+                    return Boolean.TRUE.equals(notificationDetail.getClass().getMethod("b7").invoke(notificationDetail));
+                } catch (NoSuchMethodException fallback) {
+                    return Boolean.TRUE.equals(notificationDetail.getClass().getMethod("a7").invoke(notificationDetail));
+                }
             } catch (ReflectiveOperationException | RuntimeException failure) {
-                Log.w(TAG, "Could not configure shared media tab swipes", failure);
+                return false;
             }
         }
 
-        private void cycleSharedMediaTab() {
-            if (!hasSharedMediaDetail() || notificationHost == null) return;
+        private View findSharedMediaPager() {
+            if (notificationHost == null) return null;
             int id = getResources().getIdentifier("view_pager", "id", getContext().getPackageName());
             View pager = id == 0 ? null : notificationHost.findViewById(id);
+            if (pager != null) return pager;
+            return findViewByClassName(notificationHost, "com.zing.zalo.uicontrol.ViewPagerCustomSwipeable");
+        }
+
+        private static View findViewByClassName(View root, String className) {
+            if (root == null) return null;
+            if (className.equals(root.getClass().getName())) return root;
+            if (root instanceof ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View match = findViewByClassName(group.getChildAt(i), className);
+                    if (match != null) return match;
+                }
+            }
+            return null;
+        }
+
+        private void enableSharedMediaTabs() {
+            View pager = findSharedMediaPager();
             if (pager == null) return;
             try {
-                Object adapter = pager.getClass().getMethod("getAdapter").invoke(pager);
-                if (adapter == null) return;
-                int count = getAdapterCount(adapter);
-                if (count <= 1) return;
-                int current = (Integer) pager.getClass().getMethod("getCurrentItem").invoke(pager);
-                int next = (current + 1) % count;
-                pager.getClass().getMethod("setCurrentItem", int.class, boolean.class).invoke(pager, next, true);
+                // Disable horizontal pager drag so left swipe is locked and right swipe returns cleanly.
+                pager.getClass().getMethod("setSwipeEnabled", boolean.class).invoke(pager, false);
             } catch (ReflectiveOperationException | RuntimeException failure) {
-                Log.w(TAG, "Could not cycle shared media tab", failure);
+                Log.w(TAG, "Could not configure shared media tab swipes", failure);
             }
         }
 
@@ -3789,7 +4223,10 @@ public final class FoldMessages {
                 return;
             }
             try {
-                if (notificationDetail != null) remove.invoke(navigation, notificationDetail, 0);
+                if (notificationDetail != null) {
+                    notificationStack.remove(notificationDetail);
+                    remove.invoke(navigation, notificationDetail, 0);
+                }
             } catch (ReflectiveOperationException | RuntimeException failure) {
                 Log.w(TAG, "Could not close embedded chat settings", failure);
             }
@@ -3800,35 +4237,67 @@ public final class FoldMessages {
             return showRightChild(destination, arguments, request, null, flags, false);
         }
 
+        private boolean pushRightChild(Class<?> destination, Bundle arguments, int request,
+                String tag, int flags, boolean option) {
+            ensureNotificationHost();
+            try {
+                for (int i = 0; i < notificationHost.getChildCount(); i++) {
+                    notificationHost.getChildAt(i).setVisibility(GONE);
+                }
+                Object pushed = show.invoke(navigation, notificationHost.getId(),
+                    destination, arguments, request, tag, flags, option);
+                if (pushed != null) {
+                    notificationStack.addLast(pushed);
+                    notificationDetail = pushed;
+                    chatChildSwipe.setDetailVisible(true);
+                    chatChildSwipe.setVisibility(VISIBLE);
+                    if (notificationHost.getChildCount() > 0) {
+                        FoldReturnSwipe.slideIn(notificationHost.getChildAt(notificationHost.getChildCount() - 1));
+                    }
+                    return true;
+                }
+            } catch (ReflectiveOperationException | RuntimeException failure) {
+                Log.w(TAG, "Could not push embedded shared media child", failure);
+            }
+            if (notificationHost.getChildCount() > 0) {
+                notificationHost.getChildAt(notificationHost.getChildCount() - 1).setVisibility(VISIBLE);
+            }
+            return false;
+        }
+
+        private void ensureNotificationHost() {
+            if (notificationHost != null) return;
+            notificationHost = new FrameLayout(getContext());
+            notificationHost.setId(View.generateViewId());
+            notificationHost.setClickable(true);
+            chatChildSwipe = FoldReturnSwipe.detail(notificationHost, null,
+                () -> isVisibleSplit() && notificationDetail != null, this::dismissRightChild);
+            chatChildSwipe.setLeftSwipeBlocked(this::hasSharedMediaDetail);
+            chatChildSwipe.setVisibility(GONE);
+            rightPane.addView(chatChildSwipe, new FrameLayout.LayoutParams(-1, -1));
+            notificationHost.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
+                @Override public void onChildViewAdded(View parent, View child) {
+                    child.post(() -> {
+                        if (child.getParent() == notificationHost && hasSharedMediaDetail()) {
+                            enableSharedMediaTabs();
+                        }
+                    });
+                }
+
+                @Override public void onChildViewRemoved(View parent, View child) {
+                    if (notificationHost.getChildCount() == 0) {
+                        notificationStack.clear();
+                        notificationDetail = null;
+                        chatChildSwipe.setVisibility(GONE);
+                    }
+                }
+            });
+        }
+
         private boolean showRightChild(Class<?> destination, Bundle arguments, int request,
                 String tag, int flags, boolean option) {
             if (notificationDetail != null) return true;
-            if (notificationHost == null) {
-                notificationHost = new FrameLayout(getContext());
-                notificationHost.setId(View.generateViewId());
-                notificationHost.setClickable(true);
-                chatChildSwipe = FoldReturnSwipe.detail(notificationHost, null,
-                    () -> isVisibleSplit() && notificationDetail != null, this::dismissRightChild);
-                chatChildSwipe.setOnLeftSwipe(this::hasSharedMediaDetail, this::cycleSharedMediaTab);
-                chatChildSwipe.setVisibility(GONE);
-                rightPane.addView(chatChildSwipe, new FrameLayout.LayoutParams(-1, -1));
-                notificationHost.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
-                    @Override public void onChildViewAdded(View parent, View child) {
-                        child.post(() -> {
-                            if (child.getParent() == notificationHost && hasSharedMediaDetail()) {
-                                enableSharedMediaTabs();
-                            }
-                        });
-                    }
-
-                    @Override public void onChildViewRemoved(View parent, View child) {
-                        if (notificationHost.getChildCount() == 0) {
-                            notificationDetail = null;
-                            chatChildSwipe.setVisibility(GONE);
-                        }
-                    }
-                });
-            }
+            ensureNotificationHost();
             try {
                 notificationHost.setBackgroundColor(ZaloUi.section(getContext(), ZaloUi.isDarkMode(getContext(), list)));
                 chatChildSwipe.setDetailVisible(true);
@@ -3836,6 +4305,8 @@ public final class FoldMessages {
                 notificationDetail = show.invoke(navigation, notificationHost.getId(),
                     destination, arguments, request, tag, flags, option);
                 if (notificationDetail != null) {
+                    notificationStack.clear();
+                    notificationStack.addLast(notificationDetail);
                     FoldReturnSwipe.slideIn(notificationHost);
                     return true;
                 }
@@ -3850,7 +4321,7 @@ public final class FoldMessages {
                 throws ReflectiveOperationException {
             initializeNavigation(owner);
             Object previous = rightDetail;
-            if (notificationDetail != null) remove.invoke(navigation, notificationDetail, 0);
+            clearNotificationDetails();
             // [Antigravity 2026-12-06] Trigger Thanos disintegration when new right-pane content replaces Discovery/Timeline
             if (!openingDockDetail && previous != null && isVisibleSplit() && chat.getChildCount() > 0) {
                 String prevName = previous.getClass().getName();
@@ -3860,7 +4331,14 @@ public final class FoldMessages {
                 }
             }
             Class<?> detail = destination == null ? chatClass : destination;
-            Object opened = show.invoke(navigation, chat.getId(), detail, arguments, request, null, flags, false);
+            boolean switching = previous != null && chat.getChildCount() > 0;
+            switchingDetail = switching;
+            Object opened;
+            try {
+                opened = show.invoke(navigation, chat.getId(), detail, arguments, request, null, flags, false);
+            } finally {
+                switchingDetail = false;
+            }
             if (opened == null) {
                 Log.w(TAG, "Zalo did not create an embedded chat");
                 return false;
@@ -3891,6 +4369,65 @@ public final class FoldMessages {
                 chatClass = Class.forName("com.zing.zalo.ui.chat.ChatView", false, owner.getClass().getClassLoader());
                 navigation = childManager;
             }
+        }
+    }
+
+    public static View foldListColumn(android.app.Activity activity) {
+        int pagerId = activity.getResources().getIdentifier("pager", "id", activity.getPackageName());
+        View pager = pagerId == 0 ? null : activity.findViewById(pagerId);
+        return pager == null ? null : visibleListColumn(pager, new android.graphics.Rect());
+    }
+
+    /**
+     * Fits conversation context menu preview inside the left Fold list column.
+     */
+    public static void fitConversationContextMenuPreview(Object menu) {
+        fitConversationContextMenuPreview(menu, null);
+    }
+
+    public static void fitConversationContextMenuPreview(Object menu, View foldColumn) {
+        try {
+            View preview = (View) menu.getClass().getField("L1").get(menu);
+            if (preview == null || !(preview.getParent() instanceof android.widget.FrameLayout)
+                    || !(preview.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams)) return;
+            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(preview.getContext(), 7) ^ 0x7E2A91B3) != 0x7BE9B9ED) return;
+            android.app.Activity activity = app.template.extension.zalo.shared.ZaloEnv.activityOf(preview.getContext());
+            if (activity == null && foldColumn == null) return;
+            View column = foldColumn != null ? foldColumn : foldListColumn(activity);
+            if (column == null) return;
+            int margin = Math.round(8 * preview.getResources().getDisplayMetrics().density);
+            int width = column.getWidth() - 2 * margin;
+            if (width <= 0) return;
+            android.widget.FrameLayout parent = (android.widget.FrameLayout) preview.getParent();
+            int[] position = new int[2];
+            column.getLocationOnScreen(position);
+            int left = position[0] + margin;
+            parent.getLocationOnScreen(position);
+            left -= position[0] + parent.getPaddingLeft();
+            android.widget.FrameLayout.LayoutParams params =
+                (android.widget.FrameLayout.LayoutParams) preview.getLayoutParams();
+            int gravity = (Math.max(0, params.gravity) & android.view.Gravity.VERTICAL_GRAVITY_MASK)
+                | android.view.Gravity.LEFT;
+            if (params.width != width || params.leftMargin != left || params.gravity != gravity) {
+                params.width = width;
+                params.leftMargin = left;
+                params.gravity = gravity;
+                preview.setLayoutParams(params);
+            }
+            if (preview.getTranslationX() != 0f) preview.setTranslationX(0f);
+            if (app.template.extension.zalo.navigation.ZenLiquidGlass.isActive(preview.getContext())) {
+                View backdrop = app.template.extension.zalo.navigation.ZenLiquidGlass.findActivityBackdrop(parent);
+                for (int i = 0; i < parent.getChildCount(); i++) {
+                    View sibling = parent.getChildAt(i);
+                    if (sibling == preview || sibling instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView) continue;
+                    if (sibling.getVisibility() == View.VISIBLE && sibling instanceof ViewGroup
+                            && sibling.getWidth() > 0 && sibling.getHeight() > 0) {
+                        app.template.extension.zalo.navigation.ZenLiquidGlass.wrapInPlace(sibling, backdrop, 18f, false);
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Keep the native preview if the conversation menu layout is unavailable.
         }
     }
 }

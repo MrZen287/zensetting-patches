@@ -28,7 +28,6 @@ import app.template.extension.zalo.navigation.DialogDock;
 import app.template.extension.zalo.messages.FoldReturnSwipe;
 import app.template.extension.zalo.settings.ZenPrefs;
 import app.template.extension.zalo.navigation.HeaderAvatarGif;
-import app.template.extension.zalo.navigation.liquidglass.LiquidGlassView;
 import app.template.extension.zalo.messages.ChatWallpaper;
 import app.template.extension.zalo.messages.FoldMessages;
 import java.io.IOException;
@@ -1567,42 +1566,21 @@ public final class RecordingLibrary {
 
     private static final class RecordingHeader extends android.widget.FrameLayout {
         private final View controls;
-        private final LiquidGlassView glass;
         private final int color;
 
         RecordingHeader(View controls, int color) {
             super(controls.getContext());
             this.controls = controls;
             this.color = color;
-            glass = new LiquidGlassView(getContext());
-            glass.setCornerRadius(0f);
-            glass.setBlurOnly(true);
-            glass.setPressEffect(false);
-            glass.setBlurRadius(dp(getContext(), 3));
-            glass.setSampleNearestSourceEdge(true);
-            glass.setBackdropBaseColor(color);
-            glass.setTints((color & 0x00FFFFFF) | 0xE6000000, color, 0);
-            glass.setVisibility(GONE);
-            glass.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            addView(glass, new LayoutParams(-1, -1));
+            controls.setBackgroundColor(color);
             addView(controls, new LayoutParams(-1, -1));
         }
 
-        @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
-            int checkpoint = canvas.save();
-            canvas.clipRect(0, 0, getWidth(), getHeight());
-            super.dispatchDraw(canvas);
-            canvas.restoreToCount(checkpoint);
-        }
-
         void follow(View source) {
-            glass.setBackdropSource(source);
-            source.setOnScrollChangeListener((view, x, y, oldX, oldY) -> glass.invalidate());
         }
 
         void setFrosted(boolean enabled) {
-            controls.setBackgroundColor(enabled ? android.graphics.Color.TRANSPARENT : color);
-            glass.setVisibility(enabled ? VISIBLE : GONE);
+            controls.setBackgroundColor(color);
         }
     }
 

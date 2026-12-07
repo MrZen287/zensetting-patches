@@ -18,12 +18,7 @@ private data class MessageAdsMatch(
     val nextIndex: Int,
 )
 
-@Suppress("unused")
-val hideMessageAdsPatch = bytecodePatch(
-    name = "Ẩn quảng cáo trong Tin nhắn",
-    description = "Ẩn vị trí quảng cáo trong danh sách hội thoại.",
-    default = true,
-) {
+internal val hideMessageAdsPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

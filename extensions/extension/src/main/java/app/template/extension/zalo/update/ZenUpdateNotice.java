@@ -76,7 +76,7 @@ public final class ZenUpdateNotice {
         final class Check implements View.OnAttachStateChangeListener {
             private boolean checking;
             private boolean verified;
-            private String update;
+            private ZenReleaseCheck.Release update;
             private ObjectAnimator rocking;
 
             void applyAttention(boolean active) {
@@ -112,9 +112,9 @@ public final class ZenUpdateNotice {
                     if (!bell.isAttachedToWindow()) return;
                     verified = success;
                     if (!verified && release == null) return;
-                    update = release != null ? release.version() : null;
+                    update = release;
                     applyAttention(update != null);
-                    bell.setContentDescription(update == null ? label : label + " · Zen " + update);
+                    bell.setContentDescription(update == null ? label : label + " · Zen " + update.version());
                 });
             }
 
@@ -126,9 +126,7 @@ public final class ZenUpdateNotice {
 
             void open() {
                 if (update != null) {
-                    Uri page = Uri.parse("https://github.com/" + REPOSITORY + "/releases/tag/v" + update);
-                    try { context.startActivity(new Intent(Intent.ACTION_VIEW, page)); }
-                    catch (android.content.ActivityNotFoundException ignored) {}
+                    ZenUpdatePanel.showUpdateDialog(context, dark, vietnamese, update);
                     return;
                 }
                 String message;

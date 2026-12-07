@@ -50,26 +50,19 @@ public class ThanosHapticAndLandingTest {
     }
 
     @Test
-    public void smoothDropIsMonotonicToTouchdownAndCushionsCleanlyToZero() {
+    public void smoothDropIsMonotonicToRestWithoutBounce() {
         float distance = 120f;
         float density = 3f;
         assertEquals(-distance, ThanosEffect.computeLandingOffset(0f, distance, density), 0.001f);
         assertEquals(0f, ThanosEffect.computeLandingOffset(1f, distance, density), 0.001f);
 
         float prev = -distance;
-        for (int step = 1; step <= 55; step++) {
+        for (int step = 1; step <= 99; step++) {
             float progress = step / 100f;
             float offset = ThanosEffect.computeLandingOffset(progress, distance, density);
-            assertTrue("Drop must move monotonically toward rest", offset >= prev && offset <= 0f);
+            assertTrue("Drop must move monotonically toward rest without overshoot",
+                offset >= prev && offset <= 0f);
             prev = offset;
-        }
-
-        assertEquals(0f, ThanosEffect.computeLandingOffset(0.56f, distance, density), 0.01f);
-
-        for (int step = 57; step <= 99; step++) {
-            float progress = step / 100f;
-            float cushion = ThanosEffect.computeLandingOffset(progress, distance, density);
-            assertTrue("Cushion yield must stay soft (0..4.5dp)", cushion >= 0f && cushion <= 4.5f * density + 0.01f);
         }
     }
 }

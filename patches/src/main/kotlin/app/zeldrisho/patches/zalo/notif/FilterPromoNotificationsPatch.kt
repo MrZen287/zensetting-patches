@@ -27,12 +27,7 @@ import app.zeldrisho.patches.shared.Constants.COMPATIBILITY_ZALO
  * ACTIVITY_UPDATES, phone-number friend suggestions via ALERT) still show;
  * the server can also introduce new push types at any time.
  */
-@Suppress("unused")
-val filterZaloPromoNotificationsPatch = bytecodePatch(
-    name = "Lọc thông báo khuyến mãi",
-    description = "Ẩn các thông báo quảng bá được nhận diện.",
-    default = true,
-) {
+internal val filterZaloPromoNotificationsPatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO)
 
     execute {

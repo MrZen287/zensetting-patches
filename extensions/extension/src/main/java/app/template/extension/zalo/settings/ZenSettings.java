@@ -69,6 +69,10 @@ public final class ZenSettings {
         ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_DISCOVERY);
     }
 
+    public static void attachNavigationBar(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_NAVIGATION_BAR);
+    }
+
     public static void attachLiquidGlassNav(View root, View anchor) {
         ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_LIQUID_GLASS_NAV);
     }

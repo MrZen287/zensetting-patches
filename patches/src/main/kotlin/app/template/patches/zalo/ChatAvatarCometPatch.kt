@@ -16,6 +16,7 @@ val chatAvatarCometPatch = bytecodePatch(
     description = "Thêm viền ánh sáng chuyển động và tùy chọn màu.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

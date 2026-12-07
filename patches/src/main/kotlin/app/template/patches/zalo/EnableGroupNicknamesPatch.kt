@@ -24,6 +24,7 @@ val enableGroupNicknamesPatch = bytecodePatch(
     description = "Mở khóa tính năng đặt và hiển thị biệt danh thành viên trong nhóm chat.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

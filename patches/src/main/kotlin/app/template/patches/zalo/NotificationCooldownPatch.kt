@@ -29,6 +29,7 @@ val notificationCooldownPatch = bytecodePatch(
     description = "Tắt chuông và rung lặp lại khi một hội thoại hoặc nhóm dội nhiều tin liên tiếp trong khoảng thời gian tùy chỉnh ở Cài đặt Zen. Cuộc gọi đến không bao giờ bị tắt tiếng.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

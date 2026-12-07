@@ -43,26 +43,13 @@ public final class DialogDock extends FrameLayout {
         int nativeHeight = dock.getHeight();
         if (nativeHeight <= 0 && dock.getLayoutParams() != null) nativeHeight = dock.getLayoutParams().height;
         if (nativeHeight <= 0) nativeHeight = Math.round(52 * getResources().getDisplayMetrics().density);
-        content = LiquidGlassNav.createDialogDockSurface(activity, dock);
+        content = ZenNavigationBar.createDialogDockSurface(activity, dock);
         FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, -1);
-        if (content instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView) {
-            float density = getResources().getDisplayMetrics().density;
-            placement.bottomMargin = Math.round(LiquidGlassNav.FLOATING_DOCK_BOTTOM_DP * density);
-            placement.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        }
-        setMinimumHeight(nativeHeight + placement.bottomMargin);
+        setMinimumHeight(nativeHeight);
         addView(content, placement);
     }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        if (content instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView
-                && MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) {
-            int available = MeasureSpec.getSize(widthMeasureSpec);
-            int margin = Math.round(16 * getResources().getDisplayMetrics().density);
-            content.getLayoutParams().width = available > margin * 2
-                ? Math.min(Math.round(available * LiquidGlassNav.FLOATING_DOCK_WIDTH_RATIO), available - margin * 2)
-                : Math.round(available * LiquidGlassNav.FLOATING_DOCK_WIDTH_RATIO);
-        }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 

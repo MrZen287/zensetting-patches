@@ -244,6 +244,7 @@ val callRecordingPatch = bytecodePatch(
     description = "Ghi âm cuộc gọi 1–1 và cuộc gọi nhóm (thoại & video MP4). Hỗ trợ tùy chỉnh định dạng âm thanh (AAC/Opus, bitrate), chất lượng và codec video (H.264/H.265), ghi tự động hoặc thủ công.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

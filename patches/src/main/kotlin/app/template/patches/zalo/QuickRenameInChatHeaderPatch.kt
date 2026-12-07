@@ -34,6 +34,7 @@ val quickRenameInChatHeaderPatch = bytecodePatch(
     description = "Nhấn giữ tên người nhận ở thanh tiêu đề chat 1-1 để mở nhanh bảng đổi tên gợi nhớ.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

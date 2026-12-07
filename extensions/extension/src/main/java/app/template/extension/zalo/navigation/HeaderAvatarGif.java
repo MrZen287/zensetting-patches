@@ -28,9 +28,34 @@ import java.nio.file.StandardCopyOption;
 /** Local avatar override for the Messages header. */
 public final class HeaderAvatarGif extends Fragment {
     private static final String TAG = "zen_header_gif_picker";
+    private static final String PREF_USER_CHOSE_STOCK = "zen_header_avatar_gif_stock";
     private static final int PICK_GIF = 1;
     private static final int MAX_BYTES = 4 * 1024 * 1024;
     private static final int MAX_EDGE = 2048;
+
+    private static void ensureDefaultPreset(Context context) {
+        if (Build.VERSION.SDK_INT < 28 || context == null) return;
+        boolean useGif = app.template.extension.zalo.settings.ZenPrefs.bool(context,
+            app.template.extension.zalo.settings.ZenPrefs.MESSAGES_AVATAR_GIF, true);
+        if (!useGif) return;
+        if (app.template.extension.zalo.settings.ZenPrefs.bool(context, PREF_USER_CHOSE_STOCK, false)) return;
+        File target = gifFile(context);
+        if (target.exists() && target.length() > 0) return;
+        File temporary = null;
+        try {
+            File parent = target.getParentFile();
+            if (parent != null && !parent.exists()) parent.mkdirs();
+            temporary = File.createTempFile("zen-avatar-default-", ".gif", parent);
+            try (FileOutputStream out = new FileOutputStream(temporary)) {
+                HeaderAvatarPreset.writeTo(out);
+            }
+            Files.move(temporary.toPath(), target.toPath(),
+                StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException ignored) {
+        } finally {
+            if (temporary != null) temporary.delete();
+        }
+    }
 
     private static File gifFile(Context context) {
         return new File(context.getNoBackupFilesDir(), "zen-header-avatar.gif");
@@ -91,6 +116,8 @@ public final class HeaderAvatarGif extends Fragment {
                 temporary = File.createTempFile("zen-avatar-", ".gif", target.getParentFile());
                 try (FileOutputStream out = new FileOutputStream(temporary)) {
                     HeaderAvatarPreset.writeTo(out);
+                app.template.extension.zalo.settings.ZenPrefs.of(context).edit()
+                    .putBoolean(PREF_USER_CHOSE_STOCK, false).apply();
                 }
                 decode(temporary, 160);
                 Files.move(temporary.toPath(), target.toPath(),
@@ -102,6 +129,8 @@ public final class HeaderAvatarGif extends Fragment {
                 if (temporary != null) temporary.delete();
             }
         } else {
+            app.template.extension.zalo.settings.ZenPrefs.of(context).edit()
+                .putBoolean(PREF_USER_CHOSE_STOCK, true).apply();
             File file = gifFile(context);
             if (file.exists() && !file.delete()) {
                 Toast.makeText(context, "Chưa xóa được avatar GIF", Toast.LENGTH_SHORT).show();
@@ -135,6 +164,8 @@ public final class HeaderAvatarGif extends Fragment {
                 try (InputStream in = activity.getContentResolver().openInputStream(data.getData());
                      FileOutputStream out = new FileOutputStream(temporary)) {
                     if (in == null) throw new IOException("Missing GIF");
+                app.template.extension.zalo.settings.ZenPrefs.of(activity).edit()
+                    .putBoolean(PREF_USER_CHOSE_STOCK, false).apply();
                     byte[] buffer = new byte[8192];
                     int total = 0;
                     for (int count; (count = in.read(buffer)) != -1;) {
@@ -229,6 +260,7 @@ public final class HeaderAvatarGif extends Fragment {
 
         void refresh() {
             if (Build.VERSION.SDK_INT < 28) return;
+            ensureDefaultPreset(getContext());
             File file = gifFile(getContext());
             boolean useGif = app.template.extension.zalo.settings.ZenPrefs.bool(getContext(),
                 app.template.extension.zalo.settings.ZenPrefs.MESSAGES_AVATAR_GIF, true);

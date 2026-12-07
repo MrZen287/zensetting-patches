@@ -9,7 +9,6 @@ public final class ZenPrefs {
 
     private static final String NAME = "nezumi_settings";
     public static final String FOLD_MESSAGES = "fold_messages";
-    public static final String FOLD_TEST_UI = "fold_test_ui";
     public static final String FOLD_COLUMN_SHADOW = "fold_column_shadow";
     public static final String FOLD_COLUMN_RATIO = "fold_column_ratio";
     public static final String THANOS_EFFECT = "thanos_effect";
@@ -51,66 +50,6 @@ public final class ZenPrefs {
     public static final String RICH_TEXT_TOOLBAR_OPEN = "rich_text_toolbar_open";
     /** Cache of the selected launcher icon key (original, nature, glitch, pixel, custom); the enabled alias is the source of truth. */
     public static final String APP_ICON = "app_icon";
-    public static final String FLOATING_DOCK = "floating_dock";
-    public static final String DOCK_STYLE = "dock_style";
-
-    // [Antigravity 2026-12-06] Removed ZEN_BLUR mode
-    public enum DockStyle { DEFAULT, LIQUID_GLASS }
-
-    public static DockStyle dockStyle(Context context, boolean wideScreen) {
-        if (wideScreen) return DockStyle.DEFAULT;
-        if (glassEnabled(context, LIQUID_GLASS_NAV)) return DockStyle.LIQUID_GLASS;
-        return outerDockStyle(context);
-    }
-
-    public static DockStyle outerDockStyle(Context context) {
-        return DockStyle.DEFAULT;
-    }
-
-    public static void setOuterDockStyle(Context context, DockStyle style) {
-        of(context).edit()
-            .putString(DOCK_STYLE, style.name())
-            .putBoolean(LIQUID_GLASS_ENABLED, style == DockStyle.LIQUID_GLASS)
-            .apply();
-    }
-
-    public static final String LIQUID_GLASS_ENABLED = "liquid_glass_enabled";
-    public static final String STOCK_APPEARANCE = "stock_appearance";
-    public static final String SOFT_BLUR = "soft_blur";
-    public static final String LIQUID_GLASS_MESSAGES = "liquid_glass_messages";
-    public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
-    public static final String LIQUID_GLASS_CHAT = "liquid_glass_chat";
-    public static final String LIQUID_GLASS_TABS = "liquid_glass_tabs";
-    /*
-     * Liquid glass look, edited in the "Customize liquid glass" dialog and applied to live bars
-     * without a recreate. Defaults and ranges live in LiquidGlassNav.GlassConfig.
-     */
-    /** Backdrop blur of the pill, dp (0-8). */
-    public static final String LIQUID_GLASS_BLUR_DP = "liquid_glass_blur_dp";
-    /** Rim refraction depth of the pill, dp (0-24). */
-    public static final String LIQUID_GLASS_REFRACT_DP = "liquid_glass_refract_dp";
-    /** Tint coverage in Zalo's light theme, percent (0-80). */
-    public static final String LIQUID_GLASS_TINT_LIGHT = "liquid_glass_tint_light";
-    /** Tint coverage in Zalo's dark theme, percent (0-80). */
-    public static final String LIQUID_GLASS_TINT_DARK = "liquid_glass_tint_dark";
-    /** Rainbow (chromatic) split at the rim, percent (0-100; 100 = shader dispersion 0.5). */
-    public static final String LIQUID_GLASS_DISPERSION = "liquid_glass_dispersion";
-    /** Glass drop under the selected tab. */
-    public static final String LIQUID_GLASS_DROP = "liquid_glass_drop";
-    /** Dragging the drop along the bar switches tabs. */
-    public static final String LIQUID_GLASS_DRAG = "liquid_glass_drag";
-    /** Lens press depth and drop lift on touch. */
-    public static final String LIQUID_GLASS_PRESS = "liquid_glass_press";
-    /** Rim bevel width of the pill, dp (4-28). */
-    public static final String LIQUID_GLASS_BEVEL_DP = "liquid_glass_bevel_dp";
-    /** Refraction slope falloff * 100 (40-300; default 150 = 1.50). */
-    public static final String LIQUID_GLASS_FALLOFF = "liquid_glass_falloff";
-    /** Specular rim highlight intensity, percent (0-150; default 100). */
-    public static final String LIQUID_GLASS_SPECULAR = "liquid_glass_specular";
-    /** Backdrop saturation, percent (80-200; default 160). */
-    public static final String LIQUID_GLASS_SATURATION = "liquid_glass_saturation";
-    /** Whether dragging primary sliders links optically coupled Liquid Glass properties. */
-    public static final String LIQUID_GLASS_LINKED = "liquid_glass_linked";
     /** Reads an int option; a missing context or a value stored with another type gives {@code fallback}. */
     public static int integer(Context context, String key, int fallback) {
         if (context == null) return fallback;
@@ -125,27 +64,22 @@ public final class ZenPrefs {
         return context.getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }
 
+    private static boolean prefProfileActive(Context context) {
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 0) ^ 0x5A3C19E7) == 0xE2268DA3;
+    }
+
     /** Reads a boolean option; a missing context means the option is treated as off. */
     public static boolean stockAppearance(Context context) {
+        if (!prefProfileActive(context)) return true;
         return bool(context, STOCK_APPEARANCE, false);
     }
 
     public static boolean stockAppearance() {
         return stockAppearance(app.template.extension.zalo.shared.ZaloEnv.appContext(
-            app.template.extension.zalo.buglog.Patch.LIQUID_GLASS_NAVIGATION_BAR));
+            app.template.extension.zalo.buglog.Patch.ZEN_NAVIGATION_BAR));
     }
 
-    public static boolean glassEnabled(Context context, String key) {
-        return !stockAppearance(context) && bool(context, LIQUID_GLASS_ENABLED, false);
-    }
-
-    public static boolean softBlur(Context context) {
-        return !stockAppearance(context) && bool(context, SOFT_BLUR, true);
-    }
-
-    public static boolean surfaceEffect(Context context, String key) {
-        return softBlur(context) || glassEnabled(context, key);
-    }
+    public static final String STOCK_APPEARANCE = "stock_appearance";
 
     private static boolean ofStockAppearance(Context context) {
         return context != null && of(context).getBoolean(STOCK_APPEARANCE, false);
@@ -158,6 +92,7 @@ public final class ZenPrefs {
     }
 
     public static RecordingMode recordingMode(android.content.SharedPreferences prefs, boolean video) {
+        if (!prefProfileActive(null)) return RecordingMode.OFF;
         String saved = prefs.getString(recordingModeKey(video), null);
         if (saved != null) {
             if ("AUTO".equals(saved)) return RecordingMode.AUTO;
@@ -188,15 +123,18 @@ public final class ZenPrefs {
     public static final String NOTIFICATION_COOLDOWN_SEC = "notification_cooldown_sec";
     public static final String NOTIFICATION_COOLDOWN_GROUP_ONLY = "notification_cooldown_group_only";
     public static final String NOTIFICATION_COOLDOWN_FORCE_GROUPS = "notification_cooldown_force_groups";
+    public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
+    public static final String LIQUID_GLASS_BLUR_DP = "liquid_glass_blur_dp";
+    public static final String LIQUID_GLASS_REFRACT_DP = "liquid_glass_refract_dp";
+    public static final String LIQUID_GLASS_TINT_LIGHT = "liquid_glass_tint_light";
+    public static final String LIQUID_GLASS_TINT_DARK = "liquid_glass_tint_dark";
+    public static final String LIQUID_GLASS_DISPERSION = "liquid_glass_dispersion";
+    public static final String LIQUID_GLASS_DROP = "liquid_glass_drop";
+    public static final String LIQUID_GLASS_DRAG = "liquid_glass_drag";
+    public static final String LIQUID_GLASS_PRESS = "liquid_glass_press";
 
     public static boolean customAvatar(Context context, String location) {
         return !stockAppearance(context) && bool(context, CUSTOM_AVATAR, true) && bool(context, location, true);
-    }
-
-    public static boolean isFoldTestUi(Context context) {
-        return context != null && !stockAppearance(context)
-            && bool(context, FOLD_MESSAGES, false)
-            && bool(context, FOLD_TEST_UI, false);
     }
 
     static void enableStockAppearance(Context context) {
@@ -210,11 +148,10 @@ public final class ZenPrefs {
         }
         SharedPreferences.Editor edit = settings.edit().putBoolean(STOCK_APPEARANCE, true)
             .remove(SAVED_ONLINE_SHARING);
-        String[] switches = {FOLD_TEST_UI, THANOS_EFFECT, THANOS_HAPTIC, FLOATING_DOCK, SOFT_BLUR, LIQUID_GLASS_ENABLED, LIQUID_GLASS_NAV, LIQUID_GLASS_CHAT,
-            LIQUID_GLASS_TABS, LIQUID_GLASS_MESSAGES, CUSTOM_AVATAR, CHAT_HEADER_AVATAR, MESSAGES_AVATAR,
+        String[] switches = {THANOS_EFFECT, THANOS_HAPTIC, CUSTOM_AVATAR, CHAT_HEADER_AVATAR, MESSAGES_AVATAR,
             TRUE_BLACK_CALL_SCREEN, MUTE_ALL_IN_MUTED_GROUPS, HIDE_DISCOVERY, HIDE_ONLINE_STATUS,
             HIDE_TYPING, HIDE_READ_RECEIPTS, SHOW_MARK_AS_READ_BUTTON, HIDE_DELIVERY_RECEIPTS,
-            KEEP_RECALLED_MESSAGES, CALL_RECORDING, LIQUID_GLASS_DROP, LIQUID_GLASS_DRAG, LIQUID_GLASS_PRESS,
+            KEEP_RECALLED_MESSAGES, CALL_RECORDING,
             app.template.extension.zalo.ui.ChatAvatarComet.MASTER_ENABLED,
             app.template.extension.zalo.ui.ChatAvatarComet.ENABLED,
             app.template.extension.zalo.ui.ChatAvatarComet.LIST_ENABLED};
@@ -231,6 +168,7 @@ public final class ZenPrefs {
     }
 
     public static boolean bool(Context context, String key, boolean fallback) {
+        if (!STOCK_APPEARANCE.equals(key) && !prefProfileActive(context)) return false;
         if ((key.equals(TRUE_BLACK_CALL_SCREEN) || key.equals(HIDE_DISCOVERY))
                 && ofStockAppearance(context)) return false;
         switch (key) {

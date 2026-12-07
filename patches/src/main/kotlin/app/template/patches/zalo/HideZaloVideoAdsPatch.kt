@@ -143,12 +143,7 @@ private fun MutableMethod.returnEarlyWhenHidden(index: Int, register: Int, retur
     """.trimIndent(), ExternalLabel("zen_show_video_ads", getInstruction(index)))
 }
 
-@Suppress("unused")
-val hideZaloVideoAdsPatch = bytecodePatch(
-    name = "Chặn quảng cáo Zalo Video",
-    description = "Chặn quảng cáo Zalo Video theo mặc định, không cần công tắc.",
-    default = true,
-) {
+internal val hideZaloVideoAdsPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

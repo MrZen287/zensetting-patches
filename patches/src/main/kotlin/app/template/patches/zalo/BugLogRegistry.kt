@@ -51,7 +51,7 @@ internal object PatchId {
     const val HIDE_READ_RECEIPTS = "hide-read-receipts"
     const val HIDE_TEXT_TYPING = "hide-text-typing"
     const val KEEP_RECALLED_MESSAGES = "keep-recalled-messages"
-    const val LIQUID_GLASS_NAVIGATION_BAR = "liquid-glass-navigation-bar"
+    const val ZEN_NAVIGATION_BAR = "zen-navigation-bar"
     const val MARK_AS_READ_FROM_NOTIFICATIONS = "mark-as-read-from-notifications"
     // [Antigravity 2026-12-06] Message input lines patch id
     const val MESSAGE_INPUT_LINES = "message-input-lines"
@@ -73,6 +73,7 @@ internal object PatchId {
     const val BLOCK_ZALO_TRACKING_ENDPOINTS = "block-zalo-tracking-endpoints"
     const val NOTIFICATION_COOLDOWN = "notification-cooldown"
     const val VIEW_ONLINE_STATUS_PRIVATELY = "view-online-status-privately"
+    const val LIQUID_GLASS_NAVIGATION_BAR = "liquid-glass-navigation-bar"
 }
 
 private class BugLogRegistry {

@@ -36,6 +36,7 @@ val expandMultiSelectLimitPatch = bytecodePatch(
     description = "Nâng giới hạn chọn nhiều tin nhắn lên 200 và gửi hàng loạt ảnh lên 100.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

@@ -45,6 +45,7 @@ val foldMessagesPatch = bytecodePatch(
     description = "Beta. Mở cuộc trò chuyện bên cạnh danh sách trên màn hình rộng.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",
@@ -552,8 +553,10 @@ val foldMessagesPatch = bytecodePatch(
 
         val personalAction = mutableClassDefBy("Ltei;").methods.single { it.name == "N" && it.returnType == "V" }
         val personalBody = checkNotNull(personalAction.implementation).instructions.toList()
-        check(personalBody[0].opcode == Opcode.MOVE_OBJECT_FROM16 &&
-            (personalBody[0] as TwoRegisterInstruction).registerA == 1)
+        check(personalBody.take(10).any {
+            it.opcode == Opcode.MOVE_OBJECT_FROM16 &&
+                (it as TwoRegisterInstruction).registerA == 1
+        })
         val personalPrivacy = personalBody.indices.single {
             personalBody[it].opcode == Opcode.CONST_CLASS &&
                 (personalBody[it] as? ReferenceInstruction)?.reference.toString() == privacyClass
@@ -693,19 +696,23 @@ val foldMessagesPatch = bytecodePatch(
             it.name == "g6" && it.parameterTypes == listOf("Landroid/os/Bundle;")
         }
         val dialogBody = checkNotNull(chatDialog.implementation).instructions.toList()
-        val deleteConfirmations = setOf(
-            "${chatDialogClass}->u6(Ljava/lang/Object;)Lw2h;",
-            "${chatDialogClass}->w6(Ljava/lang/Object;)Lw2h;",
-            "${chatDialogClass}->B6(Ljava/lang/Object;)Lw2h;",
-            "${chatDialogClass}->s6(Ljava/lang/Object;)Ltx;",
-            "${chatDialogClass}->t6(Ljava/lang/Object;)Ltx;",
+        val deleteAndRecallConfirmations = mapOf(
+            "${chatDialogClass}->u6(Ljava/lang/Object;)Lw2h;" to "deleteForMeImmediately",
+            "${chatDialogClass}->w6(Ljava/lang/Object;)Lw2h;" to "deleteForMeImmediately",
+            "${chatDialogClass}->B6(Ljava/lang/Object;)Lw2h;" to "deleteForMeImmediately",
+            "${chatDialogClass}->s6(Ljava/lang/Object;)Ltx;" to "deleteForMeImmediately",
+            "${chatDialogClass}->t6(Ljava/lang/Object;)Ltx;" to "deleteForMeImmediately",
+            "${chatDialogClass}->p6(Ljava/lang/Object;)Lw2h;" to "deleteForMeImmediately",
+            "${chatDialogClass}->v6(Ljava/lang/Object;)Lw2h;" to "deleteForMeImmediately",
+            "${chatDialogClass}->x6(Ljava/lang/Object;)Lw2h;" to "recallImmediately",
         )
         val confirmationCalls = dialogBody.indices.filter {
-            (dialogBody[it] as? ReferenceInstruction)?.reference.toString() in deleteConfirmations
+            (dialogBody[it] as? ReferenceInstruction)?.reference.toString() in deleteAndRecallConfirmations.keys
         }
-        check(confirmationCalls.size == deleteConfirmations.size)
+        check(confirmationCalls.size == deleteAndRecallConfirmations.size)
         for (index in confirmationCalls.asReversed()) {
             val call = dialogBody[index] as FiveRegisterInstruction
+            val handlerMethod = deleteAndRecallConfirmations.getValue((call as ReferenceInstruction).reference.toString())
             val originalNull = dialogBody[index - 2]
             check(originalNull.opcode == Opcode.CONST_4 &&
                 (originalNull as OneRegisterInstruction).registerA == 6 &&
@@ -714,7 +721,7 @@ val foldMessagesPatch = bytecodePatch(
             chatDialog.addInstructions(index, "const/4 v6, 0x0")
             val restoreDialogNull = checkNotNull(chatDialog.implementation).instructions[index]
             chatDialog.addInstructionsWithLabels(index, """
-                invoke-static {v${call.registerC}, v${call.registerD}}, Lapp/template/extension/zalo/messages/ThanosEffect;->deleteForMeImmediately(Ljava/lang/Object;Ljava/lang/Object;)Z
+                invoke-static {v${call.registerC}, v${call.registerD}}, Lapp/template/extension/zalo/messages/ThanosEffect;->$handlerMethod(Ljava/lang/Object;Ljava/lang/Object;)Z
                 move-result v6
                 if-eqz v6, :restore_dialog_null
                 const/4 v6, 0x0
@@ -729,6 +736,30 @@ val foldMessagesPatch = bytecodePatch(
         }
         deleteMessages.addInstructions(0, """
             invoke-static {p0, p1}, Lapp/template/extension/zalo/messages/ThanosEffect;->captureDeletedMessages(Ljava/lang/Object;Ljava/lang/Object;)V
+        """.trimIndent())
+
+        val deleteMultiMessages = chatPresenter.methods.single {
+            it.name == "U4" && it.parameterTypes.map(CharSequence::toString) ==
+                listOf("Ljava/util/List;", "Z")
+        }
+        deleteMultiMessages.addInstructions(0, """
+            invoke-static {p0, p1}, Lapp/template/extension/zalo/messages/ThanosEffect;->captureDeletedMessages(Ljava/lang/Object;Ljava/lang/Object;)V
+        """.trimIndent())
+
+        val recallMessage = chatPresenter.methods.single {
+            it.name == "Y7" && it.parameterTypes.map(CharSequence::toString) ==
+                listOf("Lh04;")
+        }
+        recallMessage.addInstructions(0, """
+            invoke-static {p0, p1}, Lapp/template/extension/zalo/messages/ThanosEffect;->captureRecalledMessages(Ljava/lang/Object;Ljava/lang/Object;)V
+        """.trimIndent())
+
+        val recallMultiMessages = chatPresenter.methods.single {
+            it.name == "fa" && it.parameterTypes.map(CharSequence::toString) ==
+                listOf("Ljava/util/List;")
+        }
+        recallMultiMessages.addInstructions(0, """
+            invoke-static {p0, p1}, Lapp/template/extension/zalo/messages/ThanosEffect;->captureRecalledMessages(Ljava/lang/Object;Ljava/lang/Object;)V
         """.trimIndent())
 
         val deleteSnackbar = chatPresenter.methods.single {
@@ -793,6 +824,9 @@ val foldMessagesPatch = bytecodePatch(
             if-nez v0, :fold_show_complete
             invoke-static {p1, p2, p3, p5}, $FOLD->routeSearchChat(Ljava/lang/Class;Landroid/os/Bundle;II)Z
             move-result v0
+            if-nez v0, :fold_show_complete
+            invoke-static/range {p0 .. p6}, $FOLD->routeChatScreenToFullScreen(Ljava/lang/Object;Ljava/lang/Class;Landroid/os/Bundle;ILjava/lang/String;IZ)Z
+            move-result v0
             if-eqz v0, :native_show_screen
             :fold_show_complete
             return-void
@@ -838,6 +872,17 @@ val foldMessagesPatch = bytecodePatch(
             if-eqz v0, :native_search_result
             return-void
         """.trimIndent(), ExternalLabel("native_search_result", resultBody[resultNavigation]))
+
+        val menuClass = "Lcom/zing/zalo/ui/chat/contextmenu/ConversationContextMenuView;"
+        val menuLayout = mutableClassDefBy(menuClass).methods.single {
+            it.name == "e7" && it.parameterTypes.isEmpty() && it.returnType == "V"
+        }
+        val menuLayoutBody = checkNotNull(menuLayout.implementation).instructions
+        val previewPosition = menuLayoutBody.indices.single {
+            (menuLayoutBody[it] as? ReferenceInstruction)?.reference.toString() == "${menuClass}->P6(${menuClass}Z)V"
+        }
+        menuLayout.addInstructions(previewPosition,
+            "invoke-static {p0}, $FOLD->fitConversationContextMenuPreview(Ljava/lang/Object;)V")
 
         bakeStringStub(FOLD, "installedMarker", "installed")
         attachZenSettings("attachProSetting")

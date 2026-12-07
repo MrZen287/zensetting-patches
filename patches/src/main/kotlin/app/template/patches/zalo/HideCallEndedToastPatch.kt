@@ -24,6 +24,7 @@ val hideCallEndedToastPatch = bytecodePatch(
     description = "Ẩn thông báo nhỏ khi bên kia kết thúc cuộc gọi.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

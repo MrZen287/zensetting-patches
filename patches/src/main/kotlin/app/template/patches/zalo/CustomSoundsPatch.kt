@@ -71,6 +71,7 @@ val customSoundsPatch = bytecodePatch(
     description = "Đổi âm báo tin nhắn và nhạc chuông cuộc gọi.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

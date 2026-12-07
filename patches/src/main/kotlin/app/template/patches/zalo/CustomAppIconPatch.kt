@@ -156,6 +156,7 @@ val customAppIconPatch = bytecodePatch(
     description = "Chọn biểu tượng Gốc, Thiên nhiên, Glitch, Pixel hoặc dùng ảnh của bạn. Biểu tượng màn hình mở và thông báo thay đổi theo lựa chọn.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(appIconCompatibility)
     dependsOn(nativeSignaturePatch, customAppIconResources)
     extendWith("extensions/extension.mpe")

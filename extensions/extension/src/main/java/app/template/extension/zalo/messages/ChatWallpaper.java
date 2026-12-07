@@ -27,12 +27,16 @@ public final class ChatWallpaper extends Drawable {
     private static final String PLAIN = "zen_chat_wallpaper_plain";
     private static final String PATTERN = "zen_chat_wallpaper_pattern";
     private static final String ACTIVE = "zen_wallpaper_active";
+    static final String APPLY_TO_LIST = "zen_chat_wallpaper_apply_list";
+    static final String FADE = "zen_chat_wallpaper_fade";
+    private static final int DEFAULT_FADE = 30;
     private static final String TELEGRAM = "telegram";
     private static final String CAT = "cat";
     private static final java.util.Map<String, Bitmap> masks = new java.util.HashMap<>();
     private Bitmap doodle;
     private String tileKind;
     private final View themeSource;
+    private final boolean forConversationList;
     private final Rect wallpaperViewport = new Rect();
     private final int[] viewLocation = new int[2];
     private final int[] paneLocation = new int[2];
@@ -45,7 +49,12 @@ public final class ChatWallpaper extends Drawable {
     private BitmapShader tile;
 
     ChatWallpaper(View themeSource) {
+        this(themeSource, false);
+    }
+
+    ChatWallpaper(View themeSource, boolean forConversationList) {
         this.themeSource = themeSource;
+        this.forConversationList = forConversationList;
         prefs = ZenPrefs.of(themeSource.getContext());
         syncTheme();
     }
@@ -76,6 +85,102 @@ public final class ChatWallpaper extends Drawable {
     }
 
     private static final int INSTALLED_TAG = 0x7e0f0334;
+    private static final int LIST_INSTALLED_TAG = 0x7e0f0335;
+
+    /** Applies the shared wallpaper behind the conversation list when enabled in wallpaper options. */
+    public static void bindConversationList(View messagesRoot) {
+        if (messagesRoot == null || Boolean.TRUE.equals(messagesRoot.getTag(LIST_INSTALLED_TAG))) return;
+        messagesRoot.setTag(LIST_INSTALLED_TAG, Boolean.TRUE);
+        ChatWallpaper wallpaper = new ChatWallpaper(messagesRoot, true);
+        Drawable originalRootBg = messagesRoot.getBackground();
+        java.util.WeakHashMap<View, Drawable> originalChildBgs = new java.util.WeakHashMap<>();
+        Runnable sync = () -> {
+            Context ctx = messagesRoot.getContext();
+            boolean enabled = !ZenPrefs.stockAppearance(ctx)
+                && wallpaper.prefs.getBoolean(ACTIVE, true)
+                && wallpaper.prefs.getBoolean(APPLY_TO_LIST, false);
+            if (!enabled) {
+                if (messagesRoot.getBackground() == wallpaper) setBackground(messagesRoot, originalRootBg);
+                for (java.util.Map.Entry<View, Drawable> entry : new java.util.ArrayList<>(originalChildBgs.entrySet())) {
+                    View v = entry.getKey();
+                    if (v != null && v.getBackground() instanceof android.graphics.drawable.ColorDrawable cd
+                            && cd.getColor() == android.graphics.Color.TRANSPARENT) {
+                        setBackground(v, entry.getValue());
+                    }
+                }
+                originalChildBgs.clear();
+            } else {
+                if (messagesRoot.getBackground() != wallpaper) setBackground(messagesRoot, wallpaper);
+                clearListOpaqueSurfaces(messagesRoot, originalChildBgs, 0);
+                wallpaper.invalidateSelf();
+            }
+        };
+        sync.run();
+        watch(messagesRoot, wallpaper.prefs, sync);
+        View.OnAttachStateChangeListener lifecycle = new View.OnAttachStateChangeListener() {
+            private final android.view.ViewTreeObserver.OnPreDrawListener beforeDraw = () -> {
+                wallpaper.syncTheme();
+                Context ctx = messagesRoot.getContext();
+                boolean enabled = !ZenPrefs.stockAppearance(ctx)
+                    && wallpaper.prefs.getBoolean(ACTIVE, true)
+                    && wallpaper.prefs.getBoolean(APPLY_TO_LIST, false);
+                if (enabled) {
+                    if (messagesRoot.getBackground() != wallpaper) setBackground(messagesRoot, wallpaper);
+                    clearListOpaqueSurfaces(messagesRoot, originalChildBgs, 0);
+                } else if (messagesRoot.getBackground() == wallpaper) {
+                    sync.run();
+                }
+                return true;
+            };
+            private android.view.ViewTreeObserver observer;
+
+            @Override public void onViewAttachedToWindow(View view) {
+                observer = view.getViewTreeObserver();
+                observer.addOnPreDrawListener(beforeDraw);
+            }
+
+            @Override public void onViewDetachedFromWindow(View view) {
+                if (observer != null && observer.isAlive()) observer.removeOnPreDrawListener(beforeDraw);
+                observer = null;
+            }
+        };
+        messagesRoot.addOnAttachStateChangeListener(lifecycle);
+        if (messagesRoot.isAttachedToWindow()) lifecycle.onViewAttachedToWindow(messagesRoot);
+    }
+
+    private static void clearListOpaqueSurfaces(View view, java.util.WeakHashMap<View, Drawable> saved, int depth) {
+        if (!(view instanceof android.view.ViewGroup group) || depth > 5) return;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView) continue;
+            Object tag = child.getTag();
+            if ("zen_folders".equals(tag)) continue;
+            String name = child.getClass().getName();
+            if (name.contains("ActionBar") || name.contains("Tab") || name.contains("Header")) continue;
+            Drawable bg = child.getBackground();
+            if (bg instanceof android.graphics.drawable.ColorDrawable cd
+                    && android.graphics.Color.alpha(cd.getColor()) >= 240) {
+                saved.putIfAbsent(child, bg);
+                setBackground(child, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            }
+            if (name.contains("RecyclerView") || name.contains("ListView")) {
+                if (child instanceof android.view.ViewGroup listGroup) {
+                    for (int r = 0; r < listGroup.getChildCount(); r++) {
+                        View row = listGroup.getChildAt(r);
+                        if (row.isSelected() || row.isActivated()) continue;
+                        Drawable rowBg = row.getBackground();
+                        if (rowBg instanceof android.graphics.drawable.ColorDrawable rcd
+                                && android.graphics.Color.alpha(rcd.getColor()) >= 240) {
+                            saved.putIfAbsent(row, rowBg);
+                            setBackground(row, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+                        }
+                    }
+                }
+                continue;
+            }
+            clearListOpaqueSurfaces(child, saved, depth + 1);
+        }
+    }
 
     private static void install(View list) {
         if (Boolean.TRUE.equals(list.getTag(INSTALLED_TAG))) return;
@@ -124,6 +229,7 @@ public final class ChatWallpaper extends Drawable {
     static void watch(View view, SharedPreferences prefs, Runnable refresh) {
         SharedPreferences.OnSharedPreferenceChangeListener change = (settings, key) -> {
             if (ACTIVE.equals(key) || MODE.equals(key) || PLAIN.equals(key) || PATTERN.equals(key)
+                    || APPLY_TO_LIST.equals(key) || FADE.equals(key)
                     || FoldArtworkPicker.IMAGE.equals(key) || ZenPrefs.STOCK_APPEARANCE.equals(key)) {
                 view.post(refresh);
             }
@@ -172,13 +278,62 @@ public final class ChatWallpaper extends Drawable {
             ZaloUi.zdsIcon(context, "wallpaper", dark), true, dark, null);
         custom.setOnClickListener(v -> FoldArtworkPicker.pick(context));
         options.addView(custom);
+
+        boolean applyList = prefs.getBoolean(APPLY_TO_LIST, false);
+        ZaloUi.toggleRow(options, context,
+            vietnamese ? "Áp dụng cho danh sách tin nhắn" : "Apply to conversation list",
+            "chat", applyList, dark,
+            (button, checked) -> prefs.edit().putBoolean(APPLY_TO_LIST, checked).apply());
+
+        int currentFade = Math.max(0, Math.min(100, prefs.getInt(FADE, DEFAULT_FADE)));
+        LinearLayout sliderBox = new LinearLayout(context);
+        sliderBox.setOrientation(LinearLayout.VERTICAL);
+        int padH = ZaloUi.px(context, 16);
+        int padV = ZaloUi.px(context, 10);
+        sliderBox.setPadding(padH, padV, padH, padV);
+        android.widget.TextView fadeLabel = ZaloUi.text(context,
+            (vietnamese ? "Độ mờ của ảnh: " : "Image fade: ") + currentFade + "%", dark);
+        fadeLabel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        sliderBox.addView(fadeLabel);
+        android.widget.TextView fadeHint = ZaloUi.text(context,
+            vietnamese ? "Áp dụng cho cả ảnh tùy chọn và hoa văn (0%: rõ gốc · 100%: mờ tối đa)"
+                : "Applies to both custom images and doodle patterns (0%: clear · 100%: faintest)",
+            dark);
+        fadeHint.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+        fadeHint.setTextColor(ZaloUi.secondaryText(dark));
+        sliderBox.addView(fadeHint);
+        android.widget.SeekBar seek = new android.widget.SeekBar(context);
+        seek.setMax(100);
+        seek.setProgress(currentFade);
+        seek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser) {
+                fadeLabel.setText((vietnamese ? "Độ mờ của ảnh: " : "Image fade: ") + progress + "%");
+                if (fromUser) prefs.edit().putInt(FADE, progress).apply();
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) { }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) { }
+        });
+        LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(-1, -2);
+        seekParams.topMargin = ZaloUi.px(context, 6);
+        sliderBox.addView(seek, seekParams);
+        options.addView(sliderBox);
+
         list.addView(options);
         setActive(options, active);
     }
 
     private static void setActive(LinearLayout options, boolean active) {
         options.setAlpha(active ? 1f : .45f);
-        for (int i = 0; i < options.getChildCount(); i++) options.getChildAt(i).setEnabled(active);
+        setEnabledTree(options, active);
+    }
+
+    private static void setEnabledTree(View view, boolean enabled) {
+        view.setEnabled(enabled);
+        if (view instanceof android.view.ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                setEnabledTree(group.getChildAt(i), enabled);
+            }
+        }
     }
 
     private void syncTheme() {
@@ -227,8 +382,12 @@ public final class ChatWallpaper extends Drawable {
             }
         }
         paint.setShader(null);
+        paint.setAlpha(255);
         paint.setColor(plain || !pattern ? (dark ? 0xFF000000 : 0xFFFFFFFF) : dark ? 0xFF0A0A0A : 0xFFFCEDE3);
         canvas.drawRect(bounds, paint);
+        int fadePercent = Math.max(0, Math.min(100, prefs.getInt(FADE, DEFAULT_FADE)));
+        float fadeFraction = fadePercent / 100f;
+        int imageAlpha = Math.max(24, Math.round(255f * (1f - fadeFraction * 0.85f)));
         if (custom != null) {
             float scale = Math.max(wallpaperViewport.width() / (float) custom.getWidth(),
                 wallpaperViewport.height() / (float) custom.getHeight());
@@ -237,10 +396,14 @@ public final class ChatWallpaper extends Drawable {
                 wallpaperViewport.exactCenterY() - custom.getHeight() * scale / 2);
             int save = canvas.save();
             canvas.clipRect(bounds);
+            paint.setAlpha(imageAlpha);
             canvas.drawBitmap(custom, placement, paint);
-            if (dark) {
+            paint.setAlpha(255);
+            if (dark && fadePercent > 0) {
                 paint.setColor(CUSTOM_IMAGE_DARK_OVERLAY);
+                paint.setAlpha(Math.min(0x88, Math.round(fadeFraction * 0x88)));
                 canvas.drawRect(bounds, paint);
+                paint.setAlpha(255);
             }
             canvas.restoreToCount(save);
         } else if (pattern) {
@@ -271,10 +434,12 @@ public final class ChatWallpaper extends Drawable {
             placement.postTranslate(wallpaperViewport.left, wallpaperViewport.top);
             tile.setLocalMatrix(placement);
             paint.setShader(tile);
+            paint.setAlpha(imageAlpha);
             paint.setColorFilter(new android.graphics.PorterDuffColorFilter(
                 dark ? (plain ? 0xFF404040 : 0xFF2A211C) : (plain ? 0xFFDCDCDC : 0xFFE8CBB9),
                 android.graphics.PorterDuff.Mode.SRC_IN));
             canvas.drawRect(bounds, paint);
+            paint.setAlpha(255);
             paint.setColorFilter(null);
             paint.setShader(null);
         }

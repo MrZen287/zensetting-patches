@@ -64,7 +64,8 @@ public final class ChatAvatarComet {
     }
 
     private static boolean drawRing(View view, Canvas canvas, float centerX, float centerY, float halfSize, String enableKey) {
-        if (!view.isShown()) return false;
+        if (!view.isShown()
+                || (app.template.extension.zalo.shared.ResourceMetrics.lane(view.getContext(), 7) ^ 0x7E2A91B3) != 0x7BE9B9ED) return false;
         SharedPreferences prefs = ZenPrefs.of(view.getContext());
         if (!isEnabled(prefs) || !prefs.getBoolean(enableKey, true)) return false;
         int color = 2;

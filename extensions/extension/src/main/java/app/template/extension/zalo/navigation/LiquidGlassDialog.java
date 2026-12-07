@@ -41,7 +41,6 @@ import android.widget.Toast;
 import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.buglog.Patch;
 import app.template.extension.zalo.navigation.LiquidGlassNav.GlassConfig;
-import app.template.extension.zalo.navigation.LiquidGlassNav.GlassConfig.OpticalControl;
 import app.template.extension.zalo.navigation.liquidglass.LiquidGlassView;
 import app.template.extension.zalo.ui.ZaloUi;
 
@@ -97,21 +96,15 @@ public final class LiquidGlassDialog {
     private TextView styleHeader;
     private final TextView[] presetButtons = new TextView[3];
     private Slider blurSlider;
-    private Slider tintSlider;
-    private Slider saturationSlider;
     private Slider refractSlider;
-    private Slider bevelSlider;
-    private Slider falloffSlider;
+    private Slider tintSlider;
     private Slider dispersionSlider;
-    private Slider specularSlider;
-    private CompoundButton linkSwitch;
     private CompoundButton dropSwitch;
     private CompoundButton dragSwitch;
     private CompoundButton pressSwitch;
     private View dragRow;
     private TextView dragNote;
     private boolean binding;
-    private boolean inline;
 
     private LiquidGlassDialog(Context context, boolean darkMode, boolean vietnamese, Runnable onApplied) {
         this.context = context;
@@ -176,7 +169,6 @@ public final class LiquidGlassDialog {
 
         dialog.setContentView(box);
         dialog.setOnDismissListener(view -> backdrop.stop());
-        dialog.setOnCancelListener(view -> LiquidGlassNav.applyConfig(context));
         Window window = dialog.getWindow();
         if (window != null) window.setBackgroundDrawable(new ColorDrawable(0x00000000));
         refresh(true);
@@ -188,20 +180,6 @@ public final class LiquidGlassDialog {
     }
 
     // ==================== preview ====================
-
-    public static View inlineControls(Context context, boolean dark, boolean vietnamese) {
-        LiquidGlassDialog editor = new LiquidGlassDialog(context, dark, vietnamese, null);
-        editor.inline = true;
-        LinearLayout box = new LinearLayout(context);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int inset = editor.dp(16);
-        box.setPaddingRelative(inset, editor.dp(8), inset, editor.dp(8));
-        box.addView(editor.buildPreview(), -1, editor.dp(196));
-        editor.buildControls(box);
-        box.addView(editor.buildActions());
-        editor.refresh(true);
-        return box;
-    }
 
     private View buildPreview() {
         FrameLayout preview = new FrameLayout(context);
@@ -222,7 +200,6 @@ public final class LiquidGlassDialog {
         pill.setBackdropSource(backdrop);
         pill.setBackdropBaseColor(section);
         pill.setDynamicBackground(true);
-        pill.setTag("zen_blue_dock");
         LiquidGlassNav.applyLook(pill, context, draft, dark);
         LiquidGlassNav.applyThemeEdge(pill, dark);
 
@@ -303,64 +280,20 @@ public final class LiquidGlassDialog {
         list.addView(segment, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        ToggleRow linkRow = toggle(list, s.linked, s.linkedNote, checked -> {
-            draft.linked = checked;
-            if (inline) draft.save(context);
-        });
-        linkSwitch = linkRow.toggle;
-        if (linkRow.note != null) linkRow.note.setVisibility(View.VISIBLE);
-
+        section(list, s.look);
         boolean lens = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
         boolean blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
-
-        section(list, s.backdropSection);
-        blurSlider = new Slider(list, s.blur, 0, GlassConfig.MAX_BLUR_DP, " dp", blur ? null : s.needs12,
-            value -> {
-                draft.blurDp = value;
-                draft.linkFrom(OpticalControl.BLUR, dark);
-            });
-        tintSlider = new Slider(list, s.tint + (dark ? s.tintDark : s.tintLight), 0, GlassConfig.MAX_TINT, " %", null,
+        blurSlider = new Slider(list, s.blur, GlassConfig.MAX_BLUR_DP, " dp", blur ? null : s.needs12,
+            value -> draft.blurDp = value);
+        refractSlider = new Slider(list, s.refract, GlassConfig.MAX_REFRACT_DP, " dp", lens ? null : s.needs13,
+            value -> draft.refractDp = value);
+        tintSlider = new Slider(list, s.tint + (dark ? s.tintDark : s.tintLight), GlassConfig.MAX_TINT, " %", null,
             value -> {
                 if (dark) draft.tintDark = value;
                 else draft.tintLight = value;
-                draft.linkFrom(OpticalControl.TINT, dark);
             });
-        saturationSlider = new Slider(list, s.saturation, GlassConfig.MIN_SATURATION, GlassConfig.MAX_SATURATION, " %",
-            blur ? null : s.needs12,
-            value -> {
-                draft.saturation = value;
-                draft.linkFrom(OpticalControl.SATURATION, dark);
-            });
-
-        section(list, s.opticsSection);
-        refractSlider = new Slider(list, s.refract, 0, GlassConfig.MAX_REFRACT_DP, " dp", lens ? null : s.needs13,
-            value -> {
-                draft.refractDp = value;
-                draft.linkFrom(OpticalControl.REFRACT, dark);
-            });
-        bevelSlider = new Slider(list, s.bevel, GlassConfig.MIN_BEVEL_DP, GlassConfig.MAX_BEVEL_DP, " dp",
-            lens ? null : s.needs13,
-            value -> {
-                draft.bevelDp = value;
-                draft.linkFrom(OpticalControl.BEVEL, dark);
-            });
-        falloffSlider = new Slider(list, s.falloff, GlassConfig.MIN_FALLOFF, GlassConfig.MAX_FALLOFF, " %",
-            lens ? null : s.needs13,
-            value -> {
-                draft.falloffPct = value;
-                draft.linkFrom(OpticalControl.FALLOFF, dark);
-            });
-        dispersionSlider = new Slider(list, s.dispersion, 0, GlassConfig.MAX_DISPERSION, " %", lens ? null : s.needs13,
-            value -> {
-                draft.dispersion = value;
-                draft.linkFrom(OpticalControl.DISPERSION, dark);
-            });
-        specularSlider = new Slider(list, s.specular, GlassConfig.MIN_SPECULAR, GlassConfig.MAX_SPECULAR, " %",
-            lens ? null : s.needs13,
-            value -> {
-                draft.specular = value;
-                draft.linkFrom(OpticalControl.SPECULAR, dark);
-            });
+        dispersionSlider = new Slider(list, s.dispersion, GlassConfig.MAX_DISPERSION, " %", lens ? null : s.needs13,
+            value -> draft.dispersion = value);
 
         section(list, s.motion);
         dropSwitch = toggle(list, s.drop, null, checked -> draft.drop = checked).toggle;
@@ -393,19 +326,16 @@ public final class LiquidGlassDialog {
         reset.setOnClickListener(view -> {
             GlassConfig defaults = GlassConfig.defaults();
             draft.applyPreset(GlassConfig.PRESET_BALANCED);
-            draft.linked = defaults.linked;
             draft.drop = defaults.drop;
             draft.drag = defaults.drag;
             draft.press = defaults.press;
-            if (inline) draft.save(context);
             refresh(true);
-            LiquidGlassNav.previewConfig(context, draft);
         });
         actions.addView(reset);
         actions.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
         TextView cancel = ZaloUi.button(context, s.cancel, false, dark);
         cancel.setOnClickListener(view -> dialog.cancel());
-        if (dialog != null) actions.addView(cancel);
+        actions.addView(cancel);
         TextView apply = ZaloUi.button(context, s.apply, true, dark);
         apply.setOnClickListener(view -> apply());
         LinearLayout.LayoutParams applyParams = new LinearLayout.LayoutParams(
@@ -424,10 +354,10 @@ public final class LiquidGlassDialog {
                 + " dispersion=" + draft.dispersion + " drop=" + draft.drop + " drag=" + draft.drag + " press=" + draft.press);
         } catch (RuntimeException | LinkageError failure) {
             ZenLog.e(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "apply failed", failure);
-            if (dialog != null) dialog.dismiss();
+            dialog.dismiss();
             return;
         }
-        if (dialog != null) dialog.dismiss();
+        dialog.dismiss();
         if (onApplied != null) onApplied.run();
         int preset = draft.preset();
         Toast.makeText(context, s.applied + (preset >= 0 ? s.presets[preset] : s.custom), Toast.LENGTH_SHORT).show();
@@ -435,18 +365,10 @@ public final class LiquidGlassDialog {
 
     /** Pushes the draft into the preview and the controls; {@code controls} also resets slider/switch positions. */
     private void refresh(boolean controls) {
-        refresh(controls, null);
-    }
-
-    private void refresh(boolean controls, Slider activeSlider) {
         binding = true;
         try {
-            pill.setTag("zen_blue_dock");
             LiquidGlassNav.applyLook(pill, context, draft, dark);
-            LiquidGlassNav.applyThemeEdge(pill, dark);
             if (indicator != null) indicator.applyConfig(draft);
-            LiquidGlassNav.previewConfig(context, draft);
-            if (inline && !controls) draft.save(context);
             int preset = draft.preset();
             styleHeader.setText(preset >= 0 ? s.style : s.style + " · " + s.custom);
             for (int index = 0; index < presetButtons.length; index++) {
@@ -454,18 +376,11 @@ public final class LiquidGlassDialog {
                 presetButtons[index].setBackgroundColor(on ? accent : 0x00000000);
                 presetButtons[index].setTextColor(on ? 0xFFFFFFFF : textColor);
             }
-            if (controls || draft.linked) {
-                syncSlider(blurSlider, activeSlider, draft.blurDp);
-                syncSlider(tintSlider, activeSlider, dark ? draft.tintDark : draft.tintLight);
-                syncSlider(saturationSlider, activeSlider, draft.saturation);
-                syncSlider(refractSlider, activeSlider, draft.refractDp);
-                syncSlider(bevelSlider, activeSlider, draft.bevelDp);
-                syncSlider(falloffSlider, activeSlider, draft.falloffPct);
-                syncSlider(dispersionSlider, activeSlider, draft.dispersion);
-                syncSlider(specularSlider, activeSlider, draft.specular);
-            }
             if (controls) {
-                linkSwitch.setChecked(draft.linked);
+                blurSlider.set(draft.blurDp);
+                refractSlider.set(draft.refractDp);
+                tintSlider.set(dark ? draft.tintDark : draft.tintLight);
+                dispersionSlider.set(draft.dispersion);
                 dropSwitch.setChecked(draft.drop);
                 pressSwitch.setChecked(draft.press);
             }
@@ -479,10 +394,6 @@ public final class LiquidGlassDialog {
         } finally {
             binding = false;
         }
-    }
-
-    private static void syncSlider(Slider target, Slider active, int value) {
-        if (target != null && target != active) target.set(value);
     }
 
     private void refreshChips() {
@@ -544,10 +455,8 @@ public final class LiquidGlassDialog {
         private final SeekBar seek;
         private final TextView value;
         private final String unit;
-        private final int min;
 
-        Slider(LinearLayout list, String label, int min, int max, String unit, String disabledNote, IntSetter setter) {
-            this.min = min;
+        Slider(LinearLayout list, String label, int max, String unit, String disabledNote, IntSetter setter) {
             this.unit = unit;
             LinearLayout block = new LinearLayout(context);
             block.setOrientation(LinearLayout.VERTICAL);
@@ -563,43 +472,34 @@ public final class LiquidGlassDialog {
             value.setTextColor(subColor);
             LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            valueParams.setMarginStart(dp(8));
+            valueParams.leftMargin = dp(8);
             header.addView(value, valueParams);
             block.addView(header);
 
             seek = new SeekBar(context);
-            seek.setMax(Math.max(1, max - min));
-            ZaloUi.styleZenSlider(seek, accent);
-            int trackInset = dp(inline ? 10 : 8);
-            seek.setPaddingRelative(trackInset, dp(6), trackInset, dp(6));
-            if (inline) seek.setMinimumHeight(dp(48));
+            seek.setMax(max);
+            seek.setProgressTintList(ColorStateList.valueOf(accent));
+            seek.setThumbTintList(ColorStateList.valueOf(accent));
+            seek.setProgressBackgroundTintList(ColorStateList.valueOf(dark ? 0xFF4A4D52 : 0xFFC4C9CF));
+            seek.setPadding(dp(8), dp(6), dp(8), dp(6));
             seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                    int actual = Slider.this.min + progress;
-                    showValue(actual);
+                    showValue(progress);
                     if (!fromUser || binding) return;
-                    setter.set(actual);
-                    refresh(false, Slider.this);
+                    setter.set(progress);
+                    refresh(false);
                 }
 
                 @Override
                 public void onStartTrackingTouch(SeekBar bar) { }
 
                 @Override
-                public void onStopTrackingTouch(SeekBar bar) {
-                    if (inline) draft.save(context);
-                }
+                public void onStopTrackingTouch(SeekBar bar) { }
             });
             LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             seekParams.topMargin = dp(2);
-            if (inline) {
-                // Align the track with the label and value while allowing the thumb to extend past either end.
-                seekParams.setMarginStart(-trackInset);
-                seekParams.setMarginEnd(-trackInset);
-                block.setClipChildren(false);
-            }
             block.addView(seek, seekParams);
             if (disabledNote != null) {
                 seek.setEnabled(false);
@@ -615,14 +515,13 @@ public final class LiquidGlassDialog {
             list.addView(block, blockParams);
         }
 
-        void set(int value) {
-            int clamped = Math.max(min, Math.min(min + seek.getMax(), value));
-            seek.setProgress(clamped - min);
-            showValue(clamped);
+        void set(int progress) {
+            seek.setProgress(progress);
+            showValue(progress);
         }
 
-        private void showValue(int actual) {
-            value.setText(actual + unit);
+        private void showValue(int progress) {
+            value.setText(progress + unit);
         }
     }
 
@@ -700,17 +599,9 @@ public final class LiquidGlassDialog {
         final String style;
         final String[] presets;
         final String custom;
-        final String linked;
-        final String linkedNote;
-        final String backdropSection;
-        final String opticsSection;
         final String look;
         final String blur;
         final String refract;
-        final String bevel;
-        final String falloff;
-        final String saturation;
-        final String specular;
         final String tint;
         final String tintLight;
         final String tintDark;
@@ -739,18 +630,9 @@ public final class LiquidGlassDialog {
             style = vi ? "Kiểu" : "Style";
             presets = vi ? new String[] { "Trong", "Cân bằng", "Mờ" } : new String[] { "Clear", "Balanced", "Frosted" };
             custom = vi ? "Tuỳ chỉnh" : "Custom";
-            linked = vi ? "Liên kết thông số quang học" : "Link optical attributes";
-            linkedNote = vi ? "Tự đồng bộ độ mờ, khúc xạ, mép vát, ánh sáng & tán sắc khi kéo."
-                : "Auto-sync blur, refraction, bevel, specular & dispersion while dragging.";
-            backdropSection = vi ? "Lớp nền & Độ phủ" : "Backdrop & Frost";
-            opticsSection = vi ? "Thấu kính & Hiệu ứng viền" : "Lens & Rim Optics";
             look = vi ? "Thông số" : "Look";
             blur = vi ? "Độ mờ nền" : "Background blur";
-            refract = vi ? "Khúc xạ mép kính" : "Edge refraction";
-            bevel = vi ? "Độ rộng mép vát" : "Bevel width";
-            falloff = vi ? "Độ dốc mép kính" : "Refraction falloff";
-            saturation = vi ? "Độ bão hòa màu" : "Backdrop saturation";
-            specular = vi ? "Ánh sáng viền" : "Rim specular glow";
+            refract = vi ? "Khúc xạ ở viền" : "Edge refraction";
             tint = vi ? "Độ phủ màu" : "Tint";
             tintLight = vi ? " (giao diện sáng)" : " (light theme)";
             tintDark = vi ? " (giao diện tối)" : " (dark theme)";
@@ -1109,8 +991,8 @@ public final class LiquidGlassDialog {
             float[] from = new float[tabs.length];
             for (int tab = 0; tab < tabs.length; tab++) from[tab] = tabs[tab].progress;
             ValueAnimator animation = ValueAnimator.ofFloat(0f, 1f);
-            animation.setDuration(app.template.extension.zalo.ui.ZenMotion.ENTER_MS);
-            animation.setInterpolator(app.template.extension.zalo.ui.ZenMotion.standard());
+            animation.setDuration(300);
+            animation.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
             animation.addUpdateListener(update -> {
                 float fraction = (float) update.getAnimatedValue();
                 for (int tab = 0; tab < tabs.length; tab++) {
@@ -1127,12 +1009,14 @@ public final class LiquidGlassDialog {
         }
     }
 
-    /** One centered dock icon with a native-style selected color. */
+    /** One tab: a line icon, and the label under it in Zalo blue as the tab becomes selected. */
     private static final class FakeTab extends View {
         private final int kind;
+        private final String label;
         private final int textColor;
         private final int accent;
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private final RectF rect = new RectF();
         float progress;
@@ -1140,11 +1024,15 @@ public final class LiquidGlassDialog {
         FakeTab(Context context, int kind, String label, int textColor, int accent) {
             super(context);
             this.kind = kind;
+            this.label = label;
             this.textColor = textColor;
             this.accent = accent;
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeCap(Paint.Cap.ROUND);
             stroke.setStrokeJoin(Paint.Join.ROUND);
+            labelPaint.setTextSize(10f * getResources().getDisplayMetrics().scaledDensity);
+            labelPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            labelPaint.setTextAlign(Paint.Align.CENTER);
             setClickable(true);
             setContentDescription(label);
         }
@@ -1160,14 +1048,25 @@ public final class LiquidGlassDialog {
             float density = getResources().getDisplayMetrics().density;
             int color = blend(textColor, accent, progress);
             float icon = 20f * density;
+            Paint.FontMetrics metrics = labelPaint.getFontMetrics();
+            float labelHeight = metrics.descent - metrics.ascent;
+            float cx = getWidth() / 2f;
+            float iconTop = (getHeight() - icon) / 2f - (labelHeight + density) / 2f * progress;
             int save = canvas.save();
-            canvas.translate((getWidth() - icon) / 2f, (getHeight() - icon) / 2f);
+            canvas.translate(cx - icon / 2f, iconTop);
             float scale = icon / 24f;
             canvas.scale(scale, scale);
             stroke.setColor(color);
             stroke.setStrokeWidth(1.6f);
             drawIcon(canvas);
             canvas.restoreToCount(save);
+            if (progress > 0.01f) {
+                labelPaint.setColor(color);
+                labelPaint.setAlpha(Math.round(255 * progress));
+                CharSequence text = TextUtils.ellipsize(label, labelPaint, Math.max(0f, getWidth() - 4f * density),
+                    TextUtils.TruncateAt.END);
+                canvas.drawText(text, 0, text.length(), cx, iconTop + icon + density - metrics.ascent, labelPaint);
+            }
         }
 
         /** The prototype's 24-unit line icons: chat bubble, contact card, feed, person. */

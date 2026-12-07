@@ -40,12 +40,7 @@ private fun locateAgeResult(method: MutableMethod): Pair<Int, Int> {
     return resultIndex to result.registerA
 }
 
-@Suppress("unused")
-val removeZaloMediaBackupAgeLimitPatch = bytecodePatch(
-    name = "Bỏ giới hạn tuổi media khi sao lưu",
-    description = "Bỏ giới hạn theo thời gian của tệp media khi sao lưu.",
-    default = true,
-) {
+internal val removeZaloMediaBackupAgeLimitPatch = bytecodePatch {
     compatibleWith(COMPATIBILITY_ZALO)
     execute {
         val nextBackup = MediaBackupAgeFilter261101.matchAll(0..1)

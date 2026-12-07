@@ -36,12 +36,7 @@ private object PersonalRowsFingerprint : Fingerprint(
     filters = listOf(string("tab_me_promote_ba"), string("tab_me_saved_message"), string("tab_me_z_cloud")),
 )
 
-@Suppress("unused")
-val hidePersonalPromotionsPatch = bytecodePatch(
-    name = "Ẩn zBusiness và zStyle",
-    description = "Ẩn zBusiness và zStyle trong tab Cá nhân và thêm lối vào Zen Setting.",
-    default = true,
-) {
+internal val hidePersonalPromotionsPatch = bytecodePatch {
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

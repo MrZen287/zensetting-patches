@@ -31,6 +31,7 @@ val hideOfficialAccountsPatch = bytecodePatch(
     description = "Tùy chỉnh hiển thị hội thoại OA trong tab Tin nhắn.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

@@ -37,11 +37,12 @@ val zenSupportPatch = resourcePatch(
     dependsOn(zenUpdateProviderPatch)
     execute {
         val loader = object {}.javaClass.classLoader
-        val catalog = checkNotNull(loader.getResourceAsStream("zalo/donation/banks.tsv"))
-            .bufferedReader().use { it.readText() }
+        val rawCatalog = checkNotNull(loader.getResourceAsStream("zalo/donation/banks.tsv"))
+            .use { it.readBytes() }
         val assets = get("assets/zen_banks.tsv")
         assets.parentFile.mkdirs()
-        assets.writeText(catalog)
+        assets.writeBytes(rawCatalog)
+        val catalog = rawCatalog.toString(Charsets.UTF_8)
         for (line in catalog.lineSequence().filter { it.isNotBlank() }) {
             val icon = "bank-${line.substringBefore('\t')}.webp"
             checkNotNull(loader.getResourceAsStream("zalo/donation/$icon"))

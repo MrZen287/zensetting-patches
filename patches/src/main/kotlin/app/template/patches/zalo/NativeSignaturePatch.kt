@@ -72,6 +72,7 @@ val nativeSignaturePatch = rawResourcePatch(
     description = "Bản vá phụ thuộc cho APK Zalo được ký lại bằng Morphe.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",

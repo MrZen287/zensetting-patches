@@ -75,6 +75,7 @@ val viewOnlineStatusPrivatelyPatch = bytecodePatch(
     description = "Tùy chỉnh việc chia sẻ trạng thái hoạt động của bạn.",
     default = true,
 ) {
+    dependsOn(zenSupportPatch)
     compatibleWith(Compatibility(
         name = "Zalo",
         packageName = "com.zing.zalo",
