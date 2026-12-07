@@ -83,7 +83,7 @@ val unlimitedQuickMessagesPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch)
@@ -191,7 +191,7 @@ val unlimitedQuickMessagesPatch = bytecodePatch(
                 it.name == name && it.parameterTypes.map { t -> t.toString() } == params && it.returnType == ret
             } ?: error("Missing $className->$name$params$ret")
 
-        val ver = "Lzfk;"
+        val ver = "Ltvk;"
         val create = run {
             check(QuickMessageCreateFingerprint.matchAll(1..1).size == 1)
             QuickMessageCreateFingerprint.method
@@ -208,26 +208,26 @@ val unlimitedQuickMessagesPatch = bytecodePatch(
             check(QuickMessageSyncFingerprint.matchAll(1..1).size == 1)
             QuickMessageSyncFingerprint.method
         }
-        check(create.definingClass == "Lkfk;" && update.definingClass == "Lkfk;") { "Unexpected kfk owner" }
-        check(delete.definingClass == "Lpru;" && sync.definingClass == "Lpru;") { "Unexpected pru owner" }
-        check(create.parameterTypes.map { it.toString() } == listOf("Ljava/lang/String;", "Ljava/lang/String;", "Lhb20;"))
-        check(update.parameterTypes.map { it.toString() } == listOf("J", "Lpfk;", "Lhb20;"))
+        check(create.definingClass == "Ldvk;" && update.definingClass == "Ldvk;") { "Unexpected dvk owner" }
+        check(delete.definingClass == "Lgfv;" && sync.definingClass == "Lgfv;") { "Unexpected gfv owner" }
+        check(create.parameterTypes.map { it.toString() } == listOf("Ljava/lang/String;", "Ljava/lang/String;", "Lk130;"))
+        check(update.parameterTypes.map { it.toString() } == listOf("J", "Livk;", "Lk130;"))
         check(create.implementation!!.registerCount == 12 && update.implementation!!.registerCount == 13)
         check(delete.implementation!!.registerCount == 9)
 
-        val push = requireMethod("Lufk;", "e", listOf("J", "J", "Ljava/lang/String;", "Lorg/json/JSONObject;"), "V")
-        val pushUpdate = requireMethod("Lufk;", "g", listOf("J", "Lorg/json/JSONObject;", "J", "J", "Ljava/lang/String;"), "V")
-        val pushDelete = requireMethod("Lufk;", "c", listOf("J", "J", "Ljava/lang/String;", "Ljava/util/ArrayList;"), "V")
+        val push = requireMethod("Lovk;", "e", listOf("J", "J", "Ljava/lang/String;", "Lorg/json/JSONObject;"), "V")
+        val pushUpdate = requireMethod("Lovk;", "g", listOf("J", "Lorg/json/JSONObject;", "J", "J", "Ljava/lang/String;"), "V")
+        val pushDelete = requireMethod("Lovk;", "c", listOf("J", "J", "Ljava/lang/String;", "Ljava/util/ArrayList;"), "V")
         // Verify the app types the smali below relies on.
-        requireMethod("Lufk;", "d", emptyList(), ver)
-        requireMethod("Lkfk;", "n", emptyList(), "Z")
-        requireMethod("Lpfk;", "<init>", listOf("J", "I", "Ljava/lang/String;", "Ljnh;", "Lvw0;", "J", "J"), "V")
-        requireMethod("Lvw0;", "Q", emptyList(), "Lorg/json/JSONObject;")
-        requireMethod("Lvw0;", "<init>", listOf("I", "Ljava/lang/String;", "Ljava/util/ArrayList;"), "V")
-        requireMethod("Lofk;", "<init>", listOf("Lwkr;"), "V")
-        requireMethod("Ljnh;", "o0", emptyList(), "Lorg/json/JSONObject;")
-        requireMethod("Ljfk;", "<init>", listOf("Lkfk;", "I"), "V")
-        requireMethod("Ljfk;", "r", listOf("Ljava/lang/Object;"), "V")
+        requireMethod("Lovk;", "d", emptyList(), ver)
+        requireMethod("Ldvk;", "n", emptyList(), "Z")
+        requireMethod("Livk;", "<init>", listOf("J", "I", "Ljava/lang/String;", "Lqsj;", "Lrk0;", "J", "J"), "V")
+        requireMethod("Lrk0;", "O", emptyList(), "Lorg/json/JSONObject;")
+        requireMethod("Lrk0;", "<init>", listOf("I", "Ljava/lang/String;", "Ljava/util/ArrayList;"), "V")
+        requireMethod("Lhvk;", "<init>", listOf("Lb6s;"), "V")
+        requireMethod("Lqsj;", "E", emptyList(), "Lorg/json/JSONObject;")
+        requireMethod("Lcvk;", "<init>", listOf("Ldvk;", "I"), "V")
+        requireMethod("Lcvk;", "r", listOf("Ljava/lang/Object;"), "V")
 
         // 1) Sync: the server fetch (cmd 2085) is never sent; the list comes from table_quick_message only.
         sync.addInstructions(0, "return-void")
@@ -245,123 +245,123 @@ val unlimitedQuickMessagesPatch = bytecodePatch(
             """.trimIndent(), ExternalLabel("zen_local", first))
         }
 
-        // 3) Create: kfk.j(keyword, text, attachment). Build the server's "item" payload locally and feed ufk.e.
+        // 3) Create: dvk.j(keyword, text, attachment). Build the server's "item" payload locally and feed ovk.e.
         create.addInstructionsWithLabels(0, """
-            iget-boolean v0, p0, Lkfk;->x:Z
+            iget-boolean v0, p0, Ldvk;->x:Z
             if-nez v0, :zen_original
             const/4 v1, 0x0
             const/4 v6, 0x0
-            instance-of v0, p3, Lwkr;
+            instance-of v0, p3, Lb6s;
             if-eqz v0, :zen_no_media
-            check-cast p3, Lwkr;
+            check-cast p3, Lb6s;
             new-instance v2, Ljava/util/ArrayList;
             invoke-direct {v2}, Ljava/util/ArrayList;-><init>()V
-            new-instance v3, Lofk;
-            invoke-direct {v3, p3}, Lofk;-><init>(Lwkr;)V
+            new-instance v3, Lhvk;
+            invoke-direct {v3, p3}, Lhvk;-><init>(Lb6s;)V
             invoke-virtual {v2, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
-            new-instance v3, Lvw0;
+            new-instance v3, Lrk0;
             const/4 v4, 0x1
             const-string v5, ""
-            invoke-direct {v3, v4, v5, v2}, Lvw0;-><init>(ILjava/lang/String;Ljava/util/ArrayList;)V
-            invoke-virtual {v3}, Lvw0;->Q()Lorg/json/JSONObject;
+            invoke-direct {v3, v4, v5, v2}, Lrk0;-><init>(ILjava/lang/String;Ljava/util/ArrayList;)V
+            invoke-virtual {v3}, Lrk0;->O()Lorg/json/JSONObject;
             move-result-object v1
             const/4 v6, 0x1
             :zen_no_media
             invoke-static {p1, p2, v1, v6}, $LOCAL_QUICK_MESSAGES->newItem(Ljava/lang/String;Ljava/lang/String;Lorg/json/JSONObject;I)Lorg/json/JSONObject;
             move-result-object v5
             invoke-static {}, $LOCAL_QUICK_MESSAGES->enter()V
-            invoke-static {}, Lufk;->d()$ver
+            invoke-static {}, Lovk;->d()$ver
             move-result-object v7
             iget-wide v0, v7, $ver->a:J
             move-wide v2, v0
             sget-object v4, Lcom/zing/zalocore/CoreUtility;->i:Ljava/lang/String;
-            invoke-static/range {v0 .. v5}, Lufk;->e(JJLjava/lang/String;Lorg/json/JSONObject;)V
+            invoke-static/range {v0 .. v5}, Lovk;->e(JJLjava/lang/String;Lorg/json/JSONObject;)V
             invoke-static {}, $LOCAL_QUICK_MESSAGES->exit()V
-            new-instance v0, Ljfk;
+            new-instance v0, Lcvk;
             const/4 v1, 0x0
-            invoke-direct {v0, p0, v1}, Ljfk;-><init>(Lkfk;I)V
+            invoke-direct {v0, p0, v1}, Lcvk;-><init>(Ldvk;I)V
             const/4 v1, 0x0
-            invoke-virtual {v0, v1}, Ljfk;->r(Ljava/lang/Object;)V
+            invoke-virtual {v0, v1}, Lcvk;->r(Ljava/lang/Object;)V
             return-void
         """.trimIndent(), ExternalLabel("zen_original", create.implementation!!.instructions.first()))
 
-        // 4) Edit: kfk.p(id, item, attachment) -> ufk.g with the same id.
+        // 4) Edit: dvk.p(id, item, attachment) -> ovk.g with the same id.
         update.addInstructionsWithLabels(0, """
-            iget-boolean v0, p0, Lkfk;->y:Z
+            iget-boolean v0, p0, Ldvk;->y:Z
             if-nez v0, :zen_original
-            iget-object v5, p3, Lpfk;->e:Lvw0;
-            iget v2, p3, Lpfk;->b:I
-            invoke-virtual {p0}, Lkfk;->n()Z
+            iget-object v5, p3, Livk;->e:Lrk0;
+            iget v2, p3, Livk;->b:I
+            invoke-virtual {p0}, Ldvk;->n()Z
             move-result v0
             if-eqz v0, :zen_keep
-            instance-of v0, p4, Lwkr;
+            instance-of v0, p4, Lb6s;
             if-eqz v0, :zen_no_media
-            check-cast p4, Lwkr;
+            check-cast p4, Lb6s;
             new-instance v1, Ljava/util/ArrayList;
             invoke-direct {v1}, Ljava/util/ArrayList;-><init>()V
-            new-instance v3, Lofk;
-            invoke-direct {v3, p4}, Lofk;-><init>(Lwkr;)V
+            new-instance v3, Lhvk;
+            invoke-direct {v3, p4}, Lhvk;-><init>(Lb6s;)V
             invoke-virtual {v1, v3}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
-            new-instance v5, Lvw0;
+            new-instance v5, Lrk0;
             const/4 v2, 0x1
             const-string v3, ""
-            invoke-direct {v5, v2, v3, v1}, Lvw0;-><init>(ILjava/lang/String;Ljava/util/ArrayList;)V
+            invoke-direct {v5, v2, v3, v1}, Lrk0;-><init>(ILjava/lang/String;Ljava/util/ArrayList;)V
             goto :zen_keep
             :zen_no_media
             const/4 v2, 0x0
             const/4 v5, 0x0
             :zen_keep
             const/4 v4, 0x0
-            iget-object v0, p3, Lpfk;->d:Ljnh;
+            iget-object v0, p3, Livk;->d:Lqsj;
             if-eqz v0, :zen_no_message
-            invoke-virtual {v0}, Ljnh;->o0()Lorg/json/JSONObject;
+            invoke-virtual {v0}, Lqsj;->E()Lorg/json/JSONObject;
             move-result-object v4
             :zen_no_message
             const/4 v1, 0x0
             if-eqz v5, :zen_media_done
-            invoke-virtual {v5}, Lvw0;->Q()Lorg/json/JSONObject;
+            invoke-virtual {v5}, Lrk0;->O()Lorg/json/JSONObject;
             move-result-object v1
             :zen_media_done
             move-object v5, v1
-            iget-object v3, p3, Lpfk;->c:Ljava/lang/String;
-            iget-wide v6, p3, Lpfk;->f:J
+            iget-object v3, p3, Livk;->c:Ljava/lang/String;
+            iget-wide v6, p3, Livk;->f:J
             move-wide v0, p1
             invoke-static/range {v0 .. v7}, $LOCAL_QUICK_MESSAGES->updatedItem(JILjava/lang/String;Lorg/json/JSONObject;Lorg/json/JSONObject;J)Lorg/json/JSONObject;
             move-result-object v2
             invoke-static {}, $LOCAL_QUICK_MESSAGES->enter()V
-            invoke-static {}, Lufk;->d()$ver
+            invoke-static {}, Lovk;->d()$ver
             move-result-object v7
             iget-wide v3, v7, $ver->a:J
             move-wide v5, v3
             sget-object v7, Lcom/zing/zalocore/CoreUtility;->i:Ljava/lang/String;
-            invoke-static/range {v0 .. v7}, Lufk;->g(JLorg/json/JSONObject;JJLjava/lang/String;)V
+            invoke-static/range {v0 .. v7}, Lovk;->g(JLorg/json/JSONObject;JJLjava/lang/String;)V
             invoke-static {}, $LOCAL_QUICK_MESSAGES->exit()V
-            new-instance v0, Ljfk;
+            new-instance v0, Lcvk;
             const/4 v1, 0x2
-            invoke-direct {v0, p0, v1}, Ljfk;-><init>(Lkfk;I)V
+            invoke-direct {v0, p0, v1}, Lcvk;-><init>(Ldvk;I)V
             const/4 v1, 0x0
-            invoke-virtual {v0, v1}, Ljfk;->r(Ljava/lang/Object;)V
+            invoke-virtual {v0, v1}, Lcvk;->r(Ljava/lang/Object;)V
             return-void
         """.trimIndent(), ExternalLabel("zen_original", update.implementation!!.instructions.first()))
 
-        // 5) Delete: pru.L(id, json) -> ufk.c, then report success to the request's el2 callback (pru.b).
+        // 5) Delete: gfv.L(id, json) -> ovk.c, then report success to the request's no2 callback (gfv.b).
         // WithLabels binds :zen_done to this method; plain addInstructions keeps it pointing at the
         // compiler's scratch method, which breaks once anything is inserted above (the bug-log breadcrumb).
         delete.addInstructionsWithLabels(0, """
-            iget-object p3, p0, Lpru;->b:Lel2;
+            iget-object p3, p0, Lgfv;->b:Lno2;
             invoke-static {p1, p2}, $LOCAL_QUICK_MESSAGES->ids(J)Ljava/util/ArrayList;
             move-result-object v5
             invoke-static {}, $LOCAL_QUICK_MESSAGES->enter()V
-            invoke-static {}, Lufk;->d()$ver
+            invoke-static {}, Lovk;->d()$ver
             move-result-object v4
             iget-wide v0, v4, $ver->a:J
             move-wide v2, v0
             sget-object v4, Lcom/zing/zalocore/CoreUtility;->i:Ljava/lang/String;
-            invoke-static/range {v0 .. v5}, Lufk;->c(JJLjava/lang/String;Ljava/util/ArrayList;)V
+            invoke-static/range {v0 .. v5}, Lovk;->c(JJLjava/lang/String;Ljava/util/ArrayList;)V
             invoke-static {}, $LOCAL_QUICK_MESSAGES->exit()V
             if-eqz p3, :zen_done
             const/4 v0, 0x0
-            invoke-interface {p3, v0}, Lel2;->r(Ljava/lang/Object;)V
+            invoke-interface {p3, v0}, Lno2;->r(Ljava/lang/Object;)V
             :zen_done
             return-void
         """.trimIndent())

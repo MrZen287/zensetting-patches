@@ -53,6 +53,8 @@ internal object PatchId {
     const val KEEP_RECALLED_MESSAGES = "keep-recalled-messages"
     const val LIQUID_GLASS_NAVIGATION_BAR = "liquid-glass-navigation-bar"
     const val MARK_AS_READ_FROM_NOTIFICATIONS = "mark-as-read-from-notifications"
+    // [Antigravity 2026-12-06] Message input lines patch id
+    const val MESSAGE_INPUT_LINES = "message-input-lines"
     const val NATIVE_SIGNATURE_FIX = "native-signature-fix"
     const val OPEN_LINKS_IN_EXTERNAL_BROWSER = "open-links-in-external-browser"
     const val MUTE_ALL_NOTIFICATIONS = "mute-all-notifications"
@@ -61,6 +63,15 @@ internal object PatchId {
     const val SAVE_MEDIA = "save-media"
     const val SEND_PHOTOS_IN_ORIGINAL_QUALITY = "send-photos-in-original-quality"
     const val UNLIMITED_QUICK_MESSAGES = "unlimited-quick-messages"
+    // [Antigravity 2026-12-06] Ported from kazexor-patches
+    const val QUICK_RENAME_IN_CHAT_HEADER = "quick-rename-in-chat-header"
+    const val ENABLE_GROUP_NICKNAMES = "enable-group-nicknames"
+    const val HIGH_QUALITY_VOICE_MESSAGES = "high-quality-voice-messages"
+    const val EXPAND_MULTI_SELECT_LIMIT = "expand-multi-select-limit"
+    const val CLEAN_ZALO_CLUTTER = "clean-zalo-clutter"
+    const val BLOCK_BACKGROUND_TRACKERS = "block-background-trackers"
+    const val BLOCK_ZALO_TRACKING_ENDPOINTS = "block-zalo-tracking-endpoints"
+    const val NOTIFICATION_COOLDOWN = "notification-cooldown"
     const val VIEW_ONLINE_STATUS_PRIVATELY = "view-online-status-privately"
 }
 

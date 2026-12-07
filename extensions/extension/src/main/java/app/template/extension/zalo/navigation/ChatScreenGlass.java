@@ -10,12 +10,49 @@ import app.template.extension.zalo.settings.ZenPrefs;
 import app.template.extension.zalo.ui.ZaloUi;
 
 public final class ChatScreenGlass {
+    public static final int TELE_HEADER_HEIGHT_DP = 48;
+    public static final int TELE_DOCK_HEIGHT_DP = 48;
+    public static final int TELE_DOCK_SIDE_DP = 10;
+    public static final int TELE_DOCK_GAP_DP = 8;
+    public static final int TELE_HEADER_GAP_DP = 6;
+    private static final int TELE_BLUE = 0xFF2196F3;
+
     private ChatScreenGlass() {}
+
+    /** Computes {pillLeft, pillRight, circleLeft, circleRight} for Telegram's 2-piece composer dock. */
+    public static int[] computeTelegramComposerBounds(int containerWidthPx, int sideMarginPx, int gapPx, int circleSizePx) {
+        int safeWidth = Math.max(0, containerWidthPx);
+        int circleRight = Math.max(circleSizePx, safeWidth - sideMarginPx);
+        int circleLeft = Math.max(sideMarginPx + gapPx, circleRight - circleSizePx);
+        int pillLeft = Math.min(sideMarginPx, Math.max(0, circleLeft - gapPx - circleSizePx));
+        int pillRight = Math.max(pillLeft + circleSizePx, circleLeft - gapPx);
+        return new int[] { pillLeft, pillRight, circleLeft, circleRight };
+    }
+
+    /** Computes {midLeft, midRight} for Telegram's floating middle header pill between left and right pills. */
+    public static int[] computeTelegramHeaderMiddleBounds(int leftCircleRightPx, int rightPillLeftPx, int gapPx, int minWidthPx) {
+        int left = leftCircleRightPx + gapPx;
+        int right = Math.max(left + minWidthPx, rightPillLeftPx - gapPx);
+        return new int[] { left, right };
+    }
 
     public static void attachOwner(Object chat) {
         try {
-            Object root = chat.getClass().getField("I1").get(chat);
-            if (root instanceof View) attach((View) root, chat, chat.getClass().getField("v4"));
+            Object root = null;
+            try {
+                root = chat.getClass().getField("J1").get(chat);
+            } catch (NoSuchFieldException ignored) { }
+            if (!(root instanceof View)) root = chat.getClass().getField("I1").get(chat);
+            java.lang.reflect.Field drawer;
+            try {
+                drawer = chat.getClass().getField("y4");
+                if (!View.class.isAssignableFrom(drawer.getType())) {
+                    drawer = chat.getClass().getField("v4");
+                }
+            } catch (NoSuchFieldException fallback) {
+                drawer = chat.getClass().getField("v4");
+            }
+            if (root instanceof View) attach((View) root, chat, drawer);
         } catch (ReflectiveOperationException | RuntimeException ignored) { }
     }
 
@@ -23,9 +60,10 @@ public final class ChatScreenGlass {
         if ("zen_chat_heading_aligned".equals(header.getTag())) return;
         android.content.Context context = header.getContext();
         float density = context.getResources().getDisplayMetrics().density;
-        int size = Math.round(44 * density);
+        boolean foldTestUi = ZenPrefs.isFoldTestUi(context);
+        int size = Math.round((foldTestUi ? 34 : 44) * density);
         View leading = headerButton(header, "getLeadingButton");
-        if (leading != null) leading.setAlpha(0f);
+        if (!foldTestUi && leading != null) leading.setAlpha(0f);
         FrameLayout host = null;
         for (android.view.ViewParent parent = header.getParent(); parent instanceof View; parent = parent.getParent()) {
             if (parent instanceof FrameLayout) {
@@ -62,7 +100,7 @@ public final class ChatScreenGlass {
         ViewTreeObserver.OnPreDrawListener align = () -> {
             if (header.getHeight() == 0) return true;
             View back = headerButton(header, "getLeadingButton");
-            if (back != null) {
+            if (!foldTestUi && back != null) {
                 if (back.getAlpha() != 0f) back.setAlpha(0f);
                 if (back.isClickable()) back.setClickable(false);
                 back.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -84,14 +122,35 @@ public final class ChatScreenGlass {
             parent.getLocationInWindow(hostPosition);
             int x = origin[0] - hostPosition[0];
             int y = origin[1] - hostPosition[1];
-            if (back != null && back.getWidth() > 0 && back.getHeight() > 0) {
-                back.getLocationInWindow(position);
-                avatar.setTranslationX(x + Math.round(MessageProfileHeader.AVATAR_START_DP * density));
-                avatar.setTranslationY(position[1] - hostPosition[1] + (back.getHeight() - size) / 2f);
+            int headerHeight = Math.round(TELE_HEADER_HEIGHT_DP * density);
+            int side = Math.round(TELE_DOCK_SIDE_DP * density);
+            int gap = Math.round(TELE_HEADER_GAP_DP * density);
+            float avatarLeft;
+            float avatarCenterY;
+            if (foldTestUi) {
+                int circleCenterY = y + header.getHeight() / 2;
+                View stripView = parent.findViewWithTag("zen_chat_header_glass");
+                if (stripView instanceof GlassStrip strip && strip.pieces[1].getWidth() > 0) {
+                    avatarLeft = strip.pieces[1].getLeft() + Math.round(7 * density);
+                    avatarCenterY = strip.pieces[1].getTop() + strip.pieces[1].getHeight() / 2f;
+                } else {
+                    avatarLeft = x + side + headerHeight + gap + Math.round(7 * density);
+                    avatarCenterY = circleCenterY;
+                }
+                avatar.setTranslationX(avatarLeft);
+                avatar.setTranslationY(avatarCenterY - size / 2f);
             } else {
-                avatar.setVisibility(View.INVISIBLE);
+                avatarLeft = x + Math.round(MessageProfileHeader.AVATAR_START_DP * density);
+                if (back != null && back.getWidth() > 0 && back.getHeight() > 0) {
+                    back.getLocationInWindow(position);
+                    avatar.setTranslationX(avatarLeft);
+                    avatar.setTranslationY(position[1] - hostPosition[1] + (back.getHeight() - size) / 2f);
+                } else {
+                    avatar.setTranslationX(avatarLeft);
+                    avatar.setTranslationY(y + (header.getHeight() - size) / 2f);
+                }
             }
-            int titleInset = Math.round((MessageProfileHeader.AVATAR_START_DP + 9) * density) + size;
+            int titleInset = Math.round((avatarLeft - x) + size + (foldTestUi ? 8 : 9) * density);
             for (android.view.ViewParent node = title.getParent(); node instanceof android.view.ViewGroup;
                     node = node.getParent()) {
                 android.view.ViewGroup container = (android.view.ViewGroup) node;
@@ -100,6 +159,14 @@ public final class ChatScreenGlass {
                 if (container == header) break;
             }
             alignHeadingItem(title, header, titleInset);
+            if (foldTestUi && title instanceof android.widget.TextView titleTv) {
+                View stripView = parent.findViewWithTag("zen_chat_header_glass");
+                if (stripView instanceof GlassStrip strip && strip.pieces[1].getWidth() > 0) {
+                    int maxW = Math.max(Math.round(60 * density),
+                        strip.pieces[1].getRight() - Math.round(10 * density) - (x + titleInset));
+                    if (titleTv.getMaxWidth() != maxW) titleTv.setMaxWidth(maxW);
+                }
+            }
             CharSequence statusText = "";
             if (subtitle instanceof android.widget.TextView) {
                 android.widget.TextView status = (android.widget.TextView) subtitle;
@@ -176,56 +243,71 @@ public final class ChatScreenGlass {
         try {
             Object presenter = chat.getClass().getField("H1").get(chat);
             if (presenter == null) return;
-            Object value = presenter.getClass().getMethod("e2").invoke(presenter);
+            Object current = presenter.getClass().getField("U1").get(presenter);
+            if (current == null) return;
+            Object conversation = current.getClass().getField("i").get(current);
+            if (conversation == null) return;
+            Object value = conversation.getClass().getField("b").get(conversation);
             if (!(value instanceof String) || ((String) value).isEmpty()) return;
             String id = (String) value;
             caption[0] = ConversationFolders.folderCaption(context, id);
             if (id.equals(boundId[0])) return;
+            boundId[0] = "";
             if (avatar.getChildCount() > 1) avatar.removeViewAt(1);
             ClassLoader loader = chat.getClass().getClassLoader();
-            if (bindNativeGroupAvatar(presenter, loader, id, avatar, size)) {
+            Object group = null;
+            try {
+                group = conversation.getClass().getMethod("g", boolean.class).invoke(conversation, true);
+            } catch (ReflectiveOperationException | RuntimeException ignored) { }
+            if (bindNativeConversationAvatar(conversation, loader, avatar, size)) {
                 boundId[0] = id;
                 return;
             }
-            java.util.List<String> urls = activeGroupAvatarUrls(presenter, loader, id);
+            java.util.List<String> urls = java.util.Collections.emptyList();
+            try {
+                urls = groupAvatarUrls(group);
+            } catch (ReflectiveOperationException | RuntimeException ignored) { }
             if (urls.isEmpty()) {
-                Class<?> profiles = Class.forName("huj", false, loader);
+                String url = (String) conversation.getClass().getMethod("b").invoke(conversation);
+                if (!android.text.TextUtils.isEmpty(url)) urls = java.util.Collections.singletonList(url);
+            }
+            if (urls.isEmpty()) {
+                Class<?> profiles = Class.forName("aak", false, loader);
                 Object profile = profiles.getMethod("g", String.class, boolean.class).invoke(null, id, true);
-                String url = profile == null ? "" : (String) profile.getClass().getField("g").get(profile);
-                urls = android.text.TextUtils.isEmpty(url)
-                    ? conversationAvatarUrls(loader, id) : java.util.Collections.singletonList(url);
+                String url = profile == null ? "" : (String) profile.getClass().getField("j").get(profile);
+                if (!android.text.TextUtils.isEmpty(url)) urls = java.util.Collections.singletonList(url);
             }
             if (urls.isEmpty()) return;
             Class<?> type = Class.forName("com.zing.zalo.zdesign.component.Avatar", false, loader);
             View image = (View) type.getConstructor(android.content.Context.class).newInstance(context);
-            type.getMethod("setSizeAvatar", int.class).invoke(image, size);
+            Class<?> token = Class.forName("ox0", false, loader);
+            type.getMethod("i", android.content.Context.class, token).invoke(image, context,
+                token.getField("SIZE_48").get(null));
+            type.getMethod("setAvatarGroup", boolean.class).invoke(image, urls.size() > 1);
             type.getMethod("g", java.util.List.class).invoke(image, urls);
-            avatar.addView(image, new FrameLayout.LayoutParams(-1, -1));
+            int edge = Math.round(48 * context.getResources().getDisplayMetrics().density);
+            image.setScaleX(size / (float) edge);
+            image.setScaleY(size / (float) edge);
+            avatar.setClipChildren(false);
+            avatar.addView(image, new FrameLayout.LayoutParams(edge, edge, android.view.Gravity.CENTER));
             boundId[0] = id;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) { }
     }
 
-    private static boolean bindNativeGroupAvatar(Object presenter, ClassLoader loader, String id,
+    private static boolean bindNativeConversationAvatar(Object conversation, ClassLoader loader,
             FrameLayout slot, int size) {
         try {
-            Class<?> groupType = Class.forName("jrb", false, loader);
-            Object group = Class.forName("fwb", false, loader).getMethod("f", String.class).invoke(null, id);
-            if (!groupType.isInstance(group)) group = presenter.getClass().getField("E4").get(presenter);
-            if (!groupType.isInstance(group)) return false;
-
             android.content.Context context = slot.getContext();
-            Class<?> tokenType = Class.forName("wu0", false, loader);
-            Class<?> moduleType = Class.forName("pu0", false, loader);
+            Class<?> tokenType = Class.forName("ox0", false, loader);
+            Class<?> moduleType = Class.forName("hx0", false, loader);
             Class<?> drawingType = Class.forName("com.zing.zalo.uidrawing.ModulesView", false, loader);
             Object token = tokenType.getField("SIZE_48").get(null);
-            Object module = Class.forName("jup", false, loader).getConstructor(android.content.Context.class, tokenType)
+            Object module = Class.forName("req", false, loader).getConstructor(android.content.Context.class, tokenType)
                 .newInstance(context, token);
             View drawing = (View) drawingType.getConstructor(android.content.Context.class).newInstance(context);
-            drawingType.getMethod("I", Class.forName("fog", false, loader)).invoke(drawing, module);
-            java.lang.reflect.Method bindGroup = Class.forName("do10", false, loader)
-                .getDeclaredMethod("c", moduleType, groupType);
-            bindGroup.setAccessible(true);
-            bindGroup.invoke(null, module, group);
+            drawingType.getMethod("I", Class.forName("t3h", false, loader)).invoke(drawing, module);
+            Class<?> binder = Class.forName("vd20", false, loader);
+            binder.getMethod("c", moduleType, conversation.getClass()).invoke(null, module, conversation);
             int nativeSize = Math.round(48 * context.getResources().getDisplayMetrics().density);
             drawing.setScaleX(size / (float) nativeSize);
             drawing.setScaleY(size / (float) nativeSize);
@@ -237,21 +319,9 @@ public final class ChatScreenGlass {
         }
     }
 
-    private static java.util.List<String> activeGroupAvatarUrls(Object presenter, ClassLoader loader, String id) {
-        try {
-            Object group = presenter.getClass().getField("E4").get(presenter);
-            java.util.List<String> urls = groupAvatarUrls(group);
-            if (!urls.isEmpty()) return urls;
-            group = Class.forName("fwb", false, loader).getMethod("f", String.class).invoke(null, id);
-            return groupAvatarUrls(group);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-            return java.util.Collections.emptyList();
-        }
-    }
-
     private static java.util.List<String> groupAvatarUrls(Object group) throws ReflectiveOperationException {
         if (group == null) return java.util.Collections.emptyList();
-        String groupUrl = (String) group.getClass().getField("e").get(group);
+        String groupUrl = (String) group.getClass().getField("c").get(group);
         if (!android.text.TextUtils.isEmpty(groupUrl)) return java.util.Collections.singletonList(groupUrl);
         Object members = group.getClass().getMethod("d").invoke(group);
         java.util.List<String> urls = new java.util.ArrayList<>();
@@ -262,24 +332,6 @@ public final class ChatScreenGlass {
             }
         }
         return urls;
-    }
-
-    private static java.util.List<String> conversationAvatarUrls(ClassLoader loader, String id)
-            throws ReflectiveOperationException {
-        Object manager = Class.forName("s76", false, loader).getMethod("a").invoke(null);
-        Object rows = manager.getClass().getMethod("m").invoke(manager);
-        if (!(rows instanceof java.util.List<?>)) return java.util.Collections.emptyList();
-        for (Object row : (java.util.List<?>) rows) {
-            if (row == null || !"r24".equals(row.getClass().getName())) continue;
-            String profileId = (String) row.getClass().getMethod("e").invoke(row);
-            Object conversation = row.getClass().getField("f").get(row);
-            if (conversation == null) continue;
-            String conversationId = (String) conversation.getClass().getField("b").get(conversation);
-            if (!id.equals(profileId) && !id.equals(conversationId)) continue;
-            Object group = conversation.getClass().getMethod("f", boolean.class).invoke(conversation, false);
-            return groupAvatarUrls(group);
-        }
-        return java.util.Collections.emptyList();
     }
 
     private static void alignHeadingItem(View item, View header, int target) {
@@ -299,9 +351,10 @@ public final class ChatScreenGlass {
     private static void attach(View root, Object chat, java.lang.reflect.Field drawerField) {
         if (root == null) return;
         View header = find(root, "zds_action_bar");
-        boolean customHeading = ZenPrefs.customAvatar(root.getContext(), ZenPrefs.CHAT_HEADER_AVATAR);
+        boolean foldTestUi = ZenPrefs.isFoldTestUi(root.getContext());
+        boolean customHeading = foldTestUi || ZenPrefs.customAvatar(root.getContext(), ZenPrefs.CHAT_HEADER_AVATAR);
         if (header != null && customHeading) alignConversationHeading(header, chat);
-        if (!ZenPrefs.glassEnabled(root.getContext(), ZenPrefs.LIQUID_GLASS_CHAT)) return;
+        if (!foldTestUi && !ZenPrefs.glassEnabled(root.getContext(), ZenPrefs.LIQUID_GLASS_CHAT)) return;
         View backdrop = find(root, "chatlinelist");
         View composer = find(root, "chat_input_bar_container");
         if (backdrop == null || header == null || !(header.getParent() instanceof FrameLayout)
@@ -315,8 +368,13 @@ public final class ChatScreenGlass {
         FrameLayout headerHost = (FrameLayout) header.getParent();
         FrameLayout composerHost = (FrameLayout) composer;
         if (headerHost.findViewWithTag("zen_chat_header_glass") != null) return;
+        if (foldTestUi && backdrop instanceof android.view.ViewGroup backdropGroup) {
+            backdropGroup.setClipToPadding(false);
+        }
         GlassStrip top = new GlassStrip(headerHost, backdrop, "zen_chat_header_glass");
         GlassStrip bottom = new GlassStrip(composerHost, backdrop, "zen_chat_composer_glass");
+        PinBannerGlass pinGlass = foldTestUi ? new PinBannerGlass(headerHost, backdrop) : null;
+        View foldCloseButton = foldTestUi ? installFoldCloseButton(headerHost, header) : null;
         backdrop.setOverScrollMode(View.OVER_SCROLL_NEVER);
         if (editor instanceof android.widget.TextView) {
             ((android.widget.TextView) editor).setCursorVisible(true);
@@ -330,6 +388,17 @@ public final class ChatScreenGlass {
         View title = headerButton(header, "getMiddleTitleItem");
         float density = composer.getResources().getDisplayMetrics().density;
         View subtitle = headerButton(header, "getMiddleSubTitleItem");
+        if (foldTestUi && title != null) {
+            top.pieces[1].setOnClickListener(v -> {
+                View targetTitle = headerButton(header, "getMiddleTitleItem");
+                if (targetTitle != null) targetTitle.performClick();
+                else title.performClick();
+            });
+            top.pieces[1].setOnLongClickListener(v -> {
+                View targetTitle = headerButton(header, "getMiddleTitleItem");
+                return targetTitle != null ? targetTitle.performLongClick() : title.performLongClick();
+            });
+        }
         java.util.WeakHashMap<View, Boolean> tintedActions = new java.util.WeakHashMap<>();
         int[] menuLocation = new int[2];
         int[] actionLocation = new int[2];
@@ -339,11 +408,15 @@ public final class ChatScreenGlass {
                 Object value = drawerField.get(chat);
                 if (value instanceof View) drawer = (View) value;
             } catch (IllegalAccessException ignored) { }
-            if (!FoldChrome.hasFoldHeaderBackground(header)
-                    && header.isShown() && header.getWidth() > 0 && header.getHeight() > 0) {
+            boolean activeHeader = header.isShown() && header.getWidth() > 0 && header.getHeight() > 0;
+            if ((foldTestUi || !FoldChrome.hasFoldHeaderBackground(header)) && activeHeader) {
                 View currentTitle = title != null && title.isShown() ? title : headerButton(header, "getMiddleTitleItem");
                 View currentSubtitle = subtitle != null && subtitle.isShown() ? subtitle : headerButton(header, "getMiddleSubTitleItem");
-                top.header(customHeading ? null : back, currentTitle, drawer);
+                if (foldTestUi) {
+                    top.telegramHeader(headerHost, header, back, foldCloseButton, currentTitle, drawer);
+                } else {
+                    top.header(customHeading ? null : back, currentTitle, drawer);
+                }
                 clearBackground(header);
                 clearBackground(headerHost);
                 if (root.hasWindowFocus()) LiquidGlassNav.applySearchStatusBar(header);
@@ -365,31 +438,50 @@ public final class ChatScreenGlass {
                 }
             } else {
                 top.hide();
+                if (foldCloseButton != null && foldCloseButton.getVisibility() != View.GONE) {
+                    foldCloseButton.setVisibility(View.GONE);
+                }
+            }
+            if (pinGlass != null) {
+                View pinBanner = findPinBanner(root, chat);
+                pinGlass.update(pinBanner, top.pieces[1]);
             }
             if (editor.isShown() && emoji.isShown() && editor.getHeight() > 0) {
                 View end = send.isShown() && send.getWidth() > 0 ? send : gallery;
                 if (end.isShown() && end.getWidth() > 0) {
-                    compactActions(more, composer.findViewWithTag("zen_rich_text_aa"), voice, gallery, send);
-                    restoreMicrophone(voice, Math.round(24 * density));
-                    float shift = Math.round(4 * density);
-                    if (drawer != null && drawer.isShown() && drawer.getWidth() > 0) {
-                        drawer.getLocationInWindow(menuLocation);
-                        end.getLocationInWindow(actionLocation);
-                        int menuCenter = menuLocation[0] + drawer.getWidth() / 2;
-                        int actionCenter = actionLocation[0] + end.getWidth() / 2 - Math.round(end.getTranslationX());
-                        shift = menuCenter - actionCenter;
+                    View richAa = composer.findViewWithTag("zen_rich_text_aa");
+                    if (foldTestUi) {
+                        compactActions(more, richAa, voice, gallery, send);
+                        restoreMicrophone(voice, Math.round(22 * density));
+                        bottom.telegramComposer(composerHost, emoji, editor, more, richAa, gallery, voice, send,
+                            ZaloUi.isDarkMode(root.getContext()));
+                    } else {
+                        compactActions(more, richAa, voice, gallery, send);
+                        restoreMicrophone(voice, Math.round(24 * density));
+                        float shift = Math.round(4 * density);
+                        if (drawer != null && drawer.isShown() && drawer.getWidth() > 0) {
+                            drawer.getLocationInWindow(menuLocation);
+                            end.getLocationInWindow(actionLocation);
+                            int menuCenter = menuLocation[0] + drawer.getWidth() / 2;
+                            int actionCenter = actionLocation[0] + end.getWidth() / 2 - Math.round(end.getTranslationX());
+                            shift = menuCenter - actionCenter;
+                        }
+                        if (end.getTranslationX() != shift) end.setTranslationX(shift);
+                        bottom.composer(emoji, editor, end);
                     }
-                    if (end.getTranslationX() != shift) end.setTranslationX(shift);
-                    bottom.composer(emoji, editor, end);
                     clearBackground(composerHost);
                     clearComposerSeparator(composerHost);
                     if (!ZaloUi.isDarkMode(root.getContext())) {
-                        LiquidGlassNav.ensureDarkSearchIcons(composerHost);
+                        if (!foldTestUi) LiquidGlassNav.ensureDarkSearchIcons(composerHost);
+                        else ensureTelegramComposerTints(emoji, more, richAa, gallery, voice, send, false);
                         if (editor instanceof android.widget.TextView) {
                             android.widget.TextView text = (android.widget.TextView) editor;
                             if (text.getCurrentTextColor() != android.graphics.Color.BLACK) text.setTextColor(android.graphics.Color.BLACK);
-                            if (text.getCurrentHintTextColor() != android.graphics.Color.BLACK) text.setHintTextColor(android.graphics.Color.BLACK);
+                            int hintColor = foldTestUi ? 0xFF6B7785 : android.graphics.Color.BLACK;
+                            if (text.getCurrentHintTextColor() != hintColor) text.setHintTextColor(hintColor);
                         }
+                    } else if (foldTestUi) {
+                        ensureTelegramComposerTints(emoji, more, richAa, gallery, voice, send, true);
                     }
                     if (composerHost.getParent() instanceof FrameLayout) {
                         FrameLayout wrapper = (FrameLayout) composerHost.getParent();
@@ -510,6 +602,157 @@ public final class ChatScreenGlass {
         }
     }
 
+    private static View installFoldCloseButton(FrameLayout headerHost, View header) {
+        android.content.Context context = headerHost.getContext();
+        float density = context.getResources().getDisplayMetrics().density;
+        int size = Math.round(TELE_HEADER_HEIGHT_DP * density);
+        android.widget.TextView close = new android.widget.TextView(context);
+        close.setTag("zen_fold_tele_close");
+        close.setText("✕");
+        close.setTextSize(17);
+        close.setGravity(android.view.Gravity.CENTER);
+        close.setTextColor(ZaloUi.isDarkMode(context) ? 0xFFF3F7FD : 0xFF1A1D21);
+        close.setContentDescription("Đóng cuộc trò chuyện");
+        close.setElevation(header.getElevation() + 2 * density);
+        close.setVisibility(View.GONE);
+        close.setOnClickListener(v -> app.template.extension.zalo.messages.FoldMessages.closeCurrentRightChat(headerHost));
+        headerHost.addView(close, new FrameLayout.LayoutParams(size, size, android.view.Gravity.TOP | android.view.Gravity.START));
+        return close;
+    }
+
+    private static View findPinBanner(View root, Object chat) {
+        try {
+            Object field = chat.getClass().getField("J2").get(chat);
+            if (field instanceof View v) return v;
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        return findByClassName(root, "com.zing.zalo.pinboard.PinTopicBanner");
+    }
+
+    private static View findByClassName(View view, String className) {
+        if (view == null) return null;
+        if (className.equals(view.getClass().getName())) return view;
+        if (view instanceof android.view.ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findByClassName(group.getChildAt(i), className);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static void ensureTelegramComposerTints(View emoji, View more, View richAa, View gallery,
+            View voice, View send, boolean dark) {
+        View primary = (send != null && send.isShown() && send.getWidth() > 0) ? send
+            : (voice != null && voice.isShown() && voice.getWidth() > 0 ? voice : gallery);
+        int pillTint = dark ? 0xFFE8EEF5 : 0xFF334155;
+        for (View v : new View[] { emoji, more, richAa, gallery, voice, send }) {
+            if (v == null || !v.isShown()) continue;
+            tintIconTree(v, v == primary ? android.graphics.Color.WHITE : pillTint);
+        }
+    }
+
+    private static void tintIconTree(View view, int color) {
+        if (view instanceof android.widget.ImageView iv) {
+            android.graphics.ColorFilter current = iv.getColorFilter();
+            if (!(current instanceof android.graphics.PorterDuffColorFilter)) {
+                iv.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+            } else {
+                iv.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+            }
+        } else if (view instanceof android.widget.TextView tv) {
+            if (tv.getCurrentTextColor() != color) tv.setTextColor(color);
+        } else if (view instanceof android.view.ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) tintIconTree(group.getChildAt(i), color);
+        }
+    }
+
+    private static final class PinBannerGlass {
+        private final FrameLayout host;
+        private final LiquidGlassView glass;
+        private final View accentBar;
+        private final int[] hostPos = new int[2];
+        private final int[] bannerPos = new int[2];
+        private View lastBanner;
+
+        PinBannerGlass(FrameLayout host, View backdrop) {
+            this.host = host;
+            android.content.Context ctx = host.getContext();
+            float density = ctx.getResources().getDisplayMetrics().density;
+            this.glass = new LiquidGlassView(ctx);
+            this.glass.setTag("zen_pin_banner_glass");
+            this.glass.setBackdropSource(backdrop);
+            this.glass.setSampleNearestSourceEdge(true);
+            this.glass.setDynamicBackground(true);
+            this.glass.setCornerRadius(Math.round(14 * density));
+            this.glass.setVisibility(View.INVISIBLE);
+            LiquidGlassNav.registerHeader(this.glass);
+            boolean dark = ZaloUi.isDarkMode(ctx);
+            LiquidGlassNav.applyThemeEdge(this.glass, dark);
+            android.graphics.drawable.GradientDrawable rim = new android.graphics.drawable.GradientDrawable();
+            rim.setColor(android.graphics.Color.TRANSPARENT);
+            rim.setCornerRadius(Math.round(14 * density));
+            rim.setStroke(Math.max(1, Math.round(density)), dark ? 0x55FFFFFF : 0x40000000);
+            this.glass.setForeground(rim);
+
+            this.accentBar = new View(ctx);
+            android.graphics.drawable.GradientDrawable barBg = new android.graphics.drawable.GradientDrawable();
+            barBg.setColor(TELE_BLUE);
+            barBg.setCornerRadius(Math.round(2 * density));
+            this.accentBar.setBackground(barBg);
+            FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
+                Math.round(3 * density), android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+            int margin = Math.round(8 * density);
+            blp.setMargins(margin, Math.round(9 * density), 0, Math.round(9 * density));
+            this.glass.addView(this.accentBar, blp);
+
+            host.addView(this.glass, 0, new FrameLayout.LayoutParams(0, 0));
+        }
+
+        void update(View banner, View middleHeaderPill) {
+            if (banner == null || !banner.isShown() || banner.getWidth() <= 0 || banner.getHeight() <= 0) {
+                if (glass.getVisibility() != View.INVISIBLE) glass.setVisibility(View.INVISIBLE);
+                return;
+            }
+            float density = host.getResources().getDisplayMetrics().density;
+            int side = Math.round(TELE_DOCK_SIDE_DP * density);
+            if (lastBanner != banner) {
+                lastBanner = banner;
+                clearTreeBackgrounds(banner, 2);
+                banner.setPaddingRelative(side + Math.round(8 * density), banner.getPaddingTop(),
+                    side + Math.round(4 * density), banner.getPaddingBottom());
+            }
+            host.getLocationInWindow(hostPos);
+            banner.getLocationInWindow(bannerPos);
+            int y = bannerPos[1] - hostPos[1];
+            if (middleHeaderPill != null && middleHeaderPill.getVisibility() == View.VISIBLE && middleHeaderPill.getHeight() > 0) {
+                int minTop = middleHeaderPill.getBottom() + Math.round(6 * density);
+                if (y < minTop) {
+                    banner.setTranslationY(banner.getTranslationY() + (minTop - y));
+                    y = minTop;
+                }
+            }
+            int x = side;
+            int width = Math.max(0, host.getWidth() - side * 2);
+            int height = banner.getHeight();
+            if (glass.getVisibility() != View.VISIBLE) glass.setVisibility(View.VISIBLE);
+            if (glass.getLeft() != x || glass.getTop() != y || glass.getWidth() != width || glass.getHeight() != height) {
+                glass.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+                glass.layout(x, y, x + width, y + height);
+            }
+        }
+
+        private static void clearTreeBackgrounds(View view, int depth) {
+            if (view == null || depth < 0) return;
+            clearBackground(view);
+            if (view instanceof android.view.ViewGroup group && depth > 0) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    clearTreeBackgrounds(group.getChildAt(i), depth - 1);
+                }
+            }
+        }
+    }
+
     static final class GlassStrip extends FrameLayout {
         private final LiquidGlassView[] pieces = new LiquidGlassView[3];
         private final int[] origin = new int[2];
@@ -584,6 +827,167 @@ public final class ChatScreenGlass {
             }
             int titleHeight = Math.round(height * 1.3f);
             place(1, left, centerY - titleHeight / 2, right - left, titleHeight);
+        }
+
+        void telegramHeader(FrameLayout headerHost, View header, View back, View foldClose, View title, View drawer) {
+            getLocationInWindow(origin);
+            int stripW = getWidth();
+            if (stripW <= 0) return;
+            int h = dp(TELE_HEADER_HEIGHT_DP);
+            int side = dp(TELE_DOCK_SIDE_DP);
+            int gap = dp(TELE_HEADER_GAP_DP);
+            int centerY = Math.round(header.getTop() + header.getTranslationY() + header.getHeight() / 2f);
+            int top = centerY - h / 2;
+
+            boolean nativeBackShown = back != null && back.isShown() && back.getWidth() > 0;
+            int leftCircleX = side;
+            place(0, leftCircleX, top, h, h);
+            if (nativeBackShown) {
+                if (foldClose != null && foldClose.getVisibility() != View.GONE) foldClose.setVisibility(View.GONE);
+                back.getLocationInWindow(position);
+                float origCx = position[0] - origin[0] + back.getWidth() / 2f - back.getTranslationX();
+                float wantCx = leftCircleX + h / 2f;
+                if (Math.abs(back.getTranslationX() - (wantCx - origCx)) > 0.5f) {
+                    back.setTranslationX(wantCx - origCx);
+                }
+                back.setAlpha(1f);
+                back.setClickable(true);
+            } else if (foldClose != null) {
+                if (foldClose.getVisibility() != View.VISIBLE) foldClose.setVisibility(View.VISIBLE);
+                foldClose.setTranslationX(leftCircleX);
+                foldClose.setTranslationY(top);
+            }
+
+            // Measure visible trailing actions (Call, Video, Drawer menu, etc.) into the right pill
+            int rightWidth = h;
+            if (drawer != null && drawer.getParent() instanceof android.view.ViewGroup trailingRow) {
+                int minL = Integer.MAX_VALUE, maxR = Integer.MIN_VALUE;
+                for (int i = 0; i < trailingRow.getChildCount(); i++) {
+                    View action = trailingRow.getChildAt(i);
+                    if (action.getVisibility() != View.VISIBLE || action.getWidth() <= 0) continue;
+                    action.getLocationInWindow(position);
+                    int aL = Math.round(position[0] - origin[0] - trailingRow.getTranslationX());
+                    int aR = aL + action.getWidth();
+                    if (aL < minL) minL = aL;
+                    if (aR > maxR) maxR = aR;
+                }
+                if (maxR > minL) {
+                    int span = maxR - minL;
+                    rightWidth = Math.max(h, Math.min(Math.round(stripW * 0.36f), span + dp(12)));
+                    float wantRightEdge = stripW - side - dp(6);
+                    float shift = wantRightEdge - maxR;
+                    if (Math.abs(trailingRow.getTranslationX() - shift) > 0.5f) {
+                        trailingRow.setTranslationX(shift);
+                    }
+                }
+            }
+            int rightX = Math.max(leftCircleX + h + gap * 2 + dp(64), stripW - side - rightWidth);
+            place(2, rightX, top, rightWidth, h);
+
+            int[] midBounds = computeTelegramHeaderMiddleBounds(leftCircleX + h, rightX, gap, dp(64));
+            place(1, midBounds[0], top, midBounds[1] - midBounds[0], h);
+        }
+
+        void telegramComposer(FrameLayout composerHost, View emoji, View editor,
+                View more, View richAa, View gallery, View voice, View send, boolean dark) {
+            int stripW = getWidth();
+            if (stripW <= 0) return;
+            getLocationInWindow(origin);
+            View clipStop = composerHost.getParent() instanceof android.view.ViewGroup parentGroup
+                ? parentGroup : composerHost;
+            disableAncestorsClipping(clipStop, composerHost, emoji, editor, more, richAa, gallery, voice, send);
+
+            int dockH = dp(TELE_DOCK_HEIGHT_DP);
+            int side = dp(TELE_DOCK_SIDE_DP);
+            int gap = dp(TELE_DOCK_GAP_DP);
+            int[] bounds = computeTelegramComposerBounds(stripW, side, gap, dockH);
+            int pillLeft = bounds[0], pillRight = bounds[1];
+            int circleLeft = bounds[2];
+
+            editor.getLocationInWindow(position);
+            int editorCenterY = position[1] - origin[1] + editor.getHeight() / 2;
+            int pillH = Math.max(dockH, editor.getHeight() + dp(10));
+            int pillTop = editorCenterY - pillH / 2;
+            int circleTop = pillTop + pillH - dockH;
+
+            // Hide slot 0; long pill lives in slot 1; solid Telegram blue circle lives in slot 2
+            place(0, 0, 0, 0, 0);
+            place(1, pillLeft, pillTop, pillRight - pillLeft, pillH);
+
+            LiquidGlassView blueCircle = pieces[2];
+            if (!"zen_tele_send_circle".equals(blueCircle.getTag())) {
+                blueCircle.setTag("zen_tele_send_circle");
+                blueCircle.setDynamicBackground(false);
+                blueCircle.setBackdropSource(null);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                bg.setColor(dark ? 0xFF1A8CE8 : TELE_BLUE);
+                bg.setStroke(Math.max(1, dp(1)), 0x44FFFFFF);
+                blueCircle.setBackground(bg);
+                blueCircle.setForeground(null);
+                blueCircle.setElevation(dp(4));
+            }
+            if (blueCircle.getVisibility() != VISIBLE) blueCircle.setVisibility(VISIBLE);
+            if (blueCircle.getLeft() != circleLeft || blueCircle.getTop() != circleTop
+                    || blueCircle.getWidth() != dockH || blueCircle.getHeight() != dockH) {
+                blueCircle.setCornerRadius(dockH / 2f);
+                blueCircle.measure(MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY));
+                blueCircle.layout(circleLeft, circleTop, circleLeft + dockH, circleTop + dockH);
+            }
+
+            View primary = (send != null && send.isShown() && send.getWidth() > 0) ? send
+                : (voice != null && voice.isShown() && voice.getWidth() > 0 ? voice : gallery);
+
+            // Center primary action inside the blue circle
+            if (primary != null && primary.getWidth() > 0) {
+                primary.getLocationInWindow(position);
+                float origCx = position[0] - origin[0] + primary.getWidth() / 2f - primary.getTranslationX();
+                float wantCx = circleLeft + dockH / 2f;
+                float shift = wantCx - origCx;
+                if (Math.abs(primary.getTranslationX() - shift) > 0.5f) primary.setTranslationX(shift);
+            }
+
+            // Pack remaining visible accessories cleanly inside the right edge of the long pill
+            float cursorRight = pillRight - dp(6);
+            for (View aux : new View[] { gallery, more, richAa, voice, send }) {
+                if (aux == null || aux == primary || !aux.isShown() || aux.getWidth() <= 0) {
+                    if (aux != null && aux != primary && aux.getTranslationX() != 0f) aux.setTranslationX(0f);
+                    continue;
+                }
+                aux.getLocationInWindow(position);
+                float origRight = position[0] - origin[0] + aux.getWidth() - aux.getTranslationX();
+                float shift = cursorRight - origRight;
+                if (Math.abs(aux.getTranslationX() - shift) > 0.5f) aux.setTranslationX(shift);
+                cursorRight -= aux.getWidth() + dp(2);
+            }
+            if (emoji != null && emoji.isShown() && emoji.getWidth() > 0) {
+                emoji.getLocationInWindow(position);
+                float origLeft = position[0] - origin[0] - emoji.getTranslationX();
+                float wantLeft = pillLeft + dp(6);
+                float shift = wantLeft - origLeft;
+                if (Math.abs(emoji.getTranslationX() - shift) > 0.5f) emoji.setTranslationX(shift);
+            }
+            editor.getLocationInWindow(position);
+            int editorRight = position[0] - origin[0] + editor.getWidth();
+            int neededEndPad = Math.max(dp(8), editorRight - Math.round(cursorRight) + dp(4));
+            if (editor.getPaddingEnd() < neededEndPad) {
+                editor.setPaddingRelative(editor.getPaddingStart(), editor.getPaddingTop(),
+                    neededEndPad, editor.getPaddingBottom());
+            }
+        }
+
+        private static void disableAncestorsClipping(View rootHost, View... children) {
+            for (View child : children) {
+                if (child == null) continue;
+                for (android.view.ViewParent p = child.getParent(); p instanceof android.view.ViewGroup;
+                        p = p.getParent()) {
+                    android.view.ViewGroup g = (android.view.ViewGroup) p;
+                    if (g.getClipChildren()) g.setClipChildren(false);
+                    if (g.getClipToPadding()) g.setClipToPadding(false);
+                    if (g == rootHost) break;
+                }
+            }
         }
 
         void composer(View first, View editor, View last) {

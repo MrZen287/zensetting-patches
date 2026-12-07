@@ -29,7 +29,7 @@ val hideMessageAdsPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch)
@@ -95,14 +95,14 @@ val hideMessageAdsPatch = bytecodePatch(
 
         check(matches.size == 1) { "Expected one Messages ad row builder, found ${matches.size}" }
         val match = matches.single()
-        check(match.method.implementation!!.registerCount == 8)
         val instructions = match.method.implementation!!.instructions.toList()
+        val scratchReg = (instructions[match.insertionIndex] as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA
         match.method.addInstructionsWithLabels(match.insertionIndex, """
             invoke-static {}, Lcom/zing/zalo/MainApplication;->getAppContext()Landroid/content/Context;
-            move-result-object v5
-            invoke-static {v5}, $MESSAGES_TAB->isMessageAdsHidden(Landroid/content/Context;)Z
-            move-result v5
-            if-eqz v5, :zen_show_message_ad
+            move-result-object v$scratchReg
+            invoke-static {v$scratchReg}, $MESSAGES_TAB->isMessageAdsHidden(Landroid/content/Context;)Z
+            move-result v$scratchReg
+            if-eqz v$scratchReg, :zen_show_message_ad
             goto :zen_next_message_ad
         """.trimIndent(),
             ExternalLabel("zen_show_message_ad", instructions[match.insertionIndex]),

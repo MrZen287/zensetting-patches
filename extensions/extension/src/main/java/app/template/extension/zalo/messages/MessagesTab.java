@@ -22,14 +22,18 @@ public final class MessagesTab {
         return ZenPrefs.bool(context, ZenPrefs.HIDE_MESSAGE_ADS, false);
     }
 
+    public static boolean isFriendSuggestionsHidden(Context context) {
+        return app.template.extension.zalo.extras.ZenExtras.isClutterCleaned();
+    }
+
     /**
      * Asks Zalo to rebuild the Messages list so a changed option shows at once.
      * {@code caller} is the patch a failure is logged under.
      */
     public static void refreshList(Patch caller) {
         try {
-            // MessageManager singleton p8g.w(); M() reschedules the tab message list rebuild.
-            Object repository = Class.forName("p8g").getMethod("w").invoke(null);
+            // MessageManager singleton gng.s(); M() reschedules the tab message list rebuild.
+            Object repository = Class.forName("gng").getMethod("s").invoke(null);
             repository.getClass().getMethod("M").invoke(repository);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             ZenLog.w(caller, "MessagesTab", "Messages refresh unavailable", failure);

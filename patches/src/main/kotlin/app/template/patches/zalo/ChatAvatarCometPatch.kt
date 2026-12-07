@@ -20,7 +20,7 @@ val chatAvatarCometPatch = bytecodePatch(
         name = "Zalo",
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
     extendWith("extensions/extension.mpe")
     execute { installChatAvatarComet() }
@@ -43,32 +43,32 @@ internal fun installChatAvatarComet() {
         draw.replaceInstruction(restore, "invoke-static {v1, v2}, $hook")
     }
     val normalRow = context.mutableClassDefBy("Lcom/zing/zalo/ui/moduleview/message/NormalMsgModuleView;")
-    val create = normalRow.methods.single { it.name == "V" && it.returnType == "Lfog;" }
+    val create = normalRow.methods.single { it.name == "V" && it.returnType == "Lt3h;" }
     val marker = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->markListAvatar(Landroid/view/View;Ljava/lang/Object;)V"
     val createCode = create.implementation!!.instructions.toList()
     if (createCode.none { (it as? ReferenceInstruction)?.reference?.toString() == marker }) {
         val setAvatar = createCode.indices.single {
             (createCode[it] as? ReferenceInstruction)?.reference?.toString() ==
-                "Lcom/zing/zalo/ui/moduleview/message/TabMsgCommonItemModuleView;->setMAvatar(Lpu0;)V"
+                "Lcom/zing/zalo/ui/moduleview/message/TabMsgCommonItemModuleView;->setMAvatar(Lhx0;)V"
         }
         val call = createCode[setAvatar] as FiveRegisterInstruction
         check(call.registerCount == 2)
         create.addInstructions(setAvatar + 1, "invoke-static {v${call.registerC}, v${call.registerD}}, $marker")
     }
 
-    val module = context.mutableClassDefBy("Lpu0;")
+    val module = context.mutableClassDefBy("Lhx0;")
     val drawAvatar = module.methods.single { it.name == "t" && it.parameterTypes == listOf("Landroid/graphics/Canvas;") }
     val drawList = "Lapp/template/extension/zalo/ui/ChatAvatarComet;->drawListAvatar(Ljava/lang/Object;Landroid/graphics/Canvas;II)V"
     val drawCode = drawAvatar.implementation!!.instructions.toList()
     if (drawCode.none { (it as? ReferenceInstruction)?.reference?.toString() == drawList }) {
         val drawChildren = drawCode.indices.single {
-            (drawCode[it] as? ReferenceInstruction)?.reference?.toString() ==
-                "La3c;->t(Landroid/graphics/Canvas;)V"
+            drawCode[it].opcode == com.android.tools.smali.dexlib2.Opcode.INVOKE_SUPER &&
+                (drawCode[it] as? ReferenceInstruction)?.reference?.toString()?.endsWith("->t(Landroid/graphics/Canvas;)V") == true
         }
         check(drawAvatar.implementation!!.registerCount == 9)
         drawAvatar.addInstructions(drawChildren + 1, """
-            iget v0, p0, Lfog;->l:I
-            iget v1, p0, Lfog;->m:I
+            iget v0, p0, Lt3h;->l:I
+            iget v1, p0, Lt3h;->m:I
             invoke-static {p0, p1, v0, v1}, $drawList
         """.trimIndent())
     }

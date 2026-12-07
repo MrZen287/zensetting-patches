@@ -522,7 +522,7 @@ public final class RichTextToolbar {
             int from = revealed;
             ValueAnimator next = ValueAnimator.ofInt(from, target);
             next.setDuration(target > from ? OPEN_MS : CLOSE_MS);
-            next.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+            next.setInterpolator(app.template.extension.zalo.ui.ZenMotion.standard());
             next.addUpdateListener(animation -> applyReveal((int) animation.getAnimatedValue()));
             next.addListener(new AnimatorListenerAdapter() {
                 private boolean cancelled;

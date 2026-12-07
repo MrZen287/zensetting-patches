@@ -80,13 +80,21 @@ public final class ZenSettingsPage {
     static final int FEATURE_RICH_TEXT = 1 << 20;
     static final int FEATURE_APP_ICON = 1 << 21;
     static final int FEATURE_LIQUID_GLASS_NAV = 1 << 22;
-    static final int FEATURE_CONVERSATION_FOLDERS = 1 << 23;
+    static final long FEATURE_CONVERSATION_FOLDERS = 1L << 23;
+    static final long FEATURE_NOTIFICATION_COOLDOWN = 1L << 24;
+    static final long FEATURE_QUICK_RENAME = 1L << 25;
+    static final long FEATURE_GROUP_NICKNAMES = 1L << 26;
+    static final long FEATURE_HIGH_QUALITY_VOICE = 1L << 27;
+    static final long FEATURE_EXPAND_MULTI_SELECT = 1L << 28;
+    static final long FEATURE_CLEAN_CLUTTER = 1L << 30;
+    static final long FEATURE_BLOCK_TRACKERS = 1L << 31;
+    static final long FEATURE_BLOCK_TRACKING_ENDPOINTS = 1L << 32;
 
-    static void attach(View root, View anchor, int feature) {
+    static void attach(View root, View anchor, long feature) {
         registeredFeatures |= feature;
     }
 
-    private static int registeredFeatures;
+    private static long registeredFeatures;
 
     private static final int PERSONAL_GEAR_TAG = 0x7e0f0338;
     private static final String ZALO_SETTINGS_ROW = "zen_personal_zalo_settings";
@@ -109,8 +117,8 @@ public final class ZenSettingsPage {
             if (ZenPrefs.bool(context, ZenPrefs.FOLD_MESSAGES, false)
                     && context.getResources().getConfiguration().screenWidthDp >= 600) return;
             ClassLoader loader = owner.getClass().getClassLoader();
-            Class<?> rowType = Class.forName("qdn", false, loader);
-            Class<?> itemType = Class.forName("k49", false, loader);
+            Class<?> rowType = Class.forName("qvn", false, loader);
+            Class<?> itemType = Class.forName("xc9", false, loader);
             java.lang.reflect.Field marker = rowType.getField("p");
             int index = 0;
             for (; index < rows.size(); index++) {
@@ -149,10 +157,7 @@ public final class ZenSettingsPage {
             if (ZEN_SETTINGS_ROW.equals(marker)) {
                 showPersonalZenSettings(context, null);
             } else if (!FoldMessages.openSettingsInList()) {
-                Class<?> main = Class.forName("com.zing.zalo.ui.maintab.MainTabView", false,
-                    personal.getClass().getClassLoader());
-                Object host = main.getMethod("z6").invoke(null);
-                if (host != null) main.getMethod("w5", int.class).invoke(host, 5);
+                openNativeZaloSettings(personal.getClass().getClassLoader());
             }
             return true;
         } catch (ReflectiveOperationException | RuntimeException failure) {
@@ -166,7 +171,28 @@ public final class ZenSettingsPage {
     }
 
     public static void showFromDock(View source, Runnable onDismiss) {
+        animateSettingsGear(source);
         showPersonalZenSettings(source.getContext(), source, onDismiss);
+    }
+
+    private static void animateSettingsGear(View target) {
+        if (target == null) return;
+        try {
+            target.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+            View icon = target.findViewWithTag("zen_rotating_gear");
+            View animated = icon != null ? icon : target;
+            animated.animate().cancel();
+            animated.setScaleX(0.86f);
+            animated.setScaleY(0.86f);
+            animated.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .rotationBy(60f)
+                .setDuration(180L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
+        } catch (RuntimeException ignored) { }
     }
 
     private static void showPersonalZenSettings(Context context, View source, Runnable onDismiss) {
@@ -174,7 +200,11 @@ public final class ZenSettingsPage {
             new EntryState(FEATURE_ZELDRIS | FEATURE_TYPING | FEATURE_READ_RECEIPTS |
                 FEATURE_DELIVERY_RECEIPTS | FEATURE_RECALLED_MESSAGES | FEATURE_DISCOVERY |
                 FEATURE_ONLINE_STATUS | FEATURE_CUSTOM_FONT | FEATURE_CUSTOM_SOUNDS |
-                FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND | FEATURE_AVATAR_COMET | FEATURE_BUG_LOG | registeredFeatures), onDismiss);
+                FEATURE_CALL_RECORDING | FEATURE_CALL_BACKGROUND | FEATURE_AVATAR_COMET | FEATURE_BUG_LOG |
+                FEATURE_NOTIFICATION_COOLDOWN | FEATURE_QUICK_RENAME | FEATURE_GROUP_NICKNAMES |
+                FEATURE_HIGH_QUALITY_VOICE | FEATURE_EXPAND_MULTI_SELECT |
+                FEATURE_CLEAN_CLUTTER | FEATURE_BLOCK_TRACKERS | FEATURE_BLOCK_TRACKING_ENDPOINTS |
+                registeredFeatures), onDismiss);
     }
 
     private static void attachPersonalGear(View personal, View fallback) {
@@ -198,7 +228,10 @@ public final class ZenSettingsPage {
                 target.setTag("zen_pro_gear");
                 target.setContentDescription("Cài đặt Zen");
                 target.setFocusable(true);
-                target.setOnClickListener(view -> fallback.performClick());
+                target.setOnClickListener(view -> {
+                    animateSettingsGear(view);
+                    fallback.performClick();
+                });
                 int gearId = context.getResources().getIdentifier(
                     "zds_ic_setting_line_24", "drawable", context.getPackageName());
                 android.graphics.drawable.Drawable gear = gearId == 0
@@ -353,9 +386,9 @@ public final class ZenSettingsPage {
     }
 
     private static final class EntryState {
-        private int features;
+        private long features;
 
-        private EntryState(int features) {
+        private EntryState(long features) {
             this.features = features;
         }
     }
@@ -366,10 +399,19 @@ public final class ZenSettingsPage {
 
     private static void show(Context context, boolean darkMode, EntryState state, Runnable onDismiss) {
         boolean vietnamese = ZaloEnv.isVietnamese(Patch.CORE, context);
-        int features = state.features;
+        long features = state.features;
+        boolean hasQuickRename = (features & FEATURE_QUICK_RENAME) != 0 || ZenLog.hasApplied(Patch.QUICK_RENAME_IN_CHAT_HEADER);
+        boolean hasGroupNicknames = (features & FEATURE_GROUP_NICKNAMES) != 0 || ZenLog.hasApplied(Patch.ENABLE_GROUP_NICKNAMES);
+        boolean hasHighQualityVoice = (features & FEATURE_HIGH_QUALITY_VOICE) != 0 || ZenLog.hasApplied(Patch.HIGH_QUALITY_VOICE_MESSAGES);
+        boolean hasExpandMultiSelect = (features & FEATURE_EXPAND_MULTI_SELECT) != 0 || ZenLog.hasApplied(Patch.EXPAND_MULTI_SELECT_LIMIT);
+        boolean hasCleanClutter = (features & FEATURE_CLEAN_CLUTTER) != 0 || ZenLog.hasApplied(Patch.CLEAN_ZALO_CLUTTER);
+        boolean hasBlockTrackers = (features & FEATURE_BLOCK_TRACKERS) != 0 || ZenLog.hasApplied(Patch.BLOCK_BACKGROUND_TRACKERS);
+        boolean hasBlockTrackingEndpoints = (features & FEATURE_BLOCK_TRACKING_ENDPOINTS) != 0 || ZenLog.hasApplied(Patch.BLOCK_ZALO_TRACKING_ENDPOINTS);
+        boolean hasNotificationCooldown = (features & FEATURE_NOTIFICATION_COOLDOWN) != 0 || ZenLog.hasApplied(Patch.NOTIFICATION_COOLDOWN);
         boolean hasChatFeatures = (features & (FEATURE_ONLINE_STATUS | FEATURE_REACTION |
             FEATURE_TYPING | FEATURE_READ_RECEIPTS | FEATURE_DELIVERY_RECEIPTS |
-            FEATURE_RECALLED_MESSAGES | FEATURE_CONVERSATION_PROTECTION)) != 0;
+            FEATURE_RECALLED_MESSAGES | FEATURE_CONVERSATION_PROTECTION)) != 0
+            || hasQuickRename || hasGroupNicknames || hasHighQualityVoice || hasExpandMultiSelect;
         String typingLabel = vietnamese ? "Ẩn trạng thái đang nhập" : "Hide typing status";
         String readLabel = vietnamese ? "Ẩn trạng thái đã xem" : "Hide read receipts";
         String markAsReadLabel = vietnamese ? "Hiện nút Đánh dấu đã xem" : "Show Mark as read button";
@@ -420,14 +462,44 @@ public final class ZenSettingsPage {
         ZaloUi.addGroup(list, context, vietnamese ? "Giao diện" : "Appearance", darkMode);
         Runnable[] syncDockControls = {() -> {}};
         if ("installed".equals(app.template.extension.zalo.messages.FoldMessages.installedMarker())) {
-            ZaloUi.toggleRow(list, context, vietnamese ? "Chia cột cho máy màn hình gập" : "Use on foldable",
-                "grid_view", prefs.getBoolean(ZenPrefs.FOLD_MESSAGES, false), darkMode,
+            LinearLayout foldGroup = ZaloUi.linkedRows(list, context, darkMode);
+            boolean foldOn = prefs.getBoolean(ZenPrefs.FOLD_MESSAGES, false);
+            View[] foldTestHolder = new View[1];
+            android.widget.CompoundButton[] foldTestSwitch = new android.widget.CompoundButton[1];
+            boolean[] updatingFoldTest = { false };
+            Runnable syncFoldTest = () -> {
+                boolean parentOn = prefs.getBoolean(ZenPrefs.FOLD_MESSAGES, false);
+                if (foldTestHolder[0] != null) setOptionsActive(foldTestHolder[0], parentOn);
+                if (foldTestSwitch[0] != null) {
+                    updatingFoldTest[0] = true;
+                    foldTestSwitch[0].setChecked(prefs.getBoolean(ZenPrefs.FOLD_TEST_UI, false));
+                    updatingFoldTest[0] = false;
+                }
+            };
+            ZaloUi.toggleRow(foldGroup, context, vietnamese ? "Chia cột cho máy màn hình gập" : "Use on foldable",
+                "grid_view", foldOn, darkMode,
                 (button, checked) -> {
                     prefs.edit().putBoolean(ZenPrefs.FOLD_MESSAGES, checked).apply();
+                    syncFoldTest.run();
                     syncDockControls[0].run();
                     liquidGlassChanged[0] = true;
                 });
-
+            String foldTestLabel = vietnamese ? "Giao diện fold test · Beta" : "Fold test UI · Beta";
+            foldTestHolder[0] = ZaloUi.toggleRow(foldGroup, context, foldTestLabel, "chat",
+                prefs.getBoolean(ZenPrefs.FOLD_TEST_UI, false), darkMode, (button, checked) -> {
+                    if (updatingFoldTest[0]) return;
+                    if (!prefs.getBoolean(ZenPrefs.FOLD_MESSAGES, false)) {
+                        syncFoldTest.run();
+                        return;
+                    }
+                    prefs.edit().putBoolean(ZenPrefs.FOLD_TEST_UI, checked).apply();
+                    liquidGlassChanged[0] = true;
+                });
+            foldTestSwitch[0] = findSettingsSwitch(foldTestHolder[0]);
+            addRowNote(ZaloUi.rowTitle(foldTestHolder[0]), foldTestLabel, vietnamese
+                ? "Bố cục khung chat nổi kiểu Telegram bên phải (áp dụng cho cả màn trong và ngoài)."
+                : "Experimental Telegram-style floating chat layout for inner and outer screens.");
+            syncFoldTest.run();
         } else {
             TextView unavailable = new TextView(context);
             unavailable.setText(vietnamese
@@ -447,7 +519,7 @@ public final class ZenSettingsPage {
             dockScope.setTextColor(ZaloUi.secondaryText(darkMode));
             list.addView(dockScope);
             boolean[] updatingDock = {false};
-            android.widget.CompoundButton[] dockSwitches = new android.widget.CompoundButton[2];
+            android.widget.CompoundButton[] dockSwitches = new android.widget.CompoundButton[1];
             ZenPrefs.DockStyle currentDockStyle = ZenPrefs.dockStyle(context, false);
             boolean glassEnabled = currentDockStyle == ZenPrefs.DockStyle.LIQUID_GLASS;
             java.util.function.Consumer<ZenPrefs.DockStyle> applyDockStyle = style -> {
@@ -477,29 +549,13 @@ public final class ZenSettingsPage {
             dockSwitches[0] = findSettingsSwitch(glassRow);
             list.addView(customize);
 
-            View blurRow = ZaloUi.toggleRow(list, context, vietnamese ? "Zen mập mờ" : "Zen blur", "magic_stick",
-                currentDockStyle == ZenPrefs.DockStyle.ZEN_BLUR, darkMode, (button, checked) -> {
-                    if (!updatingDock[0]) {
-                        applyDockStyle.accept(checked ? ZenPrefs.DockStyle.ZEN_BLUR : ZenPrefs.DockStyle.DEFAULT);
-                    }
-                });
-            dockSwitches[1] = findSettingsSwitch(blurRow);
-            LinearLayout blurOptions = new LinearLayout(context);
-            blurOptions.setOrientation(LinearLayout.VERTICAL);
-            addBlurSlider(blurOptions, context, darkMode, vietnamese ? "Độ mờ nền" : "Background blur",
-                "dock_blur_radius", 12, 3, liquidGlassChanged);
-            addBlurSlider(blurOptions, context, darkMode, vietnamese ? "Độ phủ màu" : "Tint",
-                darkMode ? "dock_blur_tint_dark" : "dock_blur_tint_light", 100, 90, liquidGlassChanged);
-            list.addView(blurOptions);
+            // [Antigravity 2026-12-06] Removed Zen blur mode toggle and sliders
             syncDockControls[0] = () -> {
                 ZenPrefs.DockStyle style = ZenPrefs.dockStyle(context, false);
                 boolean glass = style == ZenPrefs.DockStyle.LIQUID_GLASS;
-                boolean blur = style == ZenPrefs.DockStyle.ZEN_BLUR;
                 updatingDock[0] = true;
                 dockSwitches[0].setChecked(glass);
-                dockSwitches[1].setChecked(blur);
                 setOptionsActive(customize, glass);
-                setOptionsActive(blurOptions, blur);
                 updatingDock[0] = false;
             };
             syncDockControls[0].run();
@@ -591,7 +647,56 @@ public final class ZenSettingsPage {
                     discoveryChanged[0] = true;
                 });
         }
-        if (hasChatFeatures || hasMentionAll || (features & FEATURE_CALL_BACKGROUND) != 0) ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi và tin nhắn" : "Calls and messages", darkMode);
+        if (hasCleanClutter) {
+            String clutterLabel = vietnamese ? "Dọn rác & tối ưu giao diện" : "Clean Zalo clutter";
+            View clutterRow = ZaloUi.toggleRow(list, context, clutterLabel, "magic_stick",
+                prefs.getBoolean(ZenPrefs.CLEAN_ZALO_CLUTTER, true), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ZenPrefs.CLEAN_ZALO_CLUTTER, checked).apply());
+            addRowNote(ZaloUi.rowTitle(clutterRow), clutterLabel, vietnamese
+                ? "Ẩn chấm đỏ Khám phá, Sinh nhật, ZVideo, Stories, gợi ý kết bạn, zCloud, tự phát video & đánh giá app."
+                : "Hide Discovery dots, Birthday hub, ZVideo, Stories, friend suggestions, zCloud, video autoplay & rating prompts.");
+        }
+        if (hasChatFeatures || hasMentionAll || (features & FEATURE_CALL_BACKGROUND) != 0
+                || hasNotificationCooldown) ZaloUi.addGroup(list, context, vietnamese ? "Cuộc gọi và tin nhắn" : "Calls and messages", darkMode);
+        if (hasNotificationCooldown) {
+            addNotificationCooldownOptions(list, context, prefs, darkMode, vietnamese);
+        }
+        if (hasQuickRename) {
+            String quickRenameLabel = vietnamese ? "Đổi tên gợi nhớ nhanh ở tiêu đề chat" : "Quick rename in chat header";
+            View quickRenameRow = ZaloUi.toggleRow(list, context, quickRenameLabel, "edit_text",
+                prefs.getBoolean(ZenPrefs.QUICK_RENAME_IN_CHAT_HEADER, true), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ZenPrefs.QUICK_RENAME_IN_CHAT_HEADER, checked).apply());
+            addRowNote(ZaloUi.rowTitle(quickRenameRow), quickRenameLabel, vietnamese
+                ? "Chạm để sửa tên gợi nhớ ngay trên thanh tiêu đề đoạn chat."
+                : "Edit alias directly from the conversation header.");
+        }
+        if (hasGroupNicknames) {
+            String groupNickLabel = vietnamese ? "Bật biệt danh trong nhóm" : "Enable group nicknames";
+            View groupNickRow = ZaloUi.toggleRow(list, context, groupNickLabel, "group",
+                prefs.getBoolean(ZenPrefs.ENABLE_GROUP_NICKNAMES, true), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ZenPrefs.ENABLE_GROUP_NICKNAMES, checked).apply());
+            addRowNote(ZaloUi.rowTitle(groupNickRow), groupNickLabel, vietnamese
+                ? "Cho phép đặt tên gợi nhớ riêng cho thành viên trong nhóm."
+                : "Allow setting custom nicknames for members inside group chats.");
+        }
+        if (hasHighQualityVoice) {
+            String hqVoiceLabel = vietnamese ? "Tin nhắn thoại chất lượng cao" : "High quality voice messages";
+            View hqVoiceRow = ZaloUi.toggleRow(list, context, hqVoiceLabel, "speaker",
+                prefs.getBoolean(ZenPrefs.HIGH_QUALITY_VOICE_MESSAGES, true), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ZenPrefs.HIGH_QUALITY_VOICE_MESSAGES, checked).apply());
+            addRowNote(ZaloUi.rowTitle(hqVoiceRow), hqVoiceLabel, vietnamese
+                ? "Nâng bitrate ghi âm thoại lên 128 kbps / 44.1 kHz."
+                : "Increase voice recording quality to 128 kbps / 44.1 kHz.");
+        }
+        if (hasExpandMultiSelect) {
+            String multiSelectLabel = vietnamese ? "Tăng giới hạn chọn ảnh & tin nhắn" : "Expand multi-select limits";
+            View multiSelectRow = ZaloUi.toggleRow(list, context, multiSelectLabel, "bubble_multiselect",
+                prefs.getBoolean(ZenPrefs.EXPAND_MULTI_SELECT_LIMIT, true), darkMode,
+                (button, checked) -> prefs.edit().putBoolean(ZenPrefs.EXPAND_MULTI_SELECT_LIMIT, checked).apply());
+            addRowNote(ZaloUi.rowTitle(multiSelectRow), multiSelectLabel, vietnamese
+                ? "Tăng giới hạn chọn 100 ảnh và 200 tin nhắn cùng lúc."
+                : "Raise multi-select limits up to 100 photos and 200 messages.");
+        }
         if (hasMentionAll) {
             ZaloUi.toggleRow(list, context, vietnamese ? "Chặn @All trong nhóm đã tắt thông báo" : "Block @All in muted chats",
                 "mentioned_message", app.template.extension.zalo.chat.MuteMentionAll.isEnabledGlobally(context),
@@ -691,8 +796,24 @@ public final class ZenSettingsPage {
             if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)) {
                 replay.setBackgroundResource(ripple.resourceId);
             }
-            replay.setOnClickListener(view -> preview.restart());
+            replay.setOnClickListener(view -> preview.restartWithHaptic());
             controls.addView(replay, new LinearLayout.LayoutParams(-1, -2));
+
+            LinearLayout hapticCard = new LinearLayout(context);
+            hapticCard.setOrientation(LinearLayout.VERTICAL);
+            android.graphics.drawable.GradientDrawable hapticSurface = new android.graphics.drawable.GradientDrawable();
+            hapticSurface.setColor(ZaloUi.section(context, darkMode));
+            hapticSurface.setCornerRadius(inset);
+            hapticCard.setBackground(hapticSurface);
+            ZaloUi.toggleRow(hapticCard, context,
+                vietnamese ? "Rung theo hiệu ứng & va chạm" : "Effect & landing haptics", "magic_stick",
+                ThanosEffect.isHapticEnabled(context), darkMode, (button, checked) -> {
+                    prefs.edit().putBoolean(ZenPrefs.THANOS_HAPTIC, checked).apply();
+                    if (checked) preview.restartWithHaptic();
+                });
+            LinearLayout.LayoutParams hapticPlacement = new LinearLayout.LayoutParams(-1, -2);
+            hapticPlacement.bottomMargin = gap;
+            controls.addView(hapticCard, hapticPlacement);
 
             ThanosEffect.Control[][] groups = {
                 {ThanosEffect.Control.SIZE, ThanosEffect.Control.DENSITY},
@@ -783,6 +904,27 @@ public final class ZenSettingsPage {
             addSoundRows(list, context, CustomSounds.RINGTONE, "call",
                 vietnamese ? "Nhạc chuông cuộc gọi" : "Incoming-call ringtone", darkMode, vietnamese);
         }
+        if (hasBlockTrackers || hasBlockTrackingEndpoints) {
+            ZaloUi.addGroup(list, context, vietnamese ? "Bảo mật & Tiện ích" : "Privacy & Utilities", darkMode);
+            if (hasBlockTrackers) {
+                String trackerLabel = vietnamese ? "Chặn tracker chạy nền" : "Block background trackers";
+                View trackerRow = ZaloUi.toggleRow(list, context, trackerLabel, "hide",
+                    prefs.getBoolean(ZenPrefs.BLOCK_BACKGROUND_TRACKERS, true), darkMode,
+                    (button, checked) -> prefs.edit().putBoolean(ZenPrefs.BLOCK_BACKGROUND_TRACKERS, checked).apply());
+                addRowNote(ZaloUi.rowTitle(trackerRow), trackerLabel, vietnamese
+                    ? "Tắt thu thập vị trí thụ động, CPU, bộ nhớ và chia sẻ nền."
+                    : "Disable passive location, CPU, memory, and background telemetry.");
+            }
+            if (hasBlockTrackingEndpoints) {
+                String endpointLabel = vietnamese ? "Chặn máy chủ tracking Zalo" : "Block Zalo tracking endpoints";
+                View endpointRow = ZaloUi.toggleRow(list, context, endpointLabel, "hide",
+                    prefs.getBoolean(ZenPrefs.BLOCK_ZALO_TRACKING_ENDPOINTS, true), darkMode,
+                    (button, checked) -> prefs.edit().putBoolean(ZenPrefs.BLOCK_ZALO_TRACKING_ENDPOINTS, checked).apply());
+                addRowNote(ZaloUi.rowTitle(endpointRow), endpointLabel, vietnamese
+                    ? "Chặn QOS/tracking/ads endpoint (/api/qos/, /zpads/, tracking...)."
+                    : "Block telemetry, QoS, and ad tracking URLs/services.");
+            }
+        }
         if ((features & FEATURE_BUG_LOG) != 0 && ZenLog.isAvailable()) {
             addBugLogRows(list, context, darkMode, vietnamese);
         }
@@ -795,11 +937,12 @@ public final class ZenSettingsPage {
         app.template.extension.zalo.update.ZenUpdateNotice.attachBell(
             (LinearLayout) settingsScreen.getChildAt(0), context, darkMode, vietnamese);
         applyMessagesTypeface(settingsScreen);
-        configureWideSettings(page, list, context, darkMode, vietnamese, support);
+        configureSettingsLayout(page, list, context, darkMode, vietnamese, support);
         android.view.Window window = page.getWindow();
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
         window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
         if (android.os.Build.VERSION.SDK_INT >= 29) window.setStatusBarContrastEnforced(false);
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         window.getDecorView().setSystemUiVisibility(window.getDecorView().getSystemUiVisibility()
@@ -934,28 +1077,6 @@ public final class ZenSettingsPage {
         if (avatar.isAttachedToWindow()) avatar.getViewTreeObserver().addOnPreDrawListener(alignAvatar);
     }
 
-    private static void addBlurSlider(LinearLayout list, Context context, boolean dark, String title,
-            String key, int max, int defaultValue, boolean[] changed) {
-        View row = ZaloUi.row(context, title, (android.graphics.drawable.Drawable) null, false, dark, null);
-        list.addView(row);
-        android.widget.SeekBar slider = new android.widget.SeekBar(context);
-        ZaloUi.styleZenSlider(slider, ZaloUi.accentColor(dark));
-        slider.setContentDescription(title);
-        slider.setMax(max);
-        slider.setProgress(ZenPrefs.integer(context, key, defaultValue));
-        slider.setMinimumHeight(Math.round(48 * context.getResources().getDisplayMetrics().density));
-        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar bar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                ZenPrefs.of(context).edit().putInt(key, progress).apply();
-                changed[0] = true;
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
-            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {}
-        });
-        list.addView(slider, new LinearLayout.LayoutParams(-1, -2));
-    }
-
     private static android.widget.CompoundButton findSettingsSwitch(View row) {
         ViewGroup content = (ViewGroup) ((ViewGroup) row).getChildAt(0);
         return (android.widget.CompoundButton) content.getChildAt(content.getChildCount() - 1);
@@ -973,7 +1094,7 @@ public final class ZenSettingsPage {
         }
     }
 
-    private static void configureWideSettings(Dialog page, LinearLayout list, Context context, boolean dark,
+    private static void configureSettingsLayout(Dialog page, LinearLayout list, Context context, boolean dark,
             boolean vietnamese, View support) {
         android.widget.ScrollView scroll = (android.widget.ScrollView) list.getParent();
         LinearLayout screen = (LinearLayout) scroll.getParent();
@@ -982,11 +1103,7 @@ public final class ZenSettingsPage {
         View title = bar.getChildAt(1);
         float density = context.getResources().getDisplayMetrics().density;
         int inset = Math.round(16 * density);
-        var host = ZaloEnv.activityOf(context);
-        int headerId = context.getResources().getIdentifier("zalo_action_bar", "id", context.getPackageName());
-        View messageHeader = host == null || headerId == 0 ? null : host.findViewById(headerId);
-        int headerHeight = messageHeader != null && messageHeader.getHeight() > 0
-            ? messageHeader.getHeight() : FoldMessages.settingsHeaderHeight(context);
+        int headerHeight = FoldMessages.settingsHeaderHeight(context);
         int menuRowHeight = Math.round(56 * density);
         int initialBarColor = ZaloUi.foldHeaderColor(context, dark);
         FoldMessages.Pane body = new FoldMessages.Pane(context);
@@ -996,7 +1113,7 @@ public final class ZenSettingsPage {
         View headerSpacer = new View(context);
         headerSpacer.setBackgroundColor(initialBarColor);
         headerSpacer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int headerSpacerHeight = Math.max(0, Math.round(64 * density) - headerHeight);
+        int headerSpacerHeight = 0;
         screen.removeView(scroll);
         screen.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout sidebar = new LinearLayout(context);
@@ -1121,8 +1238,12 @@ public final class ZenSettingsPage {
         categories.addView(zaloSettings);
         ZaloUi.setRowDividerStart(zaloSettings, -1);
         zaloSettings.setOnClickListener(view -> {
-            page.dismiss();
-            FoldMessages.openSettingsInList();
+            if (FoldMessages.openSettingsInList(page::dismiss)) return;
+            try {
+                if (openNativeZaloSettings(context.getClassLoader())) page.dismiss();
+            } catch (ReflectiveOperationException | RuntimeException failure) {
+                android.util.Log.w("ZenSettingsPage", "Could not open Zalo settings", failure);
+            }
         });
         int bugColor = ZaloUi.secondaryText(dark);
         int bugSize = Math.max(24, Math.round(24 * density));
@@ -1159,6 +1280,15 @@ public final class ZenSettingsPage {
         detail.setOrientation(LinearLayout.VERTICAL);
         detail.setBackgroundColor(initialBarColor);
         scroll.setBackgroundColor(ZaloUi.surface(context, dark));
+        android.widget.ImageView detailBack = new android.widget.ImageView(context);
+        int detailBackIcon = context.getResources().getIdentifier(
+            "zds_ic_arrow_left_line_24", "drawable", context.getPackageName());
+        if (detailBackIcon != 0) detailBack.setImageResource(detailBackIcon);
+        detailBack.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
+        detailBack.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        detailBack.setPadding(inset, 0, inset, 0);
+        detailBack.setContentDescription("Back");
+        detailBack.setVisibility(View.GONE);
         TextView detailTitle = new TextView(context);
         detailTitle.setTextColor(0xFFFFFFFF);
         detailTitle.setTextSize(16);
@@ -1170,6 +1300,7 @@ public final class ZenSettingsPage {
         LinearLayout detailHeader = new LinearLayout(context);
         detailHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
         detailHeader.setBackgroundColor(initialBarColor);
+        detailHeader.addView(detailBack, new LinearLayout.LayoutParams(Math.round(56 * density), -1));
         detailHeader.addView(detailTitle, new LinearLayout.LayoutParams(0, -1, 1));
         View thanosControls = list.findViewWithTag("zen-thanos-controls");
         // [Antigravity 2026-12-06] Respect vietnamese flag for Thanos header toggle label
@@ -1201,6 +1332,7 @@ public final class ZenSettingsPage {
         boolean[] wide = {false};
         int[] currentGroup = {-1};
         Runnable[] clearSelection = new Runnable[1];
+        Runnable[] syncBack = {() -> {}};
         var rightColumn = app.template.extension.zalo.messages.FoldReturnSwipe.detail(detail, emptyDetail,
             () -> wide[0] && currentGroup[0] >= 0, () -> clearSelection[0].run());
         body.addView(rightColumn, new LinearLayout.LayoutParams(0, -1, 1));
@@ -1210,6 +1342,7 @@ public final class ZenSettingsPage {
         java.util.List<Integer> visibility = new java.util.ArrayList<>();
         java.util.List<android.widget.Button> buttons = new java.util.ArrayList<>();
         java.util.function.IntConsumer select = group -> {
+            int previousGroup = currentGroup[0];
             for (int i = 0; i < rows.size(); i++) {
                 rows.get(i).setVisibility(groups.get(i) == group ? visibility.get(i) : View.GONE);
             }
@@ -1231,6 +1364,8 @@ public final class ZenSettingsPage {
             boolean hasSelection = group >= 0;
             sidebar.setVisibility(wide[0] || !hasSelection ? View.VISIBLE : View.GONE);
             rightColumn.setVisibility(wide[0] || hasSelection ? View.VISIBLE : View.GONE);
+            detailBack.setVisibility(!wide[0] && hasSelection ? View.VISIBLE : View.GONE);
+            detailTitle.setPaddingRelative(!wide[0] && hasSelection ? 0 : inset, 0, inset, 0);
             detailTitle.setVisibility(hasSelection ? View.VISIBLE : View.GONE);
             detailHeader.setVisibility(hasSelection ? View.VISIBLE : View.GONE);
             detailHeaderSpacer.setVisibility(hasSelection && wide[0] ? View.VISIBLE : View.GONE);
@@ -1243,14 +1378,18 @@ public final class ZenSettingsPage {
             scroll.setVisibility(hasSelection ? View.VISIBLE : View.GONE);
             if (hasSelection) detailTitle.setText(buttons.get(group).getText());
             rightColumn.setDetailVisible(hasSelection);
-            if (hasSelection && currentGroup[0] != group) {
+            if (hasSelection && previousGroup != group) {
                 app.template.extension.zalo.messages.FoldReturnSwipe.slideIn(detail);
+            } else if (!wide[0] && !hasSelection && previousGroup >= 0) {
+                app.template.extension.zalo.messages.FoldReturnSwipe.slideInFromLeft(sidebar);
             }
             currentGroup[0] = group;
             scroll.scrollTo(0, 0);
+            syncBack[0].run();
         };
         clearSelection[0] = () -> select.accept(-1);
         if (settingsDock instanceof DialogDock dock) {
+            Activity host = ZaloEnv.activityOf(context);
             dock.setBeforeNativeTab(navigate -> {
                 if (!wide[0] || currentGroup[0] < 0 || host == null
                         || !(host.getWindow().getDecorView() instanceof ViewGroup overlayHost)) return false;
@@ -1355,38 +1494,36 @@ public final class ZenSettingsPage {
 
         boolean[] initialized = {false};
         java.util.function.Consumer<Boolean> layout = expanded -> {
-            sidebar.setVisibility(expanded ? View.VISIBLE : View.GONE);
-            divider.setVisibility(expanded ? View.VISIBLE : View.GONE);
-            back.setVisibility(View.GONE);
             if (initialized[0] && wide[0] == expanded) return;
             initialized[0] = true;
-            ((ViewGroup) version.getParent()).removeView(version);
-            (expanded ? movingMenu : screen).addView(version, new LinearLayout.LayoutParams(-1, -2));
-            if (settingsDock instanceof DialogDock) {
+            divider.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            back.setVisibility(View.GONE);
+            if (version.getParent() != movingMenu) {
+                ((ViewGroup) version.getParent()).removeView(version);
+                movingMenu.addView(version, new LinearLayout.LayoutParams(-1, -2));
+            }
+            if (settingsDock instanceof DialogDock && settingsDock.getParent() != sidebar) {
                 ((ViewGroup) settingsDock.getParent()).removeView(settingsDock);
-                (expanded ? sidebar : screen).addView(settingsDock, new LinearLayout.LayoutParams(-1, settingsDock.getMinimumHeight()));
+                sidebar.addView(settingsDock, new LinearLayout.LayoutParams(-1, settingsDock.getMinimumHeight()));
             }
             wide[0] = expanded;
             screen.requestApplyInsets();
-            ((ViewGroup) bar.getParent()).removeView(bar);
-            if (expanded) {
-                bar.setBackgroundColor(initialBarColor);
-                screen.setBackgroundColor(initialBarColor);
-                if (title instanceof TextView heading) {
-                    heading.setTextColor(0xFFFFFFFF);
-                    heading.setTextSize(MessageProfileHeader.TITLE_SIZE_SP);
-                    heading.setTypeface(MessageProfileHeader.titleTypeface(context));
-                }
-                sidebar.addView(bar, 0, new LinearLayout.LayoutParams(-1, headerHeight));
-                sidebar.addView(headerSpacer, 1, new LinearLayout.LayoutParams(-1, headerSpacerHeight));
-                detailHeader.getLayoutParams().height = headerHeight;
-            } else {
-                sidebar.removeView(headerSpacer);
-                bar.setBackground(originalBarBackground);
-                screen.setBackground(originalScreenBackground);
-                screen.addView(bar, 0, new LinearLayout.LayoutParams(-1, headerHeight));
-                detailHeader.getLayoutParams().height = headerHeight;
+            bar.setBackgroundColor(initialBarColor);
+            screen.setBackgroundColor(initialBarColor);
+            sidebar.setBackgroundColor(initialBarColor);
+            if (title instanceof TextView heading) {
+                heading.setTextColor(0xFFFFFFFF);
+                heading.setTextSize(MessageProfileHeader.TITLE_SIZE_SP);
+                heading.setTypeface(MessageProfileHeader.titleTypeface(context));
             }
+            sidebar.removeView(headerSpacer);
+            if (bar.getParent() != sidebar) {
+                if (bar.getParent() instanceof ViewGroup oldParent) oldParent.removeView(bar);
+                sidebar.addView(bar, 0, new LinearLayout.LayoutParams(-1, headerHeight));
+            } else {
+                bar.getLayoutParams().height = headerHeight;
+            }
+            detailHeader.getLayoutParams().height = headerHeight;
             if (support != null) {
                 ((ViewGroup) support.getParent()).removeView(support);
                 LinearLayout destination = categories;
@@ -1397,11 +1534,6 @@ public final class ZenSettingsPage {
                 ZaloUi.setRowDividerStart(support, 0);
             }
             originalLabels.forEach((label, original) -> {
-                if (!expanded) {
-                    label.setText(original);
-                    label.setMaxLines(1);
-                    return;
-                }
                 String key = wideNoteKey(original.toString());
                 android.text.SpannableStringBuilder copy = new android.text.SpannableStringBuilder(original).append("\n");
                 int start = copy.length();
@@ -1413,48 +1545,86 @@ public final class ZenSettingsPage {
                 label.setMaxLines(3);
                 label.setText(copy);
             });
-            if (expanded) {
-                if (emptyDetail.getChildCount() == 0) {
-                    FoldMessages.EmptyArtwork artwork = FoldMessages.createEmptyArtwork(sidebar);
-                    if (artwork != null) emptyDetail.addView(artwork, new android.widget.FrameLayout.LayoutParams(-1, -1));
-                }
-                for (int i = 0; i < rows.size(); i++) {
-                    if (!"zen-support-details".equals(rows.get(i).getTag())) visibility.set(i, rows.get(i).getVisibility());
-                }
-                select.accept(-1);
-            } else {
-                select.accept(-1);
+            if (expanded && emptyDetail.getChildCount() == 0) {
+                FoldMessages.EmptyArtwork artwork = FoldMessages.createEmptyArtwork(sidebar);
+                if (artwork != null) emptyDetail.addView(artwork, new android.widget.FrameLayout.LayoutParams(-1, -1));
             }
+            select.accept(currentGroup[0] >= 0 ? currentGroup[0] : -1);
             for (View item : rows) {
                 if (!"zen-call-settings".equals(item.getTag())) continue;
                 LinearLayout call = (LinearLayout) item;
-                call.getChildAt(0).setVisibility(expanded ? View.GONE : View.VISIBLE);
-                call.getChildAt(1).setVisibility(expanded ? View.VISIBLE : View.GONE);
+                call.getChildAt(0).setVisibility(View.GONE);
+                call.getChildAt(1).setVisibility(View.VISIBLE);
             }
             wide[0] = expanded;
             screen.requestApplyInsets();
         };
+        ViewGroup hostRoot = screen.getParent() instanceof ViewGroup ? (ViewGroup) screen.getParent() : null;
+        View slideScrim = new View(context);
+        slideScrim.setBackgroundColor(dark ? 0x66000000 : 0x48000000);
+        slideScrim.setAlpha(0f);
+        slideScrim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (hostRoot != null) {
+            int idx = hostRoot.indexOfChild(screen);
+            hostRoot.addView(slideScrim, Math.max(0, idx), new ViewGroup.LayoutParams(-1, -1));
+        }
+        boolean[] entranceStarted = { false };
+        boolean[] dismissingSlide = { false };
+        android.animation.ValueAnimator[] slideAnimator = new android.animation.ValueAnimator[1];
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            screen.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override public boolean onPreDraw() {
+                    if (entranceStarted[0]) {
+                        screen.getViewTreeObserver().removeOnPreDrawListener(this);
+                        return true;
+                    }
+                    int width = screen.getWidth();
+                    if (width <= 0) return true;
+                    entranceStarted[0] = true;
+                    screen.getViewTreeObserver().removeOnPreDrawListener(this);
+                    app.template.extension.zalo.ui.ZenMotion.cancel(slideAnimator[0]);
+                    slideAnimator[0] = app.template.extension.zalo.ui.ZenMotion.slideHorizontalFade(
+                        screen, -width, 0f, 0.96f, 1f,
+                        slideScrim, 0f, 1f,
+                        app.template.extension.zalo.ui.ZenMotion.ENTER_MS,
+                        app.template.extension.zalo.ui.ZenMotion.slideEnter(),
+                        () -> slideAnimator[0] = null);
+                    return false;
+                }
+            });
+        } else {
+            slideScrim.setAlpha(1f);
+        }
+        Runnable dismissWithSlide = () -> {
+            if (dismissingSlide[0]) return;
+            int width = screen.getWidth();
+            if (!app.template.extension.zalo.ui.ZenMotion.enabled() || width <= 0 || !screen.isAttachedToWindow()) {
+                page.dismiss();
+                return;
+            }
+            dismissingSlide[0] = true;
+            app.template.extension.zalo.ui.ZenMotion.cancel(slideAnimator[0]);
+            slideAnimator[0] = app.template.extension.zalo.ui.ZenMotion.slideHorizontalFade(
+                screen, screen.getTranslationX(), -width, screen.getAlpha(), 0.94f,
+                slideScrim, slideScrim.getAlpha(), 0f,
+                app.template.extension.zalo.ui.ZenMotion.EXIT_MS,
+                app.template.extension.zalo.ui.ZenMotion.slideExit(),
+                () -> {
+                    slideAnimator[0] = null;
+                    if (page.isShowing()) page.dismiss();
+                });
+        };
+
         back.setOnClickListener(v -> {
             if (currentGroup[0] >= 0) select.accept(-1);
-            else page.dismiss();
-        });
-        menu.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
-            @Override public boolean onPreDraw() {
-                if (menu.getWidth() <= 0) return true;
-                menu.getViewTreeObserver().removeOnPreDrawListener(this);
-                if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return true;
-                menu.setTranslationX(-menu.getWidth());
-                menu.animate().translationX(0f).setDuration(280)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-                return true;
-            }
+            else dismissWithSlide.run();
         });
         screen.setOnApplyWindowInsetsListener((view, insets) -> {
             int top = insets.getStableInsetTop();
-            sidebar.setPadding(0, wide[0] ? top : 0, 0, 0);
-            screen.setPadding(0, wide[0] ? 0 : top, 0, 0);
-            detail.setPadding(0, wide[0] ? top : 0, 0, 0);
-            if (wide[0]) sidebar.setBackgroundColor(initialBarColor);
+            sidebar.setPadding(0, top, 0, 0);
+            screen.setPadding(0, 0, 0, 0);
+            detail.setPadding(0, top, 0, 0);
+            sidebar.setBackgroundColor(initialBarColor);
             return insets.replaceSystemWindowInsets(insets.getSystemWindowInsetLeft(), 0,
                 insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
         });
@@ -1470,27 +1640,42 @@ public final class ZenSettingsPage {
                 screen.requestLayout();
                 return false;
             }
-            boolean showShadow = expanded && divider.getVisibility() == View.VISIBLE
-                && ZenPrefs.bool(context, ZenPrefs.FOLD_COLUMN_SHADOW, true);
-            int edge = body.getLeft() + rightColumn.getLeft();
-            int shadowWidth = FoldMessages.Pane.columnShadowWidth(screen, rightColumn.getLeft());
-            if (showShadow && edge > 0) {
-                columnShadow.setBounds(edge, 0, Math.min(edge + shadowWidth, width), screen.getHeight());
-            } else {
-                columnShadow.setBounds(0, 0, 0, 0);
-            }
+            // [Antigravity 2026-12-06] Column blur/gradient shadow removed per user request
+            columnShadow.setBounds(0, 0, 0, 0);
             return true;
         });
-        page.setOnKeyListener((dialog, keyCode, event) -> {
-            if (keyCode != android.view.KeyEvent.KEYCODE_BACK || currentGroup[0] < 0) return false;
-            if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) {
-                detail.clearAnimation();
-                if (wide[0] && app.template.extension.zalo.messages.ThanosEffect.isEnabled(context)) {
-                    app.template.extension.zalo.messages.ThanosEffect.animateBackSurface(detail);
-                    clearSelection[0].run();
-                } else {
-                    rightColumn.closeDetail();
+        // [Antigravity 2026-12-06] Handle Back on API 33+ predictive back & pre-33 key listener with Thanos & slide-out
+        Runnable handleDetailBack = () -> {
+            detail.clearAnimation();
+            if (!wide[0]) {
+                clearSelection[0].run();
+            } else if (app.template.extension.zalo.messages.ThanosEffect.isEnabled(context)) {
+                app.template.extension.zalo.messages.ThanosEffect.animateBackSurface(detail);
+                clearSelection[0].run();
+            } else {
+                rightColumn.closeDetail();
+            }
+        };
+        detailBack.setOnClickListener(v -> handleDetailBack.run());
+        if (android.os.Build.VERSION.SDK_INT >= 33 && page.getWindow() != null) {
+            final android.window.OnBackInvokedDispatcher dispatcher = page.getOnBackInvokedDispatcher();
+            final android.window.OnBackInvokedCallback backCallback = () -> {
+                if (currentGroup[0] >= 0) handleDetailBack.run();
+                else dismissWithSlide.run();
+            };
+            dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+            screen.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { }
+                @Override public void onViewDetachedFromWindow(View v) {
+                    dispatcher.unregisterOnBackInvokedCallback(backCallback);
                 }
+            });
+        }
+        page.setOnKeyListener((dialog, keyCode, event) -> {
+            if (keyCode != android.view.KeyEvent.KEYCODE_BACK) return false;
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP && !event.isCanceled()) {
+                if (currentGroup[0] >= 0) handleDetailBack.run();
+                else dismissWithSlide.run();
             }
             return true;
         });
@@ -1501,6 +1686,23 @@ public final class ZenSettingsPage {
         if (activity == null) return;
         DialogDock dock = DialogDock.create(activity, page::dismiss);
         if (dock != null) sidebar.addView(dock, new LinearLayout.LayoutParams(-1, dock.getMinimumHeight()));
+    }
+
+    private static boolean openNativeZaloSettings(ClassLoader loader) throws ReflectiveOperationException {
+        Class<?> main = Class.forName("com.zing.zalo.ui.maintab.MainTabView", false, loader);
+        Object host;
+        try {
+            host = main.getMethod("A6").invoke(null);
+        } catch (NoSuchMethodException fallback) {
+            host = main.getMethod("z6").invoke(null);
+        }
+        if (host == null) return false;
+        try {
+            main.getMethod("x5", int.class).invoke(host, 5);
+        } catch (NoSuchMethodException fallback) {
+            main.getMethod("w5", int.class).invoke(host, 5);
+        }
+        return true;
     }
 
     private static String sidebarIcon(String section) {
@@ -1588,8 +1790,9 @@ public final class ZenSettingsPage {
         modes.addView(note);
         addRecordingModeToggles(automatic, modes, context, prefs, false, darkMode,
             vietnamese ? "Gọi thoại" : "Voice calls");
+        // [Antigravity 2026-12-06] Group calls are merged into Video calls mode
         addRecordingModeToggles(automatic, modes, context, prefs, true, darkMode,
-            vietnamese ? "Gọi video" : "Video calls");
+            vietnamese ? "Gọi video & gọi nhóm" : "Video & group calls");
         setOptionsActive(modes, prefs.getBoolean(ZenPrefs.CALL_RECORDING, true));
         list.addView(modes);
     }
@@ -1735,6 +1938,69 @@ public final class ZenSettingsPage {
         int hitSize = Math.round(48 * context.getResources().getDisplayMetrics().density);
         row.addView(reset, new LinearLayout.LayoutParams(hitSize, hitSize));
         list.addView(row);
+    }
+
+    private static void addNotificationCooldownOptions(LinearLayout list, Context context,
+            SharedPreferences prefs, boolean darkMode, boolean vietnamese) {
+        int[] values = {0, 5, 15, 30, 60, 120};
+        String[] labels = vietnamese
+            ? new String[] {"Tắt (0 giây)", "5 giây", "15 giây (Mặc định)", "30 giây", "60 giây", "120 giây"}
+            : new String[] {"Off (0s)", "5 seconds", "15 seconds (Default)", "30 seconds", "60 seconds", "120 seconds"};
+        String title = vietnamese ? "Chống dội thông báo (Cooldown)" : "Notification burst cooldown";
+        View row = ZaloUi.row(context, title, ZaloUi.zdsIcon(context, "notif", darkMode), true, darkMode, null);
+        TextView rowLabel = ZaloUi.rowTitle(row);
+        Runnable refreshNote = () -> {
+            int cur = app.template.extension.zalo.messages.NotificationCooldown.cooldownSeconds(context);
+            String note = cur <= 0
+                ? (vietnamese ? "Đang tắt" : "Disabled")
+                : (vietnamese ? "Tắt chuông/rung lặp lại trong " + cur + " giây (trừ cuộc gọi)"
+                    : "Silence repeated alerts for " + cur + "s (calls excluded)");
+            addRowNote(rowLabel, title, note);
+        };
+        refreshNote.run();
+        row.setOnClickListener(v -> {
+            int cur = app.template.extension.zalo.messages.NotificationCooldown.cooldownSeconds(context);
+            int checkedIndex = 2;
+            for (int i = 0; i < values.length; i++) {
+                if (values[i] == cur) {
+                    checkedIndex = i;
+                    break;
+                }
+            }
+            new android.app.AlertDialog.Builder(context)
+                .setTitle(title)
+                .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> {
+                    prefs.edit().putInt(ZenPrefs.NOTIFICATION_COOLDOWN_SEC, values[which]).apply();
+                    app.template.extension.zalo.messages.NotificationCooldown.reset();
+                    refreshNote.run();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        });
+        list.addView(row);
+
+        String groupOnlyLabel = vietnamese ? "Chỉ chống dội cho nhóm" : "Group chats only";
+        View groupOnlyRow = ZaloUi.toggleRow(list, context, groupOnlyLabel, "group",
+            prefs.getBoolean(ZenPrefs.NOTIFICATION_COOLDOWN_GROUP_ONLY, false), darkMode,
+            (btn, checked) -> {
+                prefs.edit().putBoolean(ZenPrefs.NOTIFICATION_COOLDOWN_GROUP_ONLY, checked).apply();
+                app.template.extension.zalo.messages.NotificationCooldown.reset();
+            });
+        addRowNote(ZaloUi.rowTitle(groupOnlyRow), groupOnlyLabel,
+            vietnamese ? "Bật: chỉ áp dụng cho nhóm dội tin; Tắt: áp dụng cho mọi hội thoại."
+                : "On: only cool down group chats; Off: apply to all chats.");
+
+        String forceGroupsLabel = vietnamese ? "Gom nhóm dội tin theo tên nhóm" : "Aggregate group spam by group name";
+        View forceGroupsRow = ZaloUi.toggleRow(list, context, forceGroupsLabel, "group",
+            prefs.getBoolean(ZenPrefs.NOTIFICATION_COOLDOWN_FORCE_GROUPS, true), darkMode,
+            (btn, checked) -> {
+                prefs.edit().putBoolean(ZenPrefs.NOTIFICATION_COOLDOWN_FORCE_GROUPS, checked).apply();
+                app.template.extension.zalo.messages.NotificationCooldown.reset();
+            });
+        addRowNote(ZaloUi.rowTitle(forceGroupsRow), forceGroupsLabel,
+            vietnamese ? "Nhóm nào dội tin liên tục từ nhiều người hoặc đổi ID vẫn bị cooldown."
+                : "Ensures rapid spam from different members or IDs in the same group still cools down.");
     }
 
     private static android.widget.CompoundButton appearanceToggle(LinearLayout list, Context context,

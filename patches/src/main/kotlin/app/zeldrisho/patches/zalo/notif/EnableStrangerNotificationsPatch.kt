@@ -41,7 +41,6 @@ val enableZaloStrangerNotificationsPatch = bytecodePatch(
 
 // Experimental target: 26.11.01 is advertised but not fully device-qualified.
 private object StrangerBoxNotificationGate261101 : Fingerprint(
-    definingClass = "Lz710;", name = "d",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
     filters = listOf(string("features@notification_config@out_app_noti@show_for_stranger_box")),
 )

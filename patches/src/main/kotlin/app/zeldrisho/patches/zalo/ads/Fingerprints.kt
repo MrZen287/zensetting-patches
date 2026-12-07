@@ -42,17 +42,17 @@ internal object OfflineAdsGate : Fingerprint(
 
 // Experimental target: 26.11.01 is advertised but not fully device-qualified.
 internal object OfflineAdsWindow261101 : Fingerprint(
-    definingClass = "Lrdg;", name = "v",
+    definingClass = "Lqsg;", name = "U",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
-    filters = listOf(fieldAccess(definingClass = "Laxy;", name = "I", type = "Z"),
+    filters = listOf(fieldAccess(definingClass = "Lpmz;", name = "I", type = "Z"),
         methodCall(definingClass = "Ljava/lang/Long;", name = "longValue")),
 )
 
 internal object OfflineAdsGate261101 : Fingerprint(
-    definingClass = "Lrdg;", name = "u",
+    definingClass = "Lqsg;", name = "T",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
-    filters = listOf(methodCall(definingClass = "Lrdg;", name = "v", returnType = "Z"),
-        fieldAccess(definingClass = "Laxy;", name = "J", type = "Z")),
+    filters = listOf(methodCall(definingClass = "Lqsg;", name = "U", returnType = "Z"),
+        fieldAccess(definingClass = "Lpmz;", name = "J", type = "Z")),
 )
 
 /** Offline ad gates in Zalo 26.10.02. */
@@ -99,7 +99,7 @@ internal object GoogleAdsNetworkGate : Fingerprint(
 internal object GoogleAdsNetworkGate261101 : Fingerprint(
     definingClass = "Lcom/adtima/Adtima;", name = "updateSupportNetwork",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "V", parameters = emptyList(),
-    filters = listOf(fieldAccess(definingClass = "Laxy;", name = "L", type = "Z"),
+    filters = listOf(fieldAccess(definingClass = "Lpmz;", name = "L", type = "Z"),
         opcode(Opcode.IF_NEZ), string("admob"), string("dfp"), string("ima")),
 )
 
@@ -132,7 +132,7 @@ internal object StoryAdsConfig : Fingerprint(
 internal object StoryAdsConfig261101 : Fingerprint(
     filters = listOf(
         string("social@story@story_ads@enable"),
-        methodCall(definingClass = "Lp9l;", name = "f", parameters = listOf("Ljava/lang/String;", "I"), returnType = "I"),
+        methodCall(definingClass = "Lvpl;", name = "f", parameters = listOf("Ljava/lang/String;", "I"), returnType = "I"),
         opcode(Opcode.MOVE_RESULT),
         opcode(Opcode.IF_NE),
     ),
@@ -174,11 +174,12 @@ internal object AdtimaLatRead : Fingerprint(
 )
 
 internal object AdtimaLatRead261101 : Fingerprint(
-    definingClass = "Lqs;", name = "doInBackground",
+    name = "doInBackground",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL), returnType = "Ljava/lang/Object;", parameters = emptyList(),
     filters = listOf(
         methodCall(definingClass = "Lcom/google/android/gms/ads/identifier/AdvertisingIdClient;", name = "getAdvertisingIdInfo"),
         methodCall(definingClass = "Lcom/google/android/gms/ads/identifier/AdvertisingIdClient\$Info;", name = "isLimitAdTrackingEnabled", returnType = "Z"),
+        fieldAccess(definingClass = "Lcom/adtima/Adtima;", name = "mIsLat", type = "I"),
     ),
 )
 
@@ -209,7 +210,7 @@ internal object CommunityAdsConfig : Fingerprint(
 internal object CommunityAdsConfig261101 : Fingerprint(
     filters = listOf(
         string("community.community_ads.enable"),
-        methodCall(definingClass = "Lp9l;", name = "f", parameters = listOf("Ljava/lang/String;", "I"), returnType = "I"),
+        methodCall(definingClass = "Lvpl;", name = "f", parameters = listOf("Ljava/lang/String;", "I"), returnType = "I"),
         opcode(Opcode.MOVE_RESULT),
         opcode(Opcode.IF_NE),
     ),

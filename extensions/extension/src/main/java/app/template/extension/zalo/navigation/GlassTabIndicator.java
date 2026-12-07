@@ -70,11 +70,14 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     }
 
     private final float liftGrow;
-    private final float bevel;
-    private final float refract;
-    private final float liftRefract;
-    private final float restBlur;
-    private final float dispersion;
+    private float bevel;
+    private float refract;
+    private float liftRefract;
+    private float restBlur;
+    private float falloff;
+    private float specStrength;
+    private float saturation;
+    private float dispersion;
     private final int tintRgb;
     private final int restAlpha;
     private final int liftAlpha;
@@ -116,6 +119,9 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         refract = LiquidGlassNav.dpf(pill, 3f);
         liftRefract = LiquidGlassNav.dpf(pill, 12f);
         restBlur = LiquidGlassNav.dpf(pill, 4f);
+        falloff = 1.2f;
+        specStrength = 1.0f;
+        saturation = 170f;
         dispersion = 0.12f;
         // Dark: a faint white glaze. Light: milky white with a hairline; a dark tint there turns the
         // drop into a muddy grey block over photos.
@@ -171,9 +177,45 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
     }
 
     void applyConfig(LiquidGlassNav.GlassConfig config) {
+        if (config == null) return;
+        bevel = LiquidGlassNav.dpf(pill, Math.max(4f, config.bevelDp * 0.60f));
+        refract = LiquidGlassNav.dpf(pill, Math.max(1.5f, config.refractDp * 0.16f));
+        liftRefract = LiquidGlassNav.dpf(pill, Math.max(4f, config.refractDp * 0.55f));
+        restBlur = LiquidGlassNav.dpf(pill, Math.max(0f, config.blurDp * 0.55f));
+        falloff = Math.max(0.4f, config.falloffValue() * 0.85f);
+        specStrength = Math.max(0.15f, config.specularValue());
+        saturation = Math.max(80f, config.saturation);
+        dispersion = Math.max(0f, config.dispersionValue() * 0.40f);
         setDropEnabled(blurMode || config.drop);
         setDragEnabled(blurMode || config.drag);
         setPressLift(!blurMode && config.press);
+        appliedLift = -1f;
+        applyLift(lift);
+        pill.postInvalidateOnAnimation();
+    }
+
+    /** Restores native tab bar visuals when switching back out of floating glass mode (e.g. Fold unfold). */
+    void disableForNativeBar() {
+        setDropEnabled(false);
+        host.setUnreadGlow(0f, 0f, 0f);
+        LinearLayout row = tabsRow(tabBar);
+        if (row == null) return;
+        for (int index = 0; index < row.getChildCount(); index++) {
+            View tab = row.getChildAt(index);
+            try {
+                if (dockLabel != null) {
+                    View label = (View) dockLabel.get(tab);
+                    if (label != null && label.getAlpha() != 1f) label.setAlpha(1f);
+                }
+                if (dockIconGroup != null) {
+                    View iconGroup = (View) dockIconGroup.get(tab);
+                    if (iconGroup != null) {
+                        iconGroup.setTranslationX(0f);
+                        iconGroup.setTranslationY(0f);
+                    }
+                }
+            } catch (ReflectiveOperationException ignored) { }
+        }
     }
 
     /** Off: the drop is hidden and touches are ignored (the tabs still get them). */
@@ -515,8 +557,11 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 dark ? 0xFF345A78 : 0xFFF0F8FF, dark ? 0x50C6E5FF : 0x80FFFFFF);
             return;
         }
+        drop.setSaturation(saturation);
+        drop.setSpecular(specStrength);
         drop.setBlurRadius(restBlur * (1f - value));
-        drop.setLens(bevel * (1f + 0.3f * value), lerp(refract, liftRefract, value), 1.2f, dispersion * (1f + 1.5f * value));
+        drop.setLens(bevel * (1f + 0.3f * value), lerp(refract, liftRefract, value),
+            falloff, dispersion * (1f + 1.5f * value));
         int alpha = Math.round(lerp(restAlpha, liftAlpha, value));
         drop.setTints(alpha << 24 | tintRgb, flatTint, hairline);
     }

@@ -26,7 +26,7 @@ public final class DiscoveryTab {
 
     private static void refreshDiscoveryTabs() {
         try {
-            Object configuration = Class.forName("y5f").getMethod("h").invoke(null);
+            Object configuration = Class.forName("ykf").getMethod("h").invoke(null);
             configuration.getClass().getMethod("o").invoke(configuration);
             configuration.getClass().getMethod("q").invoke(configuration);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {

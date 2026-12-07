@@ -14,13 +14,14 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import app.template.extension.zalo.messages.FoldMessages;
+import app.template.extension.zalo.settings.ZenPrefs;
 import app.template.extension.zalo.shared.ZaloEnv;
 import app.template.extension.zalo.ui.ZaloUi;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 final class FoldChrome {
-    private static final int HEADER_HEIGHT_DP = 48;
+    private static final int HEADER_HEIGHT_DP = 64;
     private final ViewGroup frame;
     private final View pager;
     private final View actionBar;
@@ -604,6 +605,7 @@ final class FoldChrome {
         if (composer.getHeight() <= 0) return;
         composer.getLocationOnScreen(location);
         float composerTop = location[1] - composer.getTranslationY();
+        boolean foldTest = ZenPrefs.isFoldTestUi(frame.getContext());
         if (!editing && dock.isShown()) {
             dock.getLocationOnScreen(location);
             int dockCenter = location[1] + dock.getHeight() / 2;
@@ -612,7 +614,7 @@ final class FoldChrome {
             if (delta < 0 && delta >= -dp(32)) target += delta;
         }
         chat.getLocationOnScreen(location);
-        int bottom = location[1] + chat.getHeight();
+        int bottom = location[1] + chat.getHeight() - (foldTest && !editing ? dp(4) : 0);
         target = Math.min(target, bottom - composerTop - composer.getHeight());
         if (composer.getTranslationY() != target) composer.setTranslationY(target);
     }
@@ -1270,6 +1272,10 @@ final class FoldChrome {
 
     private void updateChatHeader(ViewGroup column, View header, View source, int height) {
         if (source == null) header = null;
+        boolean foldTestChat = ZenPrefs.isFoldTestUi(frame.getContext())
+            && !FoldMessages.isSettingsDetail(column)
+            && !FoldMessages.isPersonalToolDetail(column)
+            && FoldMessages.sharedMediaPane(column) == null;
         if (chatHeader != header) {
             clearChatHeaderGap();
             headerClipToPadding.forEach(ViewGroup::setClipToPadding);
@@ -1298,12 +1304,14 @@ final class FoldChrome {
                     ? ((ViewGroup.MarginLayoutParams) params).topMargin : 0;
                 chatHeaderPaddingTop = header.getPaddingTop();
                 chatHeaderTranslationY = header.getTranslationY();
-                setHeaderBackground(header, chatHeaderBackdrop);
+                setHeaderBackground(header, foldTestChat ? null : chatHeaderBackdrop);
                 applyNativeHeaderSize(header, height);
             }
         }
         if (header == null) return;
-        if (header.getBackground() != chatHeaderBackdrop) {
+        if (foldTestChat) {
+            if (header.getBackground() != null) setHeaderBackground(header, null);
+        } else if (header.getBackground() != chatHeaderBackdrop) {
             chatHeaderBackground = header.getBackground();
             setHeaderBackground(header, chatHeaderBackdrop);
         }
@@ -1347,7 +1355,7 @@ final class FoldChrome {
         }
         float shift = visibleTop - nativeTop;
         if (header.getTranslationY() != shift) header.setTranslationY(shift);
-        if (visibleTop > desiredTop) {
+        if (!foldTestChat && visibleTop > desiredTop) {
             column.getLocationInWindow(location);
             int columnLeft = location[0];
             frame.getLocationInWindow(location);
@@ -1455,8 +1463,12 @@ final class FoldChrome {
                 enforceNativeHeaderSize(header, height);
                 return;
             }
+            ClassLoader loader = header.getClass().getClassLoader();
+            if (loader == null) loader = header.getContext().getClassLoader();
+            if (loader == null) loader = FoldChrome.class.getClassLoader();
             Class<?> type = Class.forName("com.zing.zalo.zdesign.component.header.ZdsActionBar",
-                false, header.getClass().getClassLoader());
+                false, loader);
+            if (!type.isInstance(header)) return;
             java.lang.reflect.Field size = type.getDeclaredField("D");
             java.lang.reflect.Field inset = type.getDeclaredField("C");
             java.lang.reflect.Field topInset = type.getDeclaredField("E");

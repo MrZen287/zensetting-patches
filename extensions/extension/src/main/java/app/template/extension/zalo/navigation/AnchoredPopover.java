@@ -103,6 +103,10 @@ public final class AnchoredPopover {
         content.addView(row, new LinearLayout.LayoutParams(-1, dp(anchor.getContext(), heightDp)));
     }
 
+    public void addContentView(View view) {
+        content.addView(view, new LinearLayout.LayoutParams(-1, -2));
+    }
+
     public void addAction(String label, int iconId, boolean dark, Runnable action) {
         Context context = content.getContext();
         android.widget.Button button = new android.widget.Button(context, null, android.R.attr.borderlessButtonStyle);
@@ -154,6 +158,11 @@ public final class AnchoredPopover {
         int tip = dp(anchor.getContext(), 8);
         root.setPadding(0, aboveAnchor ? 0 : tip, 0, aboveAnchor ? tip : 0);
         root.invalidate();
+    }
+
+    public void enableKeyboardInput() {
+        window.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
     public void dismiss() {

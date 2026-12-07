@@ -10,6 +10,7 @@ public class RecordingRetentionTest {
     @Test
     public void matchesAudioAndVideoPrivateRecordingExtensions() {
         assertTrue(RecordingRetention.isPrivateRecordingFile("ZC-123-call.m4a"));
+        assertTrue(RecordingRetention.isPrivateRecordingFile("ZC-123-call.ogg"));
         assertTrue(RecordingRetention.isPrivateRecordingFile("ZC-123-call.wav"));
         assertTrue(RecordingRetention.isPrivateRecordingFile("ZC-123-video.mp4"));
         assertFalse(RecordingRetention.isPrivateRecordingFile("zen-video-123.tmp"));

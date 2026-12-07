@@ -36,10 +36,10 @@ val hideZaloZStylePatch = bytecodePatch(
 }
 
 private object OrdinaryConversationInsertion261101 : Fingerprint(
-    definingClass = "Lp8g;", name = "C",
+    definingClass = "Lgng;", name = "y",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
-    parameters = listOf("I", "Lk8g;", "Ll8g;", "Lt0j;",
+    parameters = listOf("I", "Lbng;", "Lcng;", "Lbgj;",
         "Lcom/zing/zalo/data/chat/model/tabmessage/Conversation;", "Ljava/util/ArrayList;", "Z"),
     filters = listOf(string("ProfileManager: getContactProfileOrPutDefault uid invalid")),
 )

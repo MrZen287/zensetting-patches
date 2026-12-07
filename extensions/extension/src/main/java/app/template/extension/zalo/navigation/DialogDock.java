@@ -43,9 +43,27 @@ public final class DialogDock extends FrameLayout {
         int nativeHeight = dock.getHeight();
         if (nativeHeight <= 0 && dock.getLayoutParams() != null) nativeHeight = dock.getLayoutParams().height;
         if (nativeHeight <= 0) nativeHeight = Math.round(52 * getResources().getDisplayMetrics().density);
-        setMinimumHeight(nativeHeight);
         content = LiquidGlassNav.createDialogDockSurface(activity, dock);
-        addView(content, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, -1);
+        if (content instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView) {
+            float density = getResources().getDisplayMetrics().density;
+            placement.bottomMargin = Math.round(LiquidGlassNav.FLOATING_DOCK_BOTTOM_DP * density);
+            placement.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        }
+        setMinimumHeight(nativeHeight + placement.bottomMargin);
+        addView(content, placement);
+    }
+
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (content instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView
+                && MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) {
+            int available = MeasureSpec.getSize(widthMeasureSpec);
+            int margin = Math.round(16 * getResources().getDisplayMetrics().density);
+            content.getLayoutParams().width = available > margin * 2
+                ? Math.min(Math.round(available * LiquidGlassNav.FLOATING_DOCK_WIDTH_RATIO), available - margin * 2)
+                : Math.round(available * LiquidGlassNav.FLOATING_DOCK_WIDTH_RATIO);
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     @Override protected void onVisibilityChanged(View changed, int visibility) {
@@ -175,7 +193,12 @@ public final class DialogDock extends FrameLayout {
         try {
             Object adapter = pager.getClass().getMethod("getAdapter").invoke(pager);
             if (adapter == null) return false;
-            int count = (Integer) adapter.getClass().getMethod("getCount").invoke(adapter);
+            int count;
+            try {
+                count = (Integer) adapter.getClass().getMethod("getCount").invoke(adapter);
+            } catch (NoSuchMethodException fallback) {
+                count = (Integer) adapter.getClass().getMethod("e").invoke(adapter);
+            }
             int target = current + direction;
             if (target < 0 || target >= count) return false;
             pager.getClass().getMethod("setCurrentItem", int.class, boolean.class).invoke(pager, target, false);

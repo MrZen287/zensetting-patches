@@ -177,7 +177,7 @@ public final class HeaderAvatarGif extends Fragment {
     public static View createSettingsAvatar(Context context, int edge) {
         try {
             ClassLoader loader = context.getClassLoader();
-            java.lang.reflect.Field account = Class.forName("wib", false, loader).getField("M");
+            java.lang.reflect.Field account = Class.forName("nsb", false, loader).getField("M");
             Object profile = account.get(null);
             String url = profile == null ? null : (String) account.getType().getField("c").get(profile);
             Class<?> type = Class.forName("com.zing.zalo.zdesign.component.Avatar", false, loader);

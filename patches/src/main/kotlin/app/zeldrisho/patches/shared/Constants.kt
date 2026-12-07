@@ -85,10 +85,10 @@ object Constants {
         description = "Only arm64-v8a has been validated; patching may retain other ABIs.",
     )
 
-    /** Stable Zalo 26.11.01 target, versionCode 261101901. */
-    private val ZALO_261101_TARGET = AppTarget(
-        version = "26.11.01",
-        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 261101901),
+    /** Stable Zalo 26.12.01 target, versionCode 261201901. */
+    private val ZALO_261201_TARGET = AppTarget(
+        version = "26.12.01",
+        versionCodes = mapOf(SupportedAbi.ARM64_V8A to 261201901),
         minSdk = 29,
     )
 
@@ -105,7 +105,7 @@ object Constants {
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(ZALO_261101_TARGET),
+        targets = listOf(ZALO_261201_TARGET),
     )
 
     val COMPATIBILITY_ZALO_261002_AND_261101 = Compatibility(
@@ -113,7 +113,7 @@ object Constants {
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(ZALO_261101_TARGET),
+        targets = listOf(ZALO_261201_TARGET),
     )
 
     /** @deprecated Use the stable 26.11.01 compatibility entry. */
@@ -129,7 +129,7 @@ object Constants {
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(ZALO_261101_TARGET),
+        targets = listOf(ZALO_261201_TARGET),
     )
 
     val COMPATIBILITY_ZALO = Compatibility(
@@ -137,6 +137,6 @@ object Constants {
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(ZALO_261101_TARGET),
+        targets = listOf(ZALO_261201_TARGET),
     )
 }

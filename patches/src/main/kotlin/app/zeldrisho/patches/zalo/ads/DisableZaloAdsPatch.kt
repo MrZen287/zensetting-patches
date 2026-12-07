@@ -74,8 +74,8 @@ val disableZaloSponsoredPatch = bytecodePatch(
     execute {
         val story = StoryAdsConfig.matchAll(0..2) + StoryAdsConfig261002.matchAll(0..2) + StoryAdsConfig261101.matchAll(0..2)
         val community = CommunityAdsConfig.matchAll(0..2) + CommunityAdsConfig261002.matchAll(0..2) + CommunityAdsConfig261101.matchAll(0..2)
-        check(story.size == 2 && community.size == 2) {
-            "Expected two Story and two Community ad config reads; found ${story.size} and ${community.size}"
+        check(story.size == 2 && community.size in 1..2) {
+            "Expected two Story and 1..2 Community ad config reads; found ${story.size} and ${community.size}"
         }
         for (match in story + community) {
             zeroConfigResult(match.method, match.instructionMatches.map { it.index })

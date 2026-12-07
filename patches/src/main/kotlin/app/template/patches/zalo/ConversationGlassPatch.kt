@@ -11,9 +11,9 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private object ConversationPopup : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/chat/contextmenu/ConversationContextMenuView;",
-    name = "W6",
+    name = "X6",
     returnType = "Lcom/zing/zalo/zdesign/component/popover/PopoverView;",
-    parameters = listOf("Lpup;"),
+    parameters = listOf("Lxeq;"),
 )
 
 @Suppress("unused")
@@ -23,22 +23,22 @@ val conversationGlassPatch = bytecodePatch(
     default = true,
 ) {
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
-        targets = listOf(AppTarget(version = "26.11.01"))))
+        targets = listOf(AppTarget(version = "26.12.01"))))
     dependsOn(liquidGlassNavigationBarPatch)
     extendWith("extensions/extension.mpe")
 
     execute {
         val menuClass = "Lcom/zing/zalo/ui/chat/contextmenu/ConversationContextMenuView;"
         val layout = mutableClassDefBy(menuClass).methods.single {
-            it.name == "d7" && it.parameterTypes.isEmpty() && it.returnType == "V"
+            it.name == "e7" && it.parameterTypes.isEmpty() && it.returnType == "V"
         }
         val layoutBody = checkNotNull(layout.implementation).instructions
         val previewPosition = layoutBody.indices.single {
             (layoutBody[it] as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)
-                ?.reference.toString() == "${menuClass}->O6(${menuClass}Z)V"
+                ?.reference.toString() == "${menuClass}->P6(${menuClass}Z)V"
         }
         layout.addInstructions(previewPosition,
-            "invoke-static {v0}, Lapp/template/extension/zalo/navigation/ConversationGlass;->fitFoldPreview(Ljava/lang/Object;)V")
+            "invoke-static {p0}, Lapp/template/extension/zalo/navigation/ConversationGlass;->fitFoldPreview(Ljava/lang/Object;)V")
 
         val method = ConversationPopup.matchAll(1..1).single().method
         val code = checkNotNull(method.implementation).instructions.toList()

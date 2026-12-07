@@ -45,9 +45,11 @@ public final class OfficialAccounts {
     private static boolean hasOfficialFlag(Object profile) {
         if (profile == null) return false;
         try {
-            return Boolean.TRUE.equals(profile.getClass().getMethod("B2").invoke(profile));
+            // [Antigravity 2026-12-07] In Zalo 26.12.01 ContactProfile.F2() checks OA bit (t1 & 1),
+            // whereas B2() returns true for regular personal 1-1 contacts (!n230.f(c) && !F2()).
+            return Boolean.TRUE.equals(profile.getClass().getMethod("F2").invoke(profile));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-            ZenLog.swallowedOnce(Patch.HIDE_OA_ACCOUNTS_IN_MESSAGES, "OfficialAccounts", "official flag unavailable (B2)", failure);
+            ZenLog.swallowedOnce(Patch.HIDE_OA_ACCOUNTS_IN_MESSAGES, "OfficialAccounts", "official flag unavailable (F2)", failure);
             return false;
         }
     }
@@ -72,7 +74,7 @@ public final class OfficialAccounts {
         if (known.contains(uid)) return true;
         Object cached = null;
         try {
-            cached = Class.forName("huj").getMethod("l", String.class).invoke(null, uid);
+            cached = Class.forName("aak").getMethod("l", String.class).invoke(null, uid);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             ZenLog.swallowedOnce(Patch.HIDE_OA_ACCOUNTS_IN_MESSAGES, "OfficialAccounts", "profile cache lookup unavailable (huj.l)", failure);
         }
@@ -99,13 +101,17 @@ public final class OfficialAccounts {
         if (!hide && !mute) return items;
         ArrayList filtered = hide ? new ArrayList(items.size()) : null;
         SharedPreferences prefs = ZenPrefs.of(context);
+        String legacyKey = ZenPrefs.OA_KNOWN_UIDS_LEGACY + (account == null ? "" : account);
+        if (prefs.contains(legacyKey)) {
+            prefs.edit().remove(legacyKey).apply();
+        }
         Set<String> stored = prefs.getStringSet(oaKnownKey(account), null);
         Set<String> known = stored == null ? new HashSet<>() : new HashSet<>(stored);
         boolean learned = false;
         for (Object item : items) {
             boolean official = false;
             try {
-                if (item != null && Class.forName("r24").isInstance(item)) {
+                if (item != null && Class.forName("g74").isInstance(item)) {
                     Object conversation = item.getClass().getField("f").get(item);
                     String uid = conversation == null ? null : conversationUid(conversation);
                     official = conversation != null && isOfficialAccount(conversation, uid, known);

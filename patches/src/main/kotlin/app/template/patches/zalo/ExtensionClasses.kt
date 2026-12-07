@@ -27,6 +27,9 @@ internal const val CUSTOM_ICON = "$EXTENSION/appearance/CustomIcon;"
 internal const val CUSTOM_SOUNDS = "$EXTENSION/sound/CustomSounds;"
 internal const val CALL_RECORDER = "$EXTENSION/call/CallRecorder;"
 internal const val CALL_RECORDING_UI = "$EXTENSION/call/CallRecordingUi;"
+// [Antigravity 2026-12-06] Group call recorder & message input lines extension classes
+internal const val GROUP_CALL_RECORDER = "$EXTENSION/call/GroupCallRecorder;"
+internal const val MESSAGE_INPUT_LINES = "$EXTENSION/chat/MessageInputLines;"
 internal const val SAVE_MEDIA = "$EXTENSION/media/SaveMedia;"
 internal const val ZALO_VIDEO_SAVE = "$EXTENSION/media/ZaloVideoSave;"
 internal const val POST_VIDEO_SAVE = "$EXTENSION/media/PostVideoSave;"
@@ -44,4 +47,8 @@ internal const val EXTENSION_DESCRIPTOR_PREFIX = "$EXTENSION/"
 internal const val SOUND_PROVIDER_CLASS = "app.template.extension.zalo.sound.SoundProvider"
 
 internal const val MUTE_MENTION_ALL = "$EXTENSION/chat/MuteMentionAll;"
+internal const val NOTIFICATION_COOLDOWN = "$EXTENSION/messages/NotificationCooldown;"
 internal const val VIDEO_ADS = "$EXTENSION/video/VideoAds;"
+// [Antigravity 2026-12-06] Ported from kazexor-patches
+internal const val CHAT_QUICK_RENAME = "$EXTENSION/chat/ChatQuickRename;"
+internal const val ZEN_EXTRAS = "$EXTENSION/extras/ZenExtras;"

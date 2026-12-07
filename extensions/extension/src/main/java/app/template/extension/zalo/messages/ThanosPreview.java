@@ -15,7 +15,7 @@ import app.template.extension.zalo.ui.ZaloUi;
 
 public final class ThanosPreview extends FrameLayout {
     private final LinearLayout samples;
-    private final Runnable replay = this::play;
+    private final Runnable replay = () -> play(false);
     private ValueAnimator motion;
     private ThanosEffect.ChatDissolve dissolve;
     private Bitmap snapshot;
@@ -24,7 +24,7 @@ public final class ThanosPreview extends FrameLayout {
         super(context);
         setBackground(surface(ZaloUi.section(context, dark)));
         setContentDescription(vietnamese ? "Xem lại hiệu ứng Thanos" : "Replay Thanos preview");
-        setOnClickListener(view -> restart());
+        setOnClickListener(view -> restartWithHaptic());
         setFocusable(true);
 
         samples = new LinearLayout(context);
@@ -47,7 +47,12 @@ public final class ThanosPreview extends FrameLayout {
         postOnAnimation(replay);
     }
 
-    private void play() {
+    public void restartWithHaptic() {
+        removeCallbacks(replay);
+        postOnAnimation(() -> play(true));
+    }
+
+    private void play(boolean withHaptic) {
         stop();
         int width = samples.getWidth(), height = samples.getHeight();
         if (width <= 0 || height <= 0 || !isShown() || !ValueAnimator.areAnimatorsEnabled()) return;
@@ -74,6 +79,7 @@ public final class ThanosPreview extends FrameLayout {
             }
         });
         motion.start();
+        if (withHaptic) ThanosEffect.playDissolveHaptic(getContext(), dissolve.durationMs, 1f);
     }
 
     private void stop() {
@@ -84,6 +90,7 @@ public final class ThanosPreview extends FrameLayout {
             getOverlay().remove(dissolve);
             dissolve = null;
         }
+        ThanosEffect.cancelActiveHaptic(getContext());
         samples.setAlpha(1f);
     }
 

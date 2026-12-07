@@ -405,7 +405,7 @@ public final class ZeldrisSettingsContent {
   }
 
   public static void setTitle(Object screen) {
-    setNativeTitle(screen, "Zeldris Patches");
+    setNativeTitle(screen, "Zen Patches");
   }
 
   public static void setBackupTitle(Object screen) {

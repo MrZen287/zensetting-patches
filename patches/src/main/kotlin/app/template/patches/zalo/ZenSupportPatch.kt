@@ -33,7 +33,7 @@ val zenSupportPatch = resourcePatch(
     name = "Mời Zen một ly cà phê",
     default = true,
 ) {
-    compatibleWith(app.morphe.patcher.patch.Compatibility(name = "Zalo", packageName = "com.zing.zalo", targets = listOf(app.morphe.patcher.patch.AppTarget(version = "26.11.01"))))
+    compatibleWith(app.morphe.patcher.patch.Compatibility(name = "Zalo", packageName = "com.zing.zalo", targets = listOf(app.morphe.patcher.patch.AppTarget(version = "26.12.01"))))
     dependsOn(zenUpdateProviderPatch)
     execute {
         val loader = object {}.javaClass.classLoader

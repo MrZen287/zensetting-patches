@@ -199,12 +199,12 @@ final class ZenSupport {
             confirmation.setScaleX(.84f);
             confirmation.setScaleY(.84f);
             confirmation.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(480)
-                .setInterpolator(new android.view.animation.OvershootInterpolator())
+                .setInterpolator(app.template.extension.zalo.ui.ZenMotion.bounce())
                 .withEndAction(() -> confirmation.animate().alpha(0f).setStartDelay(1300)
-                    .setDuration(220).withEndAction(() -> {
+                    .setDuration(app.template.extension.zalo.ui.ZenMotion.EXPAND_MS).withEndAction(() -> {
                         confirmation.setVisibility(View.INVISIBLE);
                         confirmation.animate().setStartDelay(0);
-                        bank.animate().alpha(1f).setDuration(220).start();
+                        bank.animate().alpha(1f).setDuration(app.template.extension.zalo.ui.ZenMotion.EXPAND_MS).start();
                     }).start()).start();
         };
         int linkText = darkMode ? 0xFFE6F3FF : 0xFF084F94;
@@ -279,7 +279,7 @@ final class ZenSupport {
                 cat.setScaleX(.88f);
                 cat.setScaleY(.88f);
                 cat.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(325)
-                    .setInterpolator(new android.view.animation.OvershootInterpolator())
+                    .setInterpolator(app.template.extension.zalo.ui.ZenMotion.bounce())
                     .withEndAction(() -> postDelayed(hideCat, 10_000)).start();
             }
             private void revealNote() { reveal.run(); }

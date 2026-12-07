@@ -100,9 +100,9 @@ public final class RecordingRetention {
         });
     }
 
-    // [Antigravity 2026-12-06] Shared filename predicate for retention cleanup (.m4a, .wav, .mp4)
+    // [Antigravity 2026-12-06] Shared filename predicate for retention cleanup (.m4a, .ogg, .wav, .mp4)
     static boolean isPrivateRecordingFile(String name) {
         if (name == null) return false;
-        return name.endsWith(".m4a") || name.endsWith(".wav") || name.endsWith(".mp4");
+        return name.endsWith(".m4a") || name.endsWith(".ogg") || name.endsWith(".wav") || name.endsWith(".mp4");
     }
 }

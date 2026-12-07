@@ -7,6 +7,9 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewParent;
 
+import app.template.extension.zalo.ui.ZenGesture;
+import app.template.extension.zalo.ui.ZenMotion;
+
 import java.util.WeakHashMap;
 
 /** Routes left swipes through the same native tab click as the dock. */
@@ -53,7 +56,7 @@ public final class FoldDockSwipe {
                 || app.template.extension.zalo.settings.ZenPrefs.stockAppearance(frame.getContext())
                 || FoldMessages.hasFullScreenPhotoEditor(pager)) return null;
         try {
-            Class<?> modelType = Class.forName("y5f", false, frame.getClass().getClassLoader());
+            Class<?> modelType = Class.forName("ykf", false, frame.getClass().getClassLoader());
             Object model = modelType.getMethod("h").invoke(null);
             int messages = (Integer) modelType.getMethod("k").invoke(model);
             int current = (Integer) pager.getClass().getMethod("getCurrentItem").invoke(pager);
@@ -141,7 +144,7 @@ public final class FoldDockSwipe {
                         finished = true;
                         return 0;
                     }
-                    if (Math.abs(delta) > slop && Math.abs(delta) > 1.35f * vertical) {
+                    if (ZenGesture.locksHorizontal(Math.abs(delta), vertical, slop)) {
                         page.clearAnimation();
                         page.animate().cancel();
                         dragging = true;
@@ -151,8 +154,11 @@ public final class FoldDockSwipe {
                     }
                     if (vertical > slop) finished = true;
                     return 0;
-                case MotionEvent.ACTION_UP:
-                    return finish(distance >= Math.max(4 * slop, page.getWidth() * .20f));
+                case MotionEvent.ACTION_UP: {
+                    boolean commit = ZenGesture.isCommit(distance, 0f, page.getWidth(), slop, 0f);
+                    if (dragging && commit) ZenGesture.hapticTick(page);
+                    return finish(commit);
+                }
                 case MotionEvent.ACTION_CANCEL:
                 case MotionEvent.ACTION_POINTER_DOWN:
                     return finish(false);
@@ -173,8 +179,8 @@ public final class FoldDockSwipe {
             if (!dragging) return 0;
             settle = ValueAnimator.ofFloat(Math.abs(page.getTranslationX() - origin),
                 commit ? page.getWidth() : 0f);
-            settle.setDuration(commit ? 160 : 150);
-            settle.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            settle.setDuration(ZenMotion.RETURN_MS);
+            settle.setInterpolator(ZenMotion.decelerate());
             settle.addUpdateListener(animation -> move((Float) animation.getAnimatedValue()));
             // [Antigravity 2026-12-06] Cancel settle animator if page detaches mid-transition
             View.OnAttachStateChangeListener detach = new View.OnAttachStateChangeListener() {

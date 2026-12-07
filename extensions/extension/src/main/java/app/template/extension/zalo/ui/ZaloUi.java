@@ -397,15 +397,15 @@ public final class ZaloUi {
         setChildShift(row, startShift);
         int targetHeight = endHeight;
         ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(CHILD_ANIMATION_MS);
-        animator.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        animator.setDuration(ZenMotion.EXPAND_MS);
+        animator.setInterpolator(ZenMotion.standard());
         animator.addUpdateListener(animation -> {
             float fraction = (float) animation.getAnimatedValue();
             ViewGroup.LayoutParams current = row.getLayoutParams();
-            current.height = Math.round(startHeight + (targetHeight - startHeight) * fraction);
+            current.height = ZenMotion.lerpInt(startHeight, targetHeight, fraction);
             row.setLayoutParams(current);
-            row.setAlpha(startAlpha + (endAlpha - startAlpha) * fraction);
-            setChildShift(row, startShift + (endShift - startShift) * fraction);
+            row.setAlpha(ZenMotion.lerp(startAlpha, endAlpha, fraction));
+            setChildShift(row, ZenMotion.lerp(startShift, endShift, fraction));
         });
         animator.addListener(new AnimatorListenerAdapter() {
             private boolean cancelled;
@@ -591,7 +591,8 @@ public final class ZaloUi {
         TextView pageTitle = label(context, title, darkMode);
         pageTitle.setTextColor(0xFFFFFFFF);
         bar.addView(pageTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
-        screen.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 56)));
+        screen.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            app.template.extension.zalo.messages.FoldMessages.settingsHeaderHeight(context)));
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(sectionColor(context, darkMode));
         LinearLayout list = new LinearLayout(context);
@@ -778,7 +779,7 @@ public final class ZaloUi {
                 context.getResources().getDisplayMetrics()));
     }
 
-    static int attrColor(Context context, String name, int fallback) {
+    public static int attrColor(Context context, String name, int fallback) {
         int attribute = context.getResources().getIdentifier(name, "attr", context.getPackageName());
         return attribute == 0 ? fallback : themeColor(context, attribute, fallback);
     }

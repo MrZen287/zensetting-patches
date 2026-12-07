@@ -11,9 +11,9 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
 private object OtherHangupToast : Fingerprint(
-    definingClass = "Lwos;",
+    definingClass = "Lyat;",
     name = "t",
-    parameters = listOf("Lie1;"),
+    parameters = listOf("Llh1;"),
     returnType = "Z",
     filters = listOf(fieldAccess(opcode = Opcode.SGET, name = "str_call_other_hangup_toast")),
 )
@@ -28,7 +28,7 @@ val hideCallEndedToastPatch = bytecodePatch(
         name = "Zalo",
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
     execute {
         check(OtherHangupToast.matchAll(1..1).size == 1)
@@ -36,12 +36,12 @@ val hideCallEndedToastPatch = bytecodePatch(
         val code = checkNotNull(method.implementation).instructions.toList()
         val message = code.indices.single {
             (code[it] as? ReferenceInstruction)?.reference?.toString() ==
-                "Lrok;->str_call_other_hangup_toast:I"
+                "Ln4l;->str_call_other_hangup_toast:I"
         }
         val toast = message + 7
         check(code[toast].opcode == Opcode.INVOKE_STATIC)
         check((code[toast] as ReferenceInstruction).reference.toString() ==
-            "Lye20;->c0(ILandroid/content/Context;Ljava/lang/String;)V")
+            "Lb630;->c0(ILandroid/content/Context;Ljava/lang/String;)V")
         method.replaceInstruction(toast, "nop")
     }
 }

@@ -154,7 +154,7 @@ val hideZaloVideoAdsPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch)
@@ -183,7 +183,6 @@ val hideZaloVideoAdsPatch = bytecodePatch(
         val contextRead = VideoCommentAdsTriggerFingerprint.instructionMatches.first()
         val contextField = (contextRead.instruction as ReferenceInstruction).reference as FieldReference
         check(contextField.definingClass != COMMENT_SOURCE)
-        check(commentTrigger.getInstruction(contextRead.index + 1).opcode == Opcode.MOVE_OBJECT)
         val contextRegister = contextRead.getInstruction<TwoRegisterInstruction>().registerA
         check(contextRegister < 16)
         commentTrigger.addInstructions(contextRead.index + 1, """

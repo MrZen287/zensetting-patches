@@ -39,7 +39,8 @@ public final class MarkAsRead {
     /** Called at the end of ChatView's drawer button refresh (UI thread). */
     public static void attach(Object chatView) {
         try {
-            Object drawerObject = fieldValue(chatView, "v4");
+            Object drawerObject = fieldValue(chatView, "y4");
+            if (!(drawerObject instanceof View)) drawerObject = fieldValue(chatView, "v4");
             if (!(drawerObject instanceof View)) return;
             View drawer = (View) drawerObject;
             if (!(drawer.getParent() instanceof ViewGroup)) return;
@@ -148,7 +149,7 @@ public final class MarkAsRead {
         qc.getClass().getField("a").setInt(qc, 3);
         ArrayList<Object> list = new ArrayList<>();
         list.add(qc);
-        Object manager = Class.forName("w4n").getMethod("c").invoke(null);
+        Object manager = Class.forName("qmn").getMethod("c").invoke(null);
         SEEN_BYPASS.set(Boolean.TRUE);
         try {
             manager.getClass().getMethod("j", ArrayList.class).invoke(manager, list);
@@ -162,17 +163,17 @@ public final class MarkAsRead {
     private static Object lastIncomingAck(String convId, List<?> messages) throws Exception {
         Object tracked = null;
         try {
-            Object store = Class.forName("y8g").getMethod("a").invoke(null);
-            tracked = store.getClass().getMethod("z", String.class).invoke(store, convId);
+            Object store = Class.forName("png").getMethod("a").invoke(null);
+            tracked = store.getClass().getMethod("t", String.class).invoke(store, convId);
         } catch (ReflectiveOperationException | RuntimeException failure) {
-            ZenLog.swallowedOnce(Patch.HIDE_READ_RECEIPTS, TAG, "tracked conversation lookup unavailable (y8g)", failure);
+            ZenLog.swallowedOnce(Patch.HIDE_READ_RECEIPTS, TAG, "tracked conversation lookup unavailable (png)", failure);
         }
         if (tracked != null && !isValid(tracked)) tracked = null;
 
         Object latest = null;
         if (messages != null) {
-            Class<?> messageClass = Class.forName("vv3");
-            Constructor<?> constructor = Class.forName("qc").getConstructor(messageClass);
+            Class<?> messageClass = Class.forName("h04");
+            Constructor<?> constructor = Class.forName("sc").getConstructor(messageClass);
             for (int i = messages.size() - 1; i >= 0; i--) {
                 Object message = messages.get(i);
                 if (message == null || !messageClass.isInstance(message)) continue;
@@ -199,11 +200,11 @@ public final class MarkAsRead {
 
     private static void clearLocalUnread(String convId) throws Exception {
         // MarkAsReadConversation: clears notification, manual unread flag and the local badge.
-        Object useCase = Class.forName("cfj").getMethod("A0").invoke(null);
+        Object useCase = Class.forName("avj").getMethod("l0").invoke(null);
         ArrayList<String> ids = new ArrayList<>();
         ids.add(convId);
-        Object request = Class.forName("hcf").getConstructor(List.class).newInstance(ids);
-        useCase.getClass().getMethod("L", Object.class).invoke(useCase, request);
+        Object request = Class.forName("hrf").getConstructor(List.class).newInstance(ids);
+        useCase.getClass().getMethod("b0", Object.class).invoke(useCase, request);
     }
 
     private static Object fieldValue(Object owner, String name) throws ReflectiveOperationException {

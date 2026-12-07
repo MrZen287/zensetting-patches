@@ -11,21 +11,21 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private object ChatGlassScreen : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/chat/ChatView;",
-    name = "n5",
+    name = "o5",
     parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
     returnType = "Landroid/view/View;",
 )
 
 private object FocusedSearchGlassScreen : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/searchglobal/SearchGlobalView;",
-    name = "n5",
+    name = "o5",
     parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
     returnType = "Landroid/view/View;",
 )
 
 private object FocusedSearchV3GlassScreen : Fingerprint(
     definingClass = "Lcom/zing/zalo/globalsearch/view/GlobalSearchViewV3;",
-    name = "n5",
+    name = "o5",
     parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
     returnType = "Landroid/view/View;",
 )
@@ -37,7 +37,7 @@ val chatScreenGlassPatch = bytecodePatch(
     default = true,
 ) {
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
-        targets = listOf(AppTarget(version = "26.11.01"))))
+        targets = listOf(AppTarget(version = "26.12.01"))))
     dependsOn(liquidGlassNavigationBarPatch)
     extendWith("extensions/extension.mpe")
 

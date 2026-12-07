@@ -32,12 +32,12 @@ public final class CallRecorder {
     private static final String TAG = "CallRecorder";
     private static final long MIN_DURATION_MS = 2000;
 
-    // Obfuscated Zalo 26.11.01 names, kept in one place.
+    // [Antigravity 2026-12-06] 26.12.01 names
     private static final String PEER_JNI = "com.vng.zing.vn.zrtc.PeerJNI";
-    private static final String PEER_HOLDER = "dx2";     // static a() -> holder, field a -> peer object
+    private static final String PEER_HOLDER = "l13";     // static a() -> holder, field a -> peer object
     private static final String PEER_FIELD = "a";
     private static final String PEER_PTR_FIELD = "e";   // long native pointer
-    private static final String CALL_CALLBACK = "vsv";   // static d() -> callback, c() -> call model
+    private static final String CALL_CALLBACK = "sgw";   // static d() -> callback, c() -> call model
     private static final String CALL_MODEL_CONNECTED = "n"; // boolean, state == connected
     private static final String CALL_MODEL_NAME = "b";    // String b(Context)
     private static final String CALL_MODEL_NAME_FALLBACK = "d"; // String d()
@@ -83,10 +83,12 @@ public final class CallRecorder {
         cancelAutoCheck();
         autoStarted = true;
         stop();
+        // [Antigravity 2026-12-06] Stop group call recording on CallService teardown
+        GroupCallRecorder.onCallEnded();
     }
 
     private static synchronized void scheduleAutoCheck() {
-        if (autoStarted || autoCheck != null) return;
+        if (autoStarted || autoCheck != null || GroupCallRecorder.inGroupCall()) return;
         Context app = ZaloEnv.appContext(Patch.CALL_RECORDING);
         if (app == null || !ZenPrefs.bool(app, ZenPrefs.CALL_RECORDING, true)) return;
         autoCheck = new Runnable() {
@@ -189,7 +191,9 @@ public final class CallRecorder {
             CallScreen.ensureRegistered(context);
             PauseTimeline timeline = new PauseTimeline(System.nanoTime(), !CallScreen.isForeground(context));
             CallVideoCapture.setListening(true);
-            capture = CallVideoCapture.start(context, CallVideoCapture.DEFAULT_QUALITY, peerName, timeline);
+            // [Antigravity 2026-12-06] Use configured video quality & H.264/H.265 codec
+            capture = CallVideoCapture.start(context, CodecSupport.videoQuality(context),
+                CodecSupport.storedVideoCodec(context), peerName, timeline);
             if (capture != null) videoTimeline = timeline;
         } catch (RuntimeException | LinkageError failure) {
             ZenLog.w(Patch.CALL_RECORDING, TAG, "Video unavailable; keeping audio", failure);

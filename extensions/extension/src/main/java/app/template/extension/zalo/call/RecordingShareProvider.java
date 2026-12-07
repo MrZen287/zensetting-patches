@@ -25,7 +25,8 @@ public final class RecordingShareProvider extends ContentProvider {
         List<String> segments = uri.getPathSegments();
         if (segments.size() != 1) throw new FileNotFoundException();
         String name = segments.get(0);
-        if (name.contains("/") || !(name.endsWith(".m4a") || name.endsWith(".wav") || name.endsWith(".mp4"))) {
+        // [Antigravity 2026-12-06] Allow .ogg Opus recordings in RecordingShareProvider
+        if (name.contains("/") || !(name.endsWith(".m4a") || name.endsWith(".ogg") || name.endsWith(".wav") || name.endsWith(".mp4"))) {
             throw new FileNotFoundException();
         }
         try {
@@ -43,6 +44,7 @@ public final class RecordingShareProvider extends ContentProvider {
     @Override public String getType(Uri uri) {
         String name = uri.getLastPathSegment();
         if (name != null && name.endsWith(".mp4")) return "video/mp4";
+        if (name != null && name.endsWith(".ogg")) return "audio/ogg";
         return name != null && name.endsWith(".wav") ? "audio/wav" : "audio/mp4";
     }
 

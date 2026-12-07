@@ -94,11 +94,11 @@ public final class MessageProfileHeader {
         prompts = search.getChildAt(0);
         Context context = search.getContext();
         ClassLoader loader = search.getClass().getClassLoader();
-        Class<?> tabs = Class.forName("y5f", false, loader);
+        Class<?> tabs = Class.forName("ykf", false, loader);
         tabModel = tabs.getMethod("h").invoke(null);
         messagesPage = tabs.getMethod("k");
         currentPage = pager.getClass().getMethod("getCurrentItem");
-        account = Class.forName("wib", false, loader).getField("M");
+        account = Class.forName("nsb", false, loader).getField("M");
         accountName = account.getType().getField("d");
         accountAvatar = account.getType().getField("c");
         Class<?> avatarClass = Class.forName("com.zing.zalo.zdesign.component.Avatar", false, loader);
@@ -139,7 +139,7 @@ public final class MessageProfileHeader {
     private static void openAccountPage(Object mainTab, ClassLoader loader, boolean card) {
         try {
             if (mainTab == null) throw new IllegalStateException("MainTabView was not bound");
-            Field navigator = Class.forName("vrv", false, loader).getDeclaredField("l");
+            Field navigator = Class.forName("tfw", false, loader).getDeclaredField("l");
             navigator.setAccessible(true);
             Object host = navigator.get(mainTab);
             if (host == null) throw new IllegalStateException("Main tab navigation is unavailable");
@@ -148,7 +148,7 @@ public final class MessageProfileHeader {
                 // Open on the activity stack, as Zalo does for QR entry points outside the profile.
                 Object navigation = navigator.getType().getMethod("g").invoke(host);
                 if (navigation == null) throw new IllegalStateException("Root navigation is unavailable");
-                Class<?> qrMode = Class.forName("z8k", false, loader);
+                Class<?> qrMode = Class.forName("rok", false, loader);
                 android.os.Bundle args = new android.os.Bundle();
                 args.putSerializable("qrcode_type_view",
                     (java.io.Serializable) qrMode.getField("MY_QRCODE").get(null));
@@ -172,12 +172,12 @@ public final class MessageProfileHeader {
     private static boolean openScannerQrCard(Object mainTab, Object host, Field navigator, ClassLoader loader)
             throws ReflectiveOperationException, org.json.JSONException {
         Class<?> hostType = navigator.getType();
-        Method config = Class.forName("p9l", false, loader).getMethod("k", String.class, String.class);
+        Method config = Class.forName("vpl", false, loader).getMethod("k", String.class, String.class);
         String action = (String) config.invoke(null, "qr_scan_camera@my_qr@action", "");
         if (!TextUtils.isEmpty(action)) {
             String data = (String) config.invoke(null, "qr_scan_camera@my_qr@action_data", "");
-            Class.forName("ih", false, loader).getMethod("r0", String.class, int.class, hostType,
-                navigator.getDeclaringClass(), String.class, Class.forName("re", false, loader))
+            Class.forName("jh", false, loader).getMethod("r0", String.class, int.class, hostType,
+                navigator.getDeclaringClass(), String.class, Class.forName("te", false, loader))
                 .invoke(null, action, 4, host, mainTab, data, null);
             return true;
         }
@@ -202,7 +202,12 @@ public final class MessageProfileHeader {
         return true;
     }
 
+    private int originalActionBarHeight = -1;
+    private java.lang.reflect.Field actionBarHeightField;
+    private java.lang.reflect.Method setActionBarHeightMethod;
+
     boolean update() {
+        syncUnifiedHeaderHeight();
         try {
             boolean messages = ZenPrefs.customAvatar(search.getContext(), ZenPrefs.MESSAGES_AVATAR)
                 && Objects.equals(currentPage.invoke(pager), messagesPage.invoke(tabModel));
@@ -246,6 +251,34 @@ public final class MessageProfileHeader {
         return compact;
     }
 
+    private void syncUnifiedHeaderHeight() {
+        if (actionBar == null || !isClassicActionBar(actionBar)) return;
+        try {
+            if (setActionBarHeightMethod == null || actionBarHeightField == null) {
+                Class<?> barClass = Class.forName("com.zing.zalo.zview.actionbar.ActionBar", false,
+                    actionBar.getClass().getClassLoader());
+                actionBarHeightField = barClass.getDeclaredField("k");
+                actionBarHeightField.setAccessible(true);
+                setActionBarHeightMethod = barClass.getMethod("setActionBarHeight", int.class);
+                originalActionBarHeight = actionBarHeightField.getInt(actionBar);
+            }
+            int target = ZenPrefs.stockAppearance(search.getContext())
+                ? originalActionBarHeight
+                : FoldMessages.settingsHeaderHeight(search.getContext());
+            if (target > 0 && actionBarHeightField.getInt(actionBar) != target) {
+                setActionBarHeightMethod.invoke(actionBar, target);
+                actionBar.requestLayout();
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
+    private static boolean isClassicActionBar(View view) {
+        for (Class<?> type = view.getClass(); type != null; type = type.getSuperclass()) {
+            if ("com.zing.zalo.zview.actionbar.ActionBar".equals(type.getName())) return true;
+        }
+        return false;
+    }
+
     private void updateHeaderBackground(boolean enabled) {
         android.graphics.drawable.Drawable current = actionBar.getBackground();
         if (enabled) {
@@ -266,6 +299,11 @@ public final class MessageProfileHeader {
         ViewGroup.LayoutParams placement = searchButton.getLayoutParams();
         row.removeView(searchButton);
         row.addView(searchButton, enabled ? row.indexOfChild(search) + 1 : buttonIndex, placement);
+        search.setTranslationZ(enabled ? size(4) : 0f);
+        search.setClipChildren(!enabled);
+        search.setClipToPadding(!enabled);
+        identity.setClipChildren(!enabled);
+        identity.setClipToPadding(!enabled);
         prompts.setVisibility(enabled ? View.INVISIBLE : View.VISIBLE);
         search.setClickable(!enabled && searchClickable);
         identity.setVisibility(enabled ? View.VISIBLE : View.GONE);

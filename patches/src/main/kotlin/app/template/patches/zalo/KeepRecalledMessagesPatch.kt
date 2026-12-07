@@ -52,7 +52,7 @@ val keepRecalledMessagesPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch)
@@ -67,23 +67,23 @@ val keepRecalledMessagesPatch = bytecodePatch(
         check(undo.definingClass == control.definingClass)
 
         // Obfuscated app types: message, control payload, control event, bind style type.
-        val message = "Lvv3;"
-        val controlPayload = "Lnw3;"
-        val controlEvent = "Lga7;"
-        val rowStyle = "Lmu3;"
+        val message = "Lh04;"
+        val controlPayload = "Lz04;"
+        val controlEvent = "Lkh7;"
+        val rowStyle = "Lsy3;"
         check(undo.parameters.map { it.type } == listOf(message))
         check(control.parameters.map { it.type } == listOf(message, controlPayload, controlEvent))
-        check(undo.implementation!!.registerCount == 13)
+        check(undo.implementation!!.registerCount == 14)
         check(control.implementation!!.registerCount == 15)
 
         listOf(undo, control).forEachIndexed { eventType, method ->
             val originalStart = method.implementation!!.instructions.first()
             val targetId = if (eventType == 0) """
-                iget-object v0, p1, Lvv3;->H1:Lmgj;
+                iget-object v0, p1, Lh04;->H1:Lk4c;
                 if-eqz v0, :zen_skip_marker
-                iget-object v0, v0, Lmgj;->b:Ljava/lang/Object;
+                iget-object v0, v0, Lk4c;->c:Ljava/lang/Object;
             """.trimIndent() else """
-                iget-object v0, p3, Lga7;->b:Lcom/zing/zalo/data/entity/chat/message/MessageId;
+                iget-object v0, p3, Lkh7;->b:Lcom/zing/zalo/data/entity/chat/message/MessageId;
             """.trimIndent()
             method.addInstructionsWithLabels(0, """
                 iget-object v0, p1, $message->c:Ljava/lang/String;

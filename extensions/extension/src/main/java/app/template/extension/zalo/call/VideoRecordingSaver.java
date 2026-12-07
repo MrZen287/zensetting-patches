@@ -35,7 +35,9 @@ final class VideoRecordingSaver {
             temporary = File.createTempFile("zen-video-", ".tmp", directory);
             if (video != null) audio = File.createTempFile("zen-video-audio-", ".m4a", context.getCacheDir());
             File audioTarget = audio == null ? temporary : audio;
-            encode(wav, info, segments, new MediaMuxer(audioTarget.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4));
+            // [Antigravity 2026-12-06] Use configured AAC bitrate for MP4 video audio track
+            int aacBitRate = RecordingCodecs.aacBitRate(CodecSupport.audioKbps(context, RecordingCodecs.AAC), info.channels);
+            encode(wav, info, segments, new MediaMuxer(audioTarget.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4), aacBitRate);
             if (video != null) remux(video, audio, temporary);
             Files.move(temporary.toPath(), new File(directory, name).toPath(), StandardCopyOption.ATOMIC_MOVE);
             return true;
@@ -139,10 +141,10 @@ final class VideoRecordingSaver {
 
     // ---- Output targets ----
 
-    private static void encode(File wav, Wav info, long[] segments, MediaMuxer muxer) throws IOException {
+    private static void encode(File wav, Wav info, long[] segments, MediaMuxer muxer, int bitRate) throws IOException {
         MediaFormat format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, info.sampleRate, info.channels);
         format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
-        format.setInteger(MediaFormat.KEY_BIT_RATE, info.channels == 1 ? 64000 : 96000);
+        format.setInteger(MediaFormat.KEY_BIT_RATE, bitRate);
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
         MediaCodec codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
         boolean muxerStarted = false;

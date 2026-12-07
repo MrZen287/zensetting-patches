@@ -49,7 +49,7 @@ val foldMessagesPatch = bytecodePatch(
         name = "Zalo",
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
     dependsOn(foldEmptyChatArtwork)
     extendWith("extensions/extension.mpe")
@@ -89,16 +89,16 @@ val foldMessagesPatch = bytecodePatch(
         val rowBackground = mutableClassDefBy("Lcom/zing/zalo/ui/moduleview/message/TabMsgCommonItemModuleView;")
             .methods.single {
                 it.name == "c0" && it.returnType == "V" &&
-                    it.parameterTypes.map(CharSequence::toString) == listOf("Lpup;", "Z")
+                    it.parameterTypes.map(CharSequence::toString) == listOf("Lxeq;", "Z")
             }
         val rowBackgroundBody = checkNotNull(rowBackground.implementation).instructions.toList()
         check(rowBackground.implementation!!.registerCount == 8 &&
             rowBackgroundBody[1].opcode == Opcode.IF_EQZ &&
-            (rowBackgroundBody[2] as? ReferenceInstruction)?.reference.toString() == "Ljkk;->bg_list_item_pinned:I" &&
-            (rowBackgroundBody[4] as? ReferenceInstruction)?.reference.toString() == "Lvkk;->stencils_contact_bg_2:I")
+            (rowBackgroundBody[2] as? ReferenceInstruction)?.reference.toString() == "Ld0l;->bg_list_item_pinned:I" &&
+            (rowBackgroundBody[4] as? ReferenceInstruction)?.reference.toString() == "Lp0l;->stencils_contact_bg_2:I")
         rowBackground.addInstructionsWithLabels(1, """
             if-eqz p2, :native_row_background
-            invoke-virtual {p1}, Lpup;->e()Ljava/lang/String;
+            invoke-virtual {p1}, Lxeq;->e()Ljava/lang/String;
             move-result-object v0
             invoke-static {p0, v0}, $FOLD->useStandardDocumentsBackground(Landroid/view/View;Ljava/lang/String;)Z
             move-result v0
@@ -108,7 +108,7 @@ val foldMessagesPatch = bytecodePatch(
 
         val messageMenuType = "Lcom/zing/zalo/ui/chat/contextmenu/MessageContextMenuView;"
         val messageMenu = mutableClassDefBy(messageMenuType).methods.single {
-            it.name == "r6" && it.returnType == "Landroid/view/View;" &&
+            it.name == "s6" && it.returnType == "Landroid/view/View;" &&
                 it.parameterTypes.map(CharSequence::toString) ==
                 listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;")
         }
@@ -120,7 +120,7 @@ val foldMessagesPatch = bytecodePatch(
         """.trimIndent())
 
         val view = mutableClassDefBy("Lcom/zing/zalo/ui/maintab/msg/MessagesView;").methods.single {
-            it.name == "n5" && it.returnType == "Landroid/view/View;" &&
+            it.name == "o5" && it.returnType == "Landroid/view/View;" &&
                 it.parameterTypes.map(CharSequence::toString) == listOf(
                     "Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"
                 )
@@ -140,7 +140,7 @@ val foldMessagesPatch = bytecodePatch(
         )
 
         val open = mutableClassDefBy("Lcom/zing/zalo/ui/maintab/msg/MessagesView;").methods.single {
-            it.name == "M7" && it.returnType == "V" &&
+            it.name == "P7" && it.returnType == "V" &&
                 it.parameterTypes.map(CharSequence::toString) == listOf(
                     "Landroid/os/Bundle;", "Lcom/zing/zalo/data/chat/model/tabmessage/Conversation;"
                 )
@@ -157,7 +157,7 @@ val foldMessagesPatch = bytecodePatch(
             ExternalLabel("original", original),
         )
         val chatLayout = mutableClassDefBy("Lcom/zing/zalo/ui/chat/ChatView;").methods.single {
-            it.name == "n5" && it.returnType == "Landroid/view/View;"
+            it.name == "o5" && it.returnType == "Landroid/view/View;"
         }
         val chatBody = checkNotNull(chatLayout.implementation).instructions.toList()
         val chatReturn = chatBody.indices.single { chatBody[it].opcode == Opcode.RETURN_OBJECT }
@@ -165,18 +165,18 @@ val foldMessagesPatch = bytecodePatch(
         check(chatRoot == 0)
         chatLayout.addInstructions(chatReturn, """
             move-object/from16 v1, p0
-            iget-object v2, v1, Lvrv;->e:Landroid/os/Bundle;
+            iget-object v2, v1, Ltfw;->e:Landroid/os/Bundle;
             invoke-static {v1, v0, v2}, $FOLD->watchChatForUnfold(Ljava/lang/Object;Landroid/view/View;Landroid/os/Bundle;)V
         """)
         val pickerClass = "Lcom/zing/zalo/ui/picker/QuickPickerView;"
         val pickerHeader = mutableClassDefBy(pickerClass).methods.single {
-            it.name == "B5" && it.parameterTypes.isEmpty() && it.returnType == "V"
+            it.name == "C5" && it.parameterTypes.isEmpty() && it.returnType == "V"
         }
         pickerHeader.addInstructions(0, """
             invoke-static {p0}, $FOLD->fitExpandedPickerHeader(Ljava/lang/Object;)V
         """.trimIndent())
         val pickerRelease = mutableClassDefBy(pickerClass).methods.single {
-            it.name == "T0" && it.returnType == "V" && it.parameterTypes.map(CharSequence::toString) == listOf(
+            it.name == "U0" && it.returnType == "V" && it.parameterTypes.map(CharSequence::toString) == listOf(
                 "Lcom/zing/zalo/ui/widget/TouchInterceptionFrameLayout;", "Landroid/view/MotionEvent;", "Z",
             )
         }
@@ -190,7 +190,7 @@ val foldMessagesPatch = bytecodePatch(
         val nativeRelease = releaseBody[positionRead + 2]
         check((nativeRelease as? ReferenceInstruction)?.reference.toString() == "${pickerClass}->D1:Z")
         val closeCall = releaseBody.indices.single {
-            (releaseBody[it] as? ReferenceInstruction)?.reference.toString() == "$pickerClass->o7()V"
+            (releaseBody[it] as? ReferenceInstruction)?.reference.toString() == "$pickerClass->p7()V"
         }
         check((releaseBody[closeCall - 2] as NarrowLiteralInstruction).narrowLiteral == 8)
         val releaseCleanup = releaseBody.single {
@@ -215,12 +215,12 @@ val foldMessagesPatch = bytecodePatch(
             ExternalLabel("close_expanded_picker", releaseBody[closeCall - 2]),
             ExternalLabel("reset_picker_drag", releaseCleanup))
         val pickerClose = mutableClassDefBy(pickerClass).methods.single {
-            it.name == "o7" && it.parameterTypes.isEmpty() && it.returnType == "V"
+            it.name == "p7" && it.parameterTypes.isEmpty() && it.returnType == "V"
         }
         val pickerCloseBody = checkNotNull(pickerClose.implementation).instructions
         val pickerCloseCall = pickerCloseBody.indexOfFirst {
             (it as? ReferenceInstruction)?.reference.toString() ==
-                "Lff2;->m(Lcom/zing/zalo/ui/widget/TouchInterceptionFrameLayout;Landroid/view/View;FILandroid/animation/AnimatorListenerAdapter;)V"
+                "Lstx;->o(Lcom/zing/zalo/ui/widget/TouchInterceptionFrameLayout;Landroid/view/View;FILandroid/animation/AnimatorListenerAdapter;)V"
         }
         check(pickerCloseCall >= 0)
         pickerClose.addInstructionsWithLabels(pickerCloseCall, """
@@ -229,14 +229,14 @@ val foldMessagesPatch = bytecodePatch(
             if-eqz v5, :native_picker_close
             return-void
         """.trimIndent(), ExternalLabel("native_picker_close", pickerCloseBody[pickerCloseCall]))
-        for (name in listOf("q7", "r7")) {
+        for (name in listOf("r7", "s7")) {
             val settle = mutableClassDefBy(pickerClass).methods.single {
                 it.name == name && it.parameterTypes.isEmpty() && it.returnType == "V"
             }
             val body = checkNotNull(settle.implementation).instructions
             val call = body.indices.single {
                 (body[it] as? ReferenceInstruction)?.reference.toString() ==
-                    "Lff2;->g(Lcom/zing/zalo/ui/widget/TouchInterceptionFrameLayout;JLandroid/view/View;FIFLandroid/animation/AnimatorListenerAdapter;)V"
+                    "Lstx;->j(Lcom/zing/zalo/ui/widget/TouchInterceptionFrameLayout;JLandroid/view/View;FIFLandroid/animation/AnimatorListenerAdapter;)V"
             }
             settle.addInstructionsWithLabels(call, """
                 invoke-static {v1, v4, v5, v6, v8}, $FOLD->settleFoldPhotoPicker(Landroid/view/View;Landroid/view/View;FILandroid/animation/AnimatorListenerAdapter;)Z
@@ -249,14 +249,14 @@ val foldMessagesPatch = bytecodePatch(
             it.name == "i" && it.parameterTypes.isEmpty() && it.returnType == "V"
         }
         val picker = mutableClassDefBy(pickerClass).methods.single {
-            it.name == "v7" && it.parameterTypes.isEmpty() && it.returnType == "V"
+            it.name == "w7" && it.parameterTypes.isEmpty() && it.returnType == "V"
         }
         for (method in listOf(compose, picker)) {
             val body = checkNotNull(method.implementation).instructions
             val callIndex = body.indices.single { index ->
                 val instruction = body[index]
                 instruction.opcode == Opcode.INVOKE_VIRTUAL &&
-                    (instruction as? ReferenceInstruction)?.reference.toString() == "$pickerClass->p6()I"
+                    (instruction as? ReferenceInstruction)?.reference.toString() == "$pickerClass->q6()I"
             }
             val receiver = (body[callIndex] as FiveRegisterInstruction).registerC
             val result = body[callIndex + 1]
@@ -269,7 +269,7 @@ val foldMessagesPatch = bytecodePatch(
             """)
         }
         val contacts = mutableClassDefBy("Lcom/zing/zalo/zalocontact/ui/zaloview/ContactTabZaloView;")
-        val contactLayout = contacts.methods.single { it.name == "n5" && it.returnType == "Landroid/view/View;" }
+        val contactLayout = contacts.methods.single { it.name == "o5" && it.returnType == "Landroid/view/View;" }
         val contactBody = checkNotNull(contactLayout.implementation).instructions
         val contactReturn = contactBody.indices.single {
             contactBody[it].opcode == Opcode.RETURN_OBJECT &&
@@ -280,11 +280,11 @@ val foldMessagesPatch = bytecodePatch(
             invoke-static {v0, v9}, $FOLD->wrap(Ljava/lang/Object;Landroid/view/View;)Landroid/view/View;
             move-result-object v9
         """)
-        val contactClick = contacts.methods.single { it.name == "f7" && it.returnType == "V" }
+        val contactClick = contacts.methods.single { it.name == "g7" && it.returnType == "V" }
         val clickBody = checkNotNull(contactClick.implementation).instructions
         val clickIndex = clickBody.indices.single {
             (clickBody[it] as? ReferenceInstruction)?.reference.toString() ==
-                "Ldoc;->t(Ljava/lang/Class;Landroid/os/Bundle;I)V"
+                "Lryc;->t(Ljava/lang/Class;Landroid/os/Bundle;I)V"
         }
         val contactNavigation = clickIndex - 7
         val contactOriginal = clickBody[contactNavigation]
@@ -300,7 +300,7 @@ val foldMessagesPatch = bytecodePatch(
         val settings = mutableClassDefBy("Lcom/zing/zalo/ui/settings/SettingV2View;")
         val settingsBase = "Lcom/zing/zalo/ui/settings/BaseSettingView;"
         val settingsLayout = mutableClassDefBy(settingsBase).methods.single {
-            it.name == "n5" && it.parameterTypes.map(CharSequence::toString) ==
+            it.name == "o5" && it.parameterTypes.map(CharSequence::toString) ==
                 listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;")
         }
         val settingsBody = checkNotNull(settingsLayout.implementation).instructions.toList()
@@ -308,15 +308,23 @@ val foldMessagesPatch = bytecodePatch(
         check((settingsBody[settingsReturn] as OneRegisterInstruction).registerA == 9)
         val rootLookup = settingsReturn - 4
         check((settingsBody[rootLookup] as? ReferenceInstruction)?.reference.toString() ==
-            "${settingsBase}->J1:Lmk1;")
+            "${settingsBase}->J1:Lun1;")
         // Preserve the owner before the native method replaces p0 with its detached root.
         settingsLayout.addInstructions(settingsReturn, """
             invoke-static {v0, v9}, $FOLD->wrapSettingsRoot(Ljava/lang/Object;Landroid/view/View;)Landroid/view/View;
             move-result-object v9
         """.trimIndent())
         settingsLayout.replaceInstruction(rootLookup, "move-object v0, p0")
-        settingsLayout.addInstructions(rootLookup + 1, "iget-object v9, v9, ${settingsBase}->J1:Lmk1;")
-        val settingsClick = settings.methods.single { it.name == "c7" && it.returnType == "V" }
+        settingsLayout.addInstructions(rootLookup + 1, "iget-object v9, v9, ${settingsBase}->J1:Lun1;")
+        val settingsClick = settings.methods.single { m ->
+            m.returnType == "V" &&
+                (m.parameterTypes.isEmpty() || m.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/View;")) &&
+                m.implementation?.instructions?.any { ins ->
+                    ins.opcode == Opcode.CONST_CLASS &&
+                        (ins as? ReferenceInstruction)?.reference.toString() ==
+                        "Lcom/zing/zalo/ui/settings/SettingAccountAndSecurityV2View;"
+                } == true
+        }
         val settingsCalls = checkNotNull(settingsClick.implementation).instructions
         val settingsDestinations = setOf(
             "SettingAccountAndSecurityV2View", "SettingPrivateV2View", "SettingNotificationV2View",
@@ -335,7 +343,7 @@ val foldMessagesPatch = bytecodePatch(
             val nativeLookupIndex = index - 4
             val nativeLookup = settingsCalls[nativeLookupIndex]
             check((nativeLookup as? ReferenceInstruction)?.reference.toString() ==
-                "Lvrv;->V4()Lcom/zing/zalo/zview/b;")
+                "Ltfw;->W4()Lcom/zing/zalo/zview/b;")
             check(settingsCalls[index - 2].opcode == Opcode.IF_EQZ)
             val destination = (settingsCalls[index - 1] as ReferenceInstruction).reference
             settingsClick.addInstructionsWithLabels(nativeLookupIndex, """
@@ -348,7 +356,7 @@ val foldMessagesPatch = bytecodePatch(
         }
 
         val mainAction = mutableClassDefBy("Lcom/zing/zalo/ui/maintab/MainTabView;").methods.single {
-            it.name == "w5" && it.parameterTypes.map(CharSequence::toString) == listOf("I") &&
+            it.name == "x5" && it.parameterTypes.map(CharSequence::toString) == listOf("I") &&
                 it.returnType == "Z"
         }
         val mainBody = checkNotNull(mainAction.implementation).instructions
@@ -373,7 +381,7 @@ val foldMessagesPatch = bytecodePatch(
         val timeline = "Lcom/zing/zalo/social/presentation/timeline/view/TimelineView;"
         for (type in listOf(discovery, timeline)) {
             val dockPage = mutableClassDefBy(type).methods.single {
-                it.name == "n5" && it.returnType == "Landroid/view/View;" &&
+                it.name == "o5" && it.returnType == "Landroid/view/View;" &&
                     it.parameterTypes.map(CharSequence::toString) ==
                     listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;")
             }
@@ -385,7 +393,7 @@ val foldMessagesPatch = bytecodePatch(
             // Preserve the native return's branch target so every successful exit wraps the page.
             dockPage.replaceInstruction(returnIndex, "move-object/from16 v0, p0")
             dockPage.addInstructions(returnIndex + 1, """
-                iget-object v1, v0, Lvrv;->e:Landroid/os/Bundle;
+                iget-object v1, v0, Ltfw;->e:Landroid/os/Bundle;
                 invoke-static {v0, v$result, v1}, $FOLD->wrapDockDetail(Ljava/lang/Object;Landroid/view/View;Landroid/os/Bundle;)Landroid/view/View;
                 move-result-object v$result
                 return-object v$result
@@ -409,13 +417,13 @@ val foldMessagesPatch = bytecodePatch(
                 dockPage.replaceInstruction(discoveryLayout + 3,
                     "invoke-direct {v6, v2}, Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V")
                 dockPage.addInstructions(0, """
-                    iget-object v0, p0, Lvrv;->e:Landroid/os/Bundle;
+                    iget-object v0, p0, Ltfw;->e:Landroid/os/Bundle;
                     invoke-static {p0, v0}, $FOLD->configureFoldDiscovery(Ljava/lang/Object;Landroid/os/Bundle;)V
                 """.trimIndent())
             }
         }
 
-        val tabClick = mutableClassDefBy("Luk1;").methods.single { it.name == "onClick" }
+        val tabClick = mutableClassDefBy("Lco1;").methods.single { it.name == "onClick" }
         val tabBody = checkNotNull(tabClick.implementation).instructions
         val tabCast = tabBody.indices.single { index ->
             val instruction = tabBody[index]
@@ -442,15 +450,26 @@ val foldMessagesPatch = bytecodePatch(
             return-void
         """, ExternalLabel("native_tab", tabBody[tabCast + 1]))
         val photoPreview = mutableClassDefBy("Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;")
-            .methods.single { it.name == "n5" && it.returnType == "Landroid/view/View;" }
+            .methods.single { it.name == "o5" && it.returnType == "Landroid/view/View;" }
         val previewBody = checkNotNull(photoPreview.implementation).instructions.toList()
         val previewReturn = previewBody.indices.single { previewBody[it].opcode == Opcode.RETURN_OBJECT }
         val previewRoot = (previewBody[previewReturn] as OneRegisterInstruction).registerA
         photoPreview.addInstructions(previewReturn, """
             invoke-static/range {v$previewRoot .. v$previewRoot}, $FOLD->watchFullScreenPhotoEditor(Landroid/view/View;)V
         """)
+        val measurePhotoPreview = mutableClassDefBy("Lcom/zing/zalo/ui/widget/layout/FixUsableHeightFrameLayout;")
+            .methods.single { it.name == "onMeasure" && it.parameterTypes == listOf("I", "I") && it.returnType == "V" }
+        check(measurePhotoPreview.implementation!!.registerCount == 13)
+        val nativeMeasurePhoto = measurePhotoPreview.implementation!!.instructions.first()
+        measurePhotoPreview.addInstructionsWithLabels(0, """
+            invoke-static {p0}, $FOLD->usePhotoEditorHostBounds(Landroid/view/View;)Z
+            move-result v0
+            if-eqz v0, :native_measure_photo
+            invoke-super {p0, p1, p2}, Landroid/widget/FrameLayout;->onMeasure(II)V
+            return-void
+        """.trimIndent(), ExternalLabel("native_measure_photo", nativeMeasurePhoto))
         val openPickerPreview = mutableClassDefBy(pickerClass).methods.single {
-            it.name == "h7" && it.parameterTypes == listOf("Z") && it.returnType == "V"
+            it.name == "i7" && it.parameterTypes == listOf("Z") && it.returnType == "V"
         }
         val previewOpenBody = checkNotNull(openPickerPreview.implementation).instructions.toList()
         val previewTag = previewOpenBody.indices.single {
@@ -459,7 +478,7 @@ val foldMessagesPatch = bytecodePatch(
         }
         check(openPickerPreview.implementation!!.registerCount == 11)
         check((previewOpenBody[previewTag - 2] as ReferenceInstruction).reference.toString() ==
-            "Lglk;->quick_picker_fragment:I")
+            "La1l;->quick_picker_fragment:I")
         check((previewOpenBody[previewTag - 2] as OneRegisterInstruction).registerA == 2)
         val previewEditor = previewOpenBody[previewTag - 1] as TwoRegisterInstruction
         check(previewEditor.registerA == 3 && previewEditor.registerB == 9)
@@ -469,9 +488,23 @@ val foldMessagesPatch = bytecodePatch(
             invoke-static {v6, v2, v3, v9}, $FOLD->photoEditorContainer(Landroid/view/View;ILjava/lang/Object;Ljava/lang/Object;)I
             move-result v2
         """)
+        val childHostLookup = mutableClassDefBy("Lt3t;").methods.single {
+            it.name == "findViewById" && it.parameterTypes == listOf("I") &&
+                it.returnType == "Landroid/view/View;"
+        }
+        val childLookupBody = checkNotNull(childHostLookup.implementation).instructions.toList()
+        val viewRootRead = childLookupBody.indices.single {
+            (childLookupBody[it] as? ReferenceInstruction)?.reference.toString() == "Ltfw;->x:Landroid/view/View;"
+        }
+        val childFindCallIndex = viewRootRead + 2
+        val childFindCall = childLookupBody[childFindCallIndex] as FiveRegisterInstruction
+        check((childFindCall as ReferenceInstruction).reference.toString() ==
+            "Landroid/view/View;->findViewById(I)Landroid/view/View;")
+        childHostLookup.replaceInstruction(childFindCallIndex,
+            "invoke-static {v${childFindCall.registerC}, v${childFindCall.registerD}}, $FOLD->findOverlayOrChildView(Landroid/view/View;I)Landroid/view/View;")
 
         val mediaLayout = mutableClassDefBy("Lcom/zing/zalo/ui/picker/mediapicker/MediaPickerView;")
-            .methods.single { it.name == "n5" && it.returnType == "Landroid/view/View;" }
+            .methods.single { it.name == "o5" && it.returnType == "Landroid/view/View;" }
         val mediaBody = checkNotNull(mediaLayout.implementation).instructions
         val mediaIndex = mediaBody.indices.single { index ->
             (mediaBody[index] as? ReferenceInstruction)?.reference.toString() ==
@@ -484,7 +517,7 @@ val foldMessagesPatch = bytecodePatch(
         val privacyClass = "Lcom/zing/zalo/ui/settings/SettingPrivateV2View;"
         val privacyHook = "$FOLD->openProfilePrivacy(Ljava/lang/Object;Ljava/lang/Class;Landroid/os/Bundle;I)Z"
         val ownProfile = mutableClassDefBy("Lcom/zing/zalo/social/presentation/profile/own_profile/MyProfileView;")
-            .methods.single { it.name == "Y1" && it.parameterTypes == listOf("I") && it.returnType == "V" }
+            .methods.single { it.name == "a2" && it.parameterTypes == listOf("I") && it.returnType == "V" }
         val profileBody = checkNotNull(ownProfile.implementation).instructions.toList()
         val profilePrivacy = profileBody.indices.single {
             profileBody[it].opcode == Opcode.CONST_CLASS &&
@@ -494,7 +527,7 @@ val foldMessagesPatch = bytecodePatch(
         check((profileBody[profileNavigation] as? ReferenceInstruction)?.reference.toString() ==
             "Lcom/zing/zalo/zview/b;->S0(Ljava/lang/Class;Landroid/os/Bundle;IZ)V")
         check((profileBody[profilePrivacy - 2] as? ReferenceInstruction)?.reference.toString() ==
-            "Lvrv;->V4()Lcom/zing/zalo/zview/b;")
+            "Ltfw;->W4()Lcom/zing/zalo/zview/b;")
         ownProfile.addInstructionsWithLabels(profileNavigation, """
             invoke-static {v3, v7, v1, v0}, $privacyHook
             move-result v2
@@ -517,51 +550,59 @@ val foldMessagesPatch = bytecodePatch(
             return-void
         """, ExternalLabel("native_account", profileBody[profileAccount - 2]))
 
-        val personalAction = mutableClassDefBy("Lf0i;").methods.single { it.name == "d0" && it.returnType == "V" }
+        val personalAction = mutableClassDefBy("Ltei;").methods.single { it.name == "N" && it.returnType == "V" }
         val personalBody = checkNotNull(personalAction.implementation).instructions.toList()
+        check(personalBody[0].opcode == Opcode.MOVE_OBJECT_FROM16 &&
+            (personalBody[0] as TwoRegisterInstruction).registerA == 1)
         val personalPrivacy = personalBody.indices.single {
             personalBody[it].opcode == Opcode.CONST_CLASS &&
                 (personalBody[it] as? ReferenceInstruction)?.reference.toString() == privacyClass
         }
         check(personalBody[personalPrivacy - 1].opcode == Opcode.IF_EQZ)
         val personalNavigation = personalBody[personalPrivacy - 2]
-        check((personalNavigation as? ReferenceInstruction)?.reference.toString() == "Lvrv;->l:Ldoc;")
+        check((personalNavigation as? ReferenceInstruction)?.reference.toString() == "Ltfw;->l:Lryc;")
+        val ownerReg = (personalNavigation as TwoRegisterInstruction).registerB
+        val privacyNativeCall = personalBody[personalPrivacy + 1] as FiveRegisterInstruction
+        val privacyBundleReg = privacyNativeCall.registerE
+        val privacyFlagReg = privacyNativeCall.registerF
         personalAction.addInstructionsWithLabels(personalPrivacy - 2, """
-            const-class v2, $privacyClass
-            invoke-static {v5, v2, v4, v3}, $privacyHook
-            move-result v0
-            if-eqz v0, :native_personal_privacy
+            const-class v8, $privacyClass
+            invoke-static {v$ownerReg, v8, v$privacyBundleReg, v$privacyFlagReg}, $privacyHook
+            move-result v8
+            if-eqz v8, :native_personal_privacy
             return-void
         """, ExternalLabel("native_personal_privacy", personalNavigation))
 
         val documentsBody = checkNotNull(personalAction.implementation).instructions.toList()
         val documentsCall = documentsBody.indices.single {
             (documentsBody[it] as? ReferenceInstruction)?.reference.toString() ==
-                "La120;->j(Ldoc;Landroid/os/Bundle;Lcom/zing/zalo/control/ContactProfile;)V"
+                "Lcs20;->i(Lryc;Landroid/os/Bundle;Lcom/zing/zalo/control/ContactProfile;)V"
         }
         check(documentsBody[documentsCall + 1].opcode == Opcode.GOTO)
+        val bundleReg = (documentsBody[documentsCall] as FiveRegisterInstruction).registerD
         personalAction.addInstructionsWithLabels(documentsCall, """
-            invoke-static {v5, v0}, $FOLD->openPersonalDocuments(Ljava/lang/Object;Landroid/os/Bundle;)Z
-            move-result v4
-            if-nez v4, :documents_handled
+            iget-object v8, v1, Ltei;->c:Ljava/lang/Object;
+            invoke-static {v8, v$bundleReg}, $FOLD->openPersonalDocuments(Ljava/lang/Object;Landroid/os/Bundle;)Z
+            move-result v8
+            if-nez v8, :documents_handled
         """.trimIndent(), ExternalLabel("documents_handled", documentsBody[documentsCall + 1]))
 
         val businessCall = documentsBody.indices.single {
-            (documentsBody[it] as? ReferenceInstruction)?.reference.toString() == "Lfrx;->M(Ldoc;)V"
+            (documentsBody[it] as? ReferenceInstruction)?.reference.toString() == "Lrgy;->D(Lryc;)V"
         }
         check(documentsBody[businessCall + 1].opcode == Opcode.GOTO_16)
         // The other zBusiness branch already targets this native view.
         check(businessCall < documentsCall)
         personalAction.addInstructionsWithLabels(businessCall, """
-            const-class v0, Lcom/zing/zalo/business_account/business_tools/BusinessToolsView;
-            invoke-static {v5, v0}, $FOLD->openPersonalBusiness(Ljava/lang/Object;Ljava/lang/Class;)Z
-            move-result v0
-            if-nez v0, :business_handled
+            iget-object v8, v1, Ltei;->c:Ljava/lang/Object;
+            const-class v9, Lcom/zing/zalo/business_account/business_tools/BusinessToolsView;
+            invoke-static {v8, v9}, $FOLD->openPersonalBusiness(Ljava/lang/Object;Ljava/lang/Class;)Z
+            move-result v8
+            if-nez v8, :business_handled
         """.trimIndent(), ExternalLabel("business_handled", documentsBody[businessCall + 1]))
 
         val qrWalletClass = "Lcom/zing/zalo/ui/zviews/QRCodeViewerView;"
-        for ((destination, destinationRegister, argumentsRegister) in
-            listOf(Triple(accountClass, 2, 4), Triple(qrWalletClass, 4, 2))) {
+        for (destination in listOf(accountClass, qrWalletClass)) {
             val body = checkNotNull(personalAction.implementation).instructions.toList()
             val call = body.indices.single {
                 body[it].opcode == Opcode.CONST_CLASS &&
@@ -569,33 +610,35 @@ val foldMessagesPatch = bytecodePatch(
             } + 1
             val nativeCall = body[call] as FiveRegisterInstruction
             check((nativeCall as ReferenceInstruction).reference.toString() ==
-                "Ldoc;->t(Ljava/lang/Class;Landroid/os/Bundle;I)V" &&
-                nativeCall.registerD == destinationRegister && nativeCall.registerE == argumentsRegister &&
+                "Lryc;->t(Ljava/lang/Class;Landroid/os/Bundle;I)V" &&
                 body[call + 1].opcode in setOf(Opcode.GOTO, Opcode.GOTO_16))
+            val destinationRegister = nativeCall.registerD
+            val argumentsRegister = nativeCall.registerE
             personalAction.addInstructionsWithLabels(call, """
-                invoke-static {v5, v$destinationRegister, v$argumentsRegister}, $FOLD->openPersonalDestination(Ljava/lang/Object;Ljava/lang/Class;Landroid/os/Bundle;)Z
-                move-result v6
-                if-nez v6, :personal_destination_handled
+                iget-object v8, v1, Ltei;->c:Ljava/lang/Object;
+                invoke-static {v8, v$destinationRegister, v$argumentsRegister}, $FOLD->openPersonalDestination(Ljava/lang/Object;Ljava/lang/Class;Landroid/os/Bundle;)Z
+                move-result v8
+                if-nez v8, :personal_destination_handled
             """.trimIndent(), ExternalLabel("personal_destination_handled", body[call + 1]))
         }
 
-        val miniAppLaunch = mutableClassDefBy("Lyfg;").methods.single {
-            it.name == "a" && it.returnType == "V" && it.parameterTypes == listOf("Ldoc;", "Lexa;")
+        val miniAppLaunch = mutableClassDefBy("Livg;").methods.single {
+            it.name == "a" && it.returnType == "V" && it.parameterTypes == listOf("Lryc;", "Lj6b;")
         }
         val miniAppBody = checkNotNull(miniAppLaunch.implementation).instructions.toList()
-        check(miniAppLaunch.implementation!!.registerCount == 16)
+        check(miniAppLaunch.implementation!!.registerCount == 14)
         val miniAppWindow = miniAppBody.indices.single {
             miniAppBody[it].opcode == Opcode.SGET_OBJECT &&
                 (miniAppBody[it] as? ReferenceInstruction)?.reference.toString() ==
-                "Lcom/zing/zalo/ui/WebViewMPActivity;->Companion:Lwss;"
+                "Lcom/zing/zalo/ui/WebViewMPActivity;->Companion:Lzet;"
         }
         val openedInMain = miniAppBody.indices.last {
             it > miniAppWindow && miniAppBody[it].opcode == Opcode.SGET_OBJECT &&
                 (miniAppBody[it] as? ReferenceInstruction)?.reference.toString() ==
-                "Lpbo;->OPEN_IN_MAIN_TASK:Lpbo;"
+                "Lhuo;->OPEN_IN_MAIN_TASK:Lhuo;"
         }
         check(miniAppBody[openedInMain - 1].opcode == Opcode.IF_EQZ &&
-            (miniAppBody[openedInMain - 1] as OneRegisterInstruction).registerA == 15)
+            (miniAppBody[openedInMain - 1] as OneRegisterInstruction).registerA == 13)
         miniAppLaunch.addInstructionsWithLabels(miniAppWindow, """
             invoke-static {p0, v1, v6}, $FOLD->openPersonalStyleMiniApp(Ljava/lang/Object;Ljava/lang/Object;Landroid/os/Bundle;)Z
             move-result v0
@@ -603,7 +646,7 @@ val foldMessagesPatch = bytecodePatch(
         """.trimIndent(), ExternalLabel("mini_app_in_fold", miniAppBody[openedInMain - 1]))
 
         val closeMiniAppWindow = mutableClassDefBy("Lcom/zing/zalo/ui/zviews/MPWebView;").methods.single {
-            it.name == "S8" && it.parameterTypes.isEmpty() && it.returnType == "V"
+            it.name == "Y8" && it.parameterTypes.isEmpty() && it.returnType == "V"
         }
         val nativeMiniAppClose = checkNotNull(closeMiniAppWindow.implementation).instructions.first()
         closeMiniAppWindow.addInstructionsWithLabels(0, """
@@ -613,27 +656,27 @@ val foldMessagesPatch = bytecodePatch(
             return-void
         """.trimIndent(), ExternalLabel("native_mini_app_close", nativeMiniAppClose))
 
-        val infoDispatch = mutableClassDefBy("Lfc1;").methods.single {
-            it.name == "M" && it.parameterTypes.map(CharSequence::toString) == listOf("La04;")
+        val infoDispatch = mutableClassDefBy("Lkf1;").methods.single {
+            it.name == "O" && it.parameterTypes.map(CharSequence::toString) == listOf("Lm44;")
         }
         infoDispatch.addInstructions(0, """
             invoke-static {p0, p1}, $FOLD->traceInfoDispatch(Ljava/lang/Object;Ljava/lang/Object;)V
         """.trimIndent())
-        val groupInfoDispatch = mutableClassDefBy("Lx04;").methods.single {
-            it.name == "M" && it.parameterTypes.map(CharSequence::toString) == listOf("La04;")
+        val groupInfoDispatch = mutableClassDefBy("Lmf1;").methods.single {
+            it.name == "O" && it.parameterTypes.map(CharSequence::toString) == listOf("Lm44;")
         }
         val groupInfoStart = checkNotNull(groupInfoDispatch.implementation).instructions.first()
-        check(groupInfoDispatch.implementation!!.registerCount == 6)
+        check(groupInfoDispatch.implementation!!.registerCount == 4)
         groupInfoDispatch.addInstructionsWithLabels(0, """
             invoke-static {p0, p1}, $FOLD->useDirectGroupInfoDispatch(Ljava/lang/Object;Ljava/lang/Object;)Z
             move-result v0
             if-eqz v0, :native_group_info
-            invoke-super {p0, p1}, Lfc1;->M(La04;)V
+            invoke-super {p0, p1}, Lkf1;->O(Lm44;)V
             return-void
         """.trimIndent(), ExternalLabel("native_group_info", groupInfoStart))
 
         val chatChildNavigation = mutableClassDefBy("Lcom/zing/zalo/ui/chat/ChatView;").methods.single {
-            it.name == "se" && it.parameterTypes.map(CharSequence::toString) ==
+            it.name == "ye" && it.parameterTypes.map(CharSequence::toString) ==
                 listOf("I", "I", "Landroid/os/Bundle;", "Ljava/lang/Class;")
         }
         val chatChildStart = checkNotNull(chatChildNavigation.implementation).instructions.first()
@@ -647,15 +690,15 @@ val foldMessagesPatch = bytecodePatch(
 
         val chatDialogClass = "Lcom/zing/zalo/ui/chat/dialog/ChatDialogView;"
         val chatDialog = mutableClassDefBy(chatDialogClass).methods.single {
-            it.name == "f6" && it.parameterTypes == listOf("Landroid/os/Bundle;")
+            it.name == "g6" && it.parameterTypes == listOf("Landroid/os/Bundle;")
         }
         val dialogBody = checkNotNull(chatDialog.implementation).instructions.toList()
         val deleteConfirmations = setOf(
-            "${chatDialogClass}->u6(Ljava/lang/Object;)Ling;",
-            "${chatDialogClass}->s6(Ljava/lang/Object;)Ling;",
-            "${chatDialogClass}->A6(Ljava/lang/Object;)Ling;",
-            "${chatDialogClass}->p6(Ljava/lang/Object;)Lww;",
-            "${chatDialogClass}->r6(Ljava/lang/Object;)Lww;",
+            "${chatDialogClass}->u6(Ljava/lang/Object;)Lw2h;",
+            "${chatDialogClass}->w6(Ljava/lang/Object;)Lw2h;",
+            "${chatDialogClass}->B6(Ljava/lang/Object;)Lw2h;",
+            "${chatDialogClass}->s6(Ljava/lang/Object;)Ltx;",
+            "${chatDialogClass}->t6(Ljava/lang/Object;)Ltx;",
         )
         val confirmationCalls = dialogBody.indices.filter {
             (dialogBody[it] as? ReferenceInstruction)?.reference.toString() in deleteConfirmations
@@ -679,9 +722,9 @@ val foldMessagesPatch = bytecodePatch(
             """.trimIndent(), ExternalLabel("restore_dialog_null", restoreDialogNull))
         }
 
-        val chatPresenter = mutableClassDefBy("Le94;")
+        val chatPresenter = mutableClassDefBy("Lrd4;")
         val deleteMessages = chatPresenter.methods.single {
-            it.name == "P4" && it.parameterTypes.map(CharSequence::toString) ==
+            it.name == "T4" && it.parameterTypes.map(CharSequence::toString) ==
                 listOf("Ljava/lang/Object;", "Z", "Z")
         }
         deleteMessages.addInstructions(0, """
@@ -689,18 +732,18 @@ val foldMessagesPatch = bytecodePatch(
         """.trimIndent())
 
         val deleteSnackbar = chatPresenter.methods.single {
-            it.name == "L9" && it.returnType == "V" &&
+            it.name == "U9" && it.returnType == "V" &&
                 it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/util/List;", "Z")
         }
         val snackbarBody = checkNotNull(deleteSnackbar.implementation)
-        check(snackbarBody.registerCount == 8)
-        val showSnackbar = snackbarBody.instructions.elementAt(4)
-        check(showSnackbar.opcode == Opcode.IF_EQZ && (showSnackbar as OneRegisterInstruction).registerA == 7)
+        check(snackbarBody.registerCount == 7)
+        val showSnackbar = snackbarBody.instructions.elementAt(3)
+        check(showSnackbar.opcode == Opcode.IF_EQZ && (showSnackbar as OneRegisterInstruction).registerA == 6)
         // Use Zalo's existing dismiss path for the delete-only snackbar.
         deleteSnackbar.addInstructions(0, "const/4 p2, 0x0")
 
-        val globalSearch = mutableClassDefBy("Lvy10;").methods.single {
-            it.name == "e" && it.parameterTypes.map(CharSequence::toString) ==
+        val globalSearch = mutableClassDefBy("Ljp20;").methods.single {
+            it.name == "f" && it.parameterTypes.map(CharSequence::toString) ==
                 listOf("Lcom/zing/zalo/zview/b;", "Landroid/os/Bundle;")
         }
         val searchInstructions = checkNotNull(globalSearch.implementation).instructions.toList()
@@ -723,7 +766,7 @@ val foldMessagesPatch = bytecodePatch(
 
         val navigation = mutableClassDefBy("Lcom/zing/zalo/zview/b;")
         val showInContainer = navigation.methods.single {
-            it.name == "L0" && it.returnType == "Lvrv;" && it.parameterTypes.map(CharSequence::toString) ==
+            it.name == "L0" && it.returnType == "Ltfw;" && it.parameterTypes.map(CharSequence::toString) ==
                 listOf("I", "Ljava/lang/Class;", "Landroid/os/Bundle;", "I", "Ljava/lang/String;", "I", "Z")
         }
         val nativeContainerShow = checkNotNull(showInContainer.implementation).instructions.first()
@@ -731,7 +774,7 @@ val foldMessagesPatch = bytecodePatch(
             invoke-static/range {p0 .. p7}, $FOLD->openChatProfileCard(Ljava/lang/Object;ILjava/lang/Class;Landroid/os/Bundle;ILjava/lang/String;IZ)Ljava/lang/Object;
             move-result-object v0
             if-eqz v0, :native_show_in_container
-            check-cast v0, Lvrv;
+            check-cast v0, Ltfw;
             return-object v0
         """.trimIndent(), ExternalLabel("native_show_in_container", nativeContainerShow))
 
@@ -745,6 +788,9 @@ val foldMessagesPatch = bytecodePatch(
             invoke-static {p0, p1, p2, p3, p5}, $FOLD->openPersonalTool(Ljava/lang/Object;Ljava/lang/Class;Landroid/os/Bundle;II)Z
             move-result v0
             if-nez v0, :fold_show_complete
+            invoke-static {p0, p1, p2, p3, p5}, $FOLD->openStrangerInbox(Ljava/lang/Object;Ljava/lang/Class;Landroid/os/Bundle;II)Z
+            move-result v0
+            if-nez v0, :fold_show_complete
             invoke-static {p1, p2, p3, p5}, $FOLD->routeSearchChat(Ljava/lang/Class;Landroid/os/Bundle;II)Z
             move-result v0
             if-eqz v0, :native_show_screen
@@ -752,16 +798,40 @@ val foldMessagesPatch = bytecodePatch(
             return-void
         """.trimIndent(), ExternalLabel("native_show_screen", originalShow))
 
-        val searchResult = mutableClassDefBy("Lqjb;").methods.single {
+        val strangerRowClick = mutableClassDefBy("Lsnp;").methods.single {
+            it.name == "e" && it.returnType == "V" && it.parameterTypes.map(CharSequence::toString) ==
+                listOf("Landroidx/recyclerview/widget/RecyclerView;", "I", "Landroid/view/View;")
+        }
+        val strangerClickCode = checkNotNull(strangerRowClick.implementation).instructions.toList()
+        check(strangerRowClick.implementation!!.registerCount == 5)
+        val strangerHost = strangerClickCode.indices.single {
+            (strangerClickCode[it] as? ReferenceInstruction)?.reference?.toString() ==
+                "Lcom/zing/zalo/ui/zviews/BaseZaloView;->D1:Lcom/zing/zalo/ui/zviews/BaseZaloView;"
+        }
+        val strangerHostRead = strangerClickCode[strangerHost] as TwoRegisterInstruction
+        check(strangerHostRead.registerA == 1 && strangerHostRead.registerB == 1)
+        val strangerLaunch = strangerClickCode.indices.single {
+            (strangerClickCode[it] as? ReferenceInstruction)?.reference?.toString() ==
+                "Lryc;->t(Ljava/lang/Class;Landroid/os/Bundle;I)V"
+        }
+        val strangerLaunchCall = strangerClickCode[strangerLaunch] as FiveRegisterInstruction
+        check(strangerLaunchCall.registerE == 2 && strangerClickCode[strangerLaunch + 1].opcode == Opcode.RETURN_VOID)
+        strangerRowClick.addInstructionsWithLabels(strangerHost, """
+            invoke-static {v1, v2}, $FOLD->openChatFromStrangerInbox(Ljava/lang/Object;Landroid/os/Bundle;)Z
+            move-result v0
+            if-nez v0, :stranger_chat_opened
+        """.trimIndent(), ExternalLabel("stranger_chat_opened", strangerClickCode[strangerLaunch + 1]))
+
+        val searchResult = mutableClassDefBy("Lhtb;").methods.single {
             it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/os/Bundle;", "Z")
         }
         val resultBody = checkNotNull(searchResult.implementation).instructions.toList()
         check(searchResult.implementation!!.registerCount == 8)
         val resultNavigation = resultBody.indices.single {
-            (resultBody[it] as? ReferenceInstruction)?.reference.toString() == "Lvrv;->l:Ldoc;"
+            (resultBody[it] as? ReferenceInstruction)?.reference.toString() == "Ltfw;->l:Lryc;"
         }
         check((resultBody[resultNavigation - 1] as? ReferenceInstruction)?.reference.toString() ==
-            "Lqjb;->a:Lcom/zing/zalo/ui/zviews/BaseZaloView;")
+            "Lhtb;->a:Lcom/zing/zalo/ui/zviews/BaseZaloView;")
         searchResult.addInstructionsWithLabels(resultNavigation, """
             invoke-static {v5, v6}, $FOLD->openChatFromGlobalSearch(Ljava/lang/Object;Landroid/os/Bundle;)Z
             move-result v0

@@ -90,30 +90,29 @@ private object EventBatchInsert261002 : Fingerprint(
 
 // Experimental target: 26.11.01 is advertised but not fully device-qualified.
 private object SessionInsertCall261101 : Fingerprint(
-    definingClass = "Ldfj;", name = "run", returnType = "V", parameters = emptyList(),
+    definingClass = "Lbvj;", name = "run", returnType = "V", parameters = emptyList(),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "Ls8n;", name = "b", type = "Lzfm;"),
-        methodCall(definingClass = "Ldk8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
+    filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "Lsqn;", name = "b", type = "Lsxm;"),
+        methodCall(definingClass = "Lds8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
 )
 private object ScreenInsertCall261101 : Fingerprint(
-    definingClass = "Lnrq;", name = "run", returnType = "V", parameters = emptyList(),
+    definingClass = "Lecr;", name = "run", returnType = "V", parameters = emptyList(),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "Lcgm;", name = "b", type = "Ljava/lang/Object;"),
-        methodCall(definingClass = "Ldk8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
+    filters = listOf(methodCall(definingClass = "Lds8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
 )
 private object ViewInsert261101 : Fingerprint(
-    definingClass = "Lobs;", name = "d", returnType = "V", parameters = listOf("Lbcs;"),
+    definingClass = "Lqxs;", name = "d", returnType = "V", parameters = listOf("Ldys;"),
     accessFlags = listOf(AccessFlags.PUBLIC),
-    filters = listOf(methodCall(definingClass = "Ldk8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
+    filters = listOf(methodCall(definingClass = "Lds8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
 )
 private object EventInsert261101 : Fingerprint(
-    definingClass = "Lvn8;", name = "f", returnType = "V", parameters = listOf("Lpo8;"),
+    definingClass = "Lwv8;", name = "f", returnType = "V", parameters = listOf("Lqw8;"),
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "Lvn8;", name = "b", type = "Lsn8;"),
-        methodCall(definingClass = "Ldk8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
+    filters = listOf(fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "Lwv8;", name = "b", type = "Ltv8;"),
+        methodCall(definingClass = "Lds8;", name = "g", parameters = listOf("Ljava/lang/Object;"), returnType = "J")),
 )
 private object AnalyticsTables261101 : Fingerprint(
-    definingClass = "Lzfm;", name = "b", returnType = "Ljava/lang/String;", parameters = emptyList(),
+    definingClass = "Lsxm;", name = "b", returnType = "Ljava/lang/String;", parameters = emptyList(),
     filters = listOf(string("INSERT OR ABORT INTO `views`" , app.morphe.patcher.StringComparisonType.CONTAINS),
         string("INSERT OR ABORT INTO `sessions`", app.morphe.patcher.StringComparisonType.CONTAINS),
         string("INSERT OR ABORT INTO `screens`", app.morphe.patcher.StringComparisonType.CONTAINS)),
@@ -145,8 +144,8 @@ private val RecordExceptionWithKeys = crashlyticsMethod(
 private val RecordExceptionWithKeys261002 = crashlyticsMethod(
     "recordException", listOf("Ljava/lang/Throwable;", "Lqf/c;"),
 )
-private val RecordExceptionWithKeys261101 = crashlyticsMethod("recordException", listOf("Ljava/lang/Throwable;", "Lri6;"))
-private val SetCustomKeys261101 = crashlyticsMethod("setCustomKeys", listOf("Lri6;"))
+private val RecordExceptionWithKeys261101 = crashlyticsMethod("recordException", listOf("Ljava/lang/Throwable;", "Lio6;"))
+private val SetCustomKeys261101 = crashlyticsMethod("setCustomKeys", listOf("Lio6;"))
 private val CrashLog = crashlyticsMethod("log", listOf("Ljava/lang/String;"))
 private val SetCustomKeyDouble = crashlyticsMethod("setCustomKey", listOf("Ljava/lang/String;", "D"))
 private val SetCustomKeyFloat = crashlyticsMethod("setCustomKey", listOf("Ljava/lang/String;", "F"))
@@ -215,7 +214,7 @@ val disableZaloTelemetryPatch = bytecodePatch(
             return matches.single().method
         }
 
-        val version261101 = packageMetadata.versionName == "26.11.01"
+        val version261101 = packageMetadata.versionName == "26.11.01" || packageMetadata.versionName == "26.12.01"
         val recordWithKeys: MutableMethod
         val customKeys: MutableMethod
         if (version261101) {
@@ -268,7 +267,7 @@ private fun suppressAnalyticsInsertCall(method: MutableMethod, receiver: Int, ar
     val instructions = method.implementation?.instructions?.toList() ?: error("Analytics insert has no body")
     val calls = instructions.indices.filter { index ->
         instructions[index].opcode == Opcode.INVOKE_VIRTUAL &&
-            (instructions[index] as? ReferenceInstruction)?.reference?.toString() == "Ldk8;->g(Ljava/lang/Object;)J"
+            (instructions[index] as? ReferenceInstruction)?.reference?.toString()?.endsWith("->g(Ljava/lang/Object;)J") == true
     }
     check(calls.size == 1) { "Expected one analytics insert call" }
     val index = calls.single()

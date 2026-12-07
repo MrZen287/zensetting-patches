@@ -31,30 +31,35 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.buglog.Patch;
+import app.template.extension.zalo.buglog.ZenLog;
 
+// [Antigravity 2026-12-06] Upgraded with H.265/HEVC fallback, configurable quality, and Scene abstraction for 1-1 & group video
 /**
- * Video track of a 1-1 video-call recording.
+ * Video track of a 1-1 or group video-call recording.
  *
  * <p>Frame source: the patch hooks the start of {@code org.webrtc.TextureViewRenderer.renderFrame}
- * and calls {@link #onRender} with the renderer view and its name. No frame data is touched there;
- * only which view currently shows the remote / local video and when it last got a frame.
+ * and calls {@link #onRender} with the renderer view and its name.
  *
- * <p>Encoding: a main-thread frame clock copies the two views with {@link TextureView#getBitmap(Bitmap)}
- * into reused bitmaps (skipped while the previous frame is still being drawn). A render thread
- * composes them on the H.264 encoder's input surface with {@link Surface#lockHardwareCanvas()}:
- * portrait canvas, remote center-cropped full frame, local as a rounded picture-in-picture top right.
- * A drain thread writes the encoded samples to a video-only mp4 in the cache; the audio is muxed in
- * at stop by {@link RecordingSaver}. While {@link CallScreen} says the call screen is not full screen
- * the recording is paused: nothing is drawn and the paused time is removed from the timestamps.
+ * <p>Encoding: a main-thread frame clock grabs the active {@link Scene} into reused bitmaps, and a
+ * render thread composes them onto an H.264 (or H.265) encoder's input surface. A drain thread
+ * writes the encoded samples to a video-only mp4 in the cache; audio is muxed in at stop.
  */
 public final class CallVideoCapture {
     private static final String TAG = "CallVideoCapture";
-    private static final String MIME = MediaFormat.MIMETYPE_VIDEO_AVC;
     /** A view without a new frame for this long counts as camera off. */
     private static final long STALE_NS = 1_000_000_000L;
     private static final long PAUSE_TOAST_DELAY_MS = 800;
+
+    /** What is drawn on each encoded video frame (1-1 call or group call tile grid). */
+    interface Scene {
+        /** Main thread (while render thread is idle): snapshot views for the next frame. False skips drawing. */
+        boolean grab(int width, int height);
+        /** Render thread: draw the snapshotted frame onto the black canvas. */
+        void draw(Canvas canvas, int width, int height);
+        /** Main thread, after shutdown: recycle any cached bitmaps. */
+        default void release() { }
+    }
 
     // ---- renderer tracking (patch hook) ----
 
@@ -82,6 +87,7 @@ public final class CallVideoCapture {
      * of every call video window). {@code name} is the renderer's resourceName.
      */
     public static void onRender(TextureView view, String name) {
+        if (GroupVideoScene.isListening()) GroupVideoScene.onFrame(view);
         if (!listening || view == null || name == null) return;
         try {
             int slot = -1;
@@ -113,13 +119,13 @@ public final class CallVideoCapture {
 
     // ---- quality ----
 
-    /** Thấp / Chuẩn / Cao. */
+    /** Thấp / Chuẩn / Cao: width, height, fps. Bitrates per codec in {@link RecordingCodecs#videoBitRate}. */
     static final int[][] QUALITIES = {
-        { 480, 854, 15, 1_500_000 },
-        { 720, 1280, 20, 3_000_000 },
-        { 720, 1280, 30, 5_000_000 },
+        { 480, 854, 15 },
+        { 720, 1280, 20 },
+        { 720, 1280, 30 },
     };
-    static final int DEFAULT_QUALITY = 1;
+    static final int DEFAULT_QUALITY = RecordingCodecs.DEFAULT_VIDEO_LEVEL;
 
     // ---- session ----
 
@@ -138,11 +144,12 @@ public final class CallVideoCapture {
 
     private final Context context;
     private final PauseTimeline timeline;
-    private final String peerName;
+    private final Scene scene;
     private final int width;
     private final int height;
     private final long periodMs;
     private final File file;
+    private volatile boolean codecFallback;
     private final MediaCodec codec;
     private final Surface surface;
     private final MediaMuxer muxer;
@@ -163,34 +170,18 @@ public final class CallVideoCapture {
     private long nextTickAt;         // main thread
     private boolean pauseToastShown; // main thread
 
-    // Main thread writes these only while !renderBusy; the render thread reads them while renderBusy.
-    private Bitmap remoteBitmap;
-    private Bitmap localBitmap;
-    private BitmapShader localShader;
-    private boolean drawRemote;
-    private boolean drawLocal;
-
-    private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Paint pipPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint namePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final Rect source = new Rect();
-    private final RectF target = new RectF();
-    private final RectF pip = new RectF();
-    private final Matrix shaderMatrix = new Matrix();
-
     private final Runnable tick = this::tick;
     private final Runnable pauseToast = this::showPauseToast;
 
-    private CallVideoCapture(Context context, PauseTimeline timeline, String peerName, int[] quality, File file)
-            throws IOException {
+    private CallVideoCapture(Context context, PauseTimeline timeline, Scene scene, int[] quality, int bitRate,
+            String mime, File file) throws IOException {
         this.context = context;
         this.timeline = timeline;
-        this.peerName = peerName == null ? "" : peerName;
+        this.scene = scene;
         this.periodMs = Math.max(1, 1000 / quality[2]);
         this.file = file;
-        MediaCodec created = MediaCodec.createEncoderByType(MIME);
-        int[] size = configure(created, quality);
+        MediaCodec created = MediaCodec.createEncoderByType(mime);
+        int[] size = configure(created, quality, bitRate, mime);
         if (size == null) {
             created.release();
             throw new IOException("no supported encoder size for " + quality[0] + "x" + quality[1]);
@@ -216,18 +207,10 @@ public final class CallVideoCapture {
         render = new Handler(renderThread.getLooper());
         drainThread = new Thread(this::drain, "ZenCallVideoDrain");
         drainThread.start();
-
-        borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(Math.max(1f, width / 360f));
-        borderPaint.setColor(0x66FFFFFF);
-        namePaint.setColor(Color.WHITE);
-        namePaint.setTextAlign(Paint.Align.CENTER);
-        namePaint.setTextSize(width * 0.06f);
-        namePaint.setFakeBoldText(true);
     }
 
     /** Configures the encoder for the quality, trying a 16-aligned size when the exact one is refused. */
-    private static int[] configure(MediaCodec codec, int[] quality) {
+    private static int[] configure(MediaCodec codec, int[] quality, int bitRate, String mime) {
         int[][] sizes = {
             { quality[0], quality[1] },
             { quality[0] / 16 * 16, quality[1] / 16 * 16 },
@@ -235,11 +218,11 @@ public final class CallVideoCapture {
         for (int[] size : sizes) {
             try {
                 MediaCodecInfo.VideoCapabilities capabilities =
-                    codec.getCodecInfo().getCapabilitiesForType(MIME).getVideoCapabilities();
+                    codec.getCodecInfo().getCapabilitiesForType(mime).getVideoCapabilities();
                 if (capabilities != null && !capabilities.isSizeSupported(size[0], size[1])) continue;
-                MediaFormat format = MediaFormat.createVideoFormat(MIME, size[0], size[1]);
+                MediaFormat format = MediaFormat.createVideoFormat(mime, size[0], size[1]);
                 format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-                format.setInteger(MediaFormat.KEY_BIT_RATE, quality[3]);
+                format.setInteger(MediaFormat.KEY_BIT_RATE, bitRate);
                 format.setInteger(MediaFormat.KEY_FRAME_RATE, quality[2]);
                 format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
                 codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -256,28 +239,58 @@ public final class CallVideoCapture {
         return null;
     }
 
-    /** Starts a capture session, or returns null when the encoder cannot be set up. */
-    static CallVideoCapture start(Context context, int quality, String peerName, PauseTimeline timeline) {
-        int[] chosen = QUALITIES[quality >= 0 && quality < QUALITIES.length ? quality : DEFAULT_QUALITY];
+    /** Starts a 1-1 capture session with the user's chosen quality and video codec. */
+    static CallVideoCapture start(Context context, int quality, String codec, String peerName, PauseTimeline timeline) {
+        return start(context, quality, codec, timeline, new OneToOneScene(peerName));
+    }
+
+    /** Starts a capture session for any {@link Scene} (1-1 or group call), falling back from H.265 to H.264 if needed. */
+    static CallVideoCapture start(Context context, int quality, String codec, PauseTimeline timeline, Scene scene) {
+        int level = quality >= 0 && quality < QUALITIES.length ? quality : DEFAULT_QUALITY;
+        boolean hevc = RecordingCodecs.HEVC.equals(RecordingCodecs.videoCodec(codec));
+        if (hevc && !CodecSupport.canEncodeHevc()) {
+            ZenLog.i(Patch.CALL_RECORDING, TAG, "no H.265 encoder, recording H.264");
+            hevc = false;
+        }
+        if (hevc) {
+            CallVideoCapture capture = startInternal(context, level, MediaFormat.MIMETYPE_VIDEO_HEVC, RecordingCodecs.HEVC,
+                timeline, scene);
+            if (capture != null) return capture;
+            ZenLog.w(Patch.CALL_RECORDING, TAG, "H.265 encoder setup failed, falling back to H.264");
+            capture = startInternal(context, level, MediaFormat.MIMETYPE_VIDEO_AVC, RecordingCodecs.AVC, timeline, scene);
+            if (capture != null) capture.codecFallback = true;
+            return capture;
+        }
+        return startInternal(context, level, MediaFormat.MIMETYPE_VIDEO_AVC, RecordingCodecs.AVC, timeline, scene);
+    }
+
+    private static CallVideoCapture startInternal(Context context, int level, String mime, String codec,
+            PauseTimeline timeline, Scene scene) {
+        int[] chosen = QUALITIES[level];
+        int bitRate = RecordingCodecs.videoBitRate(level, codec);
         File file = null;
         try {
             File dir = new File(context.getCacheDir(), "zen_call_rec");
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cache dir");
             file = File.createTempFile("video_", ".mp4", dir);
-            CallVideoCapture capture = new CallVideoCapture(context, timeline, peerName, chosen, file);
-            ZenLog.i(Patch.CALL_RECORDING, TAG, "video start " + capture.width + "x" + capture.height
-                + " @" + chosen[2] + "fps " + chosen[3] / 1000 + "kbps");
+            CallVideoCapture capture = new CallVideoCapture(context, timeline, scene, chosen, bitRate, mime, file);
+            ZenLog.i(Patch.CALL_RECORDING, TAG, "video start " + RecordingCodecs.videoLabel(codec) + " "
+                + capture.width + "x" + capture.height + " @" + chosen[2] + "fps " + bitRate / 1000 + "kbps");
             MAIN.post(() -> {
                 capture.nextTickAt = SystemClock.uptimeMillis();
                 capture.tick();
             });
             return capture;
         } catch (Throwable failure) {
-            ZenLog.e(Patch.CALL_RECORDING, TAG, "video encoder setup failed", failure);
+            ZenLog.e(Patch.CALL_RECORDING, TAG, "video encoder setup failed (" + mime + ")", failure);
             if (file != null) //noinspection ResultOfMethodCallIgnored
                 file.delete();
             return null;
         }
+    }
+
+    boolean codecFallback() {
+        return codecFallback;
     }
 
     // ---- frame clock (main thread) ----
@@ -292,9 +305,7 @@ public final class CallVideoCapture {
             boolean foreground = CallScreen.isForeground(context);
             updatePause(foreground);
             if (!foreground || failed || renderBusy) return;
-            long now = System.nanoTime();
-            drawRemote = grab(live(REMOTE_FULL, REMOTE_MINI, now), true);
-            drawLocal = grab(live(LOCAL_FULL, LOCAL_MINI, now), false);
+            if (!scene.grab(width, height)) return;
             renderBusy = true;
             render.post(this::drawFrame);
         } catch (Throwable failure) {
@@ -327,50 +338,10 @@ public final class CallVideoCapture {
         }
     }
 
-    /** Shown once a pause has lasted a moment, so a quick flicker of the screen state stays silent. */
     private void showPauseToast() {
         if (running && timeline.isPaused()) {
             pauseToastShown = true;
             CallRecorder.toast("Đã tạm dừng ghi hình và âm thanh, quay lại màn hình cuộc gọi để ghi tiếp");
-        }
-    }
-
-    /** Copies a renderer view into the reused bitmap of its role; false when there is nothing to draw. */
-    private boolean grab(TextureView view, boolean remote) {
-        if (view == null) return false;
-        int viewWidth = view.getWidth();
-        int viewHeight = view.getHeight();
-        int bitmapWidth;
-        int bitmapHeight;
-        if (remote) {
-            // Cover the whole canvas, so the bitmap is never smaller than the output.
-            float scale = Math.max(width / (float) viewWidth, height / (float) viewHeight);
-            bitmapWidth = Math.max(1, Math.round(viewWidth * scale));
-            bitmapHeight = Math.max(1, Math.round(viewHeight * scale));
-        } else {
-            bitmapWidth = Math.max(1, Math.round(width * 0.28f));
-            bitmapHeight = Math.max(1, Math.min(Math.round(bitmapWidth * viewHeight / (float) viewWidth),
-                Math.round(height * 0.4f)));
-        }
-        Bitmap bitmap = remote ? remoteBitmap : localBitmap;
-        if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() != bitmapWidth || bitmap.getHeight() != bitmapHeight) {
-            // [Antigravity 2026-12-06] Recycle previous capture bitmap before resizing
-            Bitmap previous = bitmap;
-            bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
-            if (remote) {
-                remoteBitmap = bitmap;
-            } else {
-                localBitmap = bitmap;
-                localShader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-                pipPaint.setShader(localShader);
-            }
-            if (previous != null && !previous.isRecycled()) previous.recycle();
-        }
-        try {
-            return view.getBitmap(bitmap) != null;
-        } catch (RuntimeException failure) {
-            ZenLog.swallowedOnce(Patch.CALL_RECORDING, TAG, "view copy failed", failure);
-            return false;
         }
     }
 
@@ -382,29 +353,7 @@ public final class CallVideoCapture {
             Canvas canvas = surface.lockHardwareCanvas();
             try {
                 canvas.drawColor(Color.BLACK);
-                if (drawRemote) {
-                    Bitmap bitmap = remoteBitmap;
-                    float scale = Math.max(width / (float) bitmap.getWidth(), height / (float) bitmap.getHeight());
-                    int cropWidth = Math.min(bitmap.getWidth(), Math.round(width / scale));
-                    int cropHeight = Math.min(bitmap.getHeight(), Math.round(height / scale));
-                    int left = (bitmap.getWidth() - cropWidth) / 2;
-                    int top = (bitmap.getHeight() - cropHeight) / 2;
-                    source.set(left, top, left + cropWidth, top + cropHeight);
-                    target.set(0, 0, width, height);
-                    canvas.drawBitmap(bitmap, source, target, bitmapPaint);
-                } else {
-                    drawName(canvas);
-                }
-                if (drawLocal) {
-                    Bitmap bitmap = localBitmap;
-                    float margin = width * 0.04f;
-                    float radius = width * 0.03f;
-                    pip.set(width - margin - bitmap.getWidth(), margin, width - margin, margin + bitmap.getHeight());
-                    shaderMatrix.setTranslate(pip.left, pip.top);
-                    localShader.setLocalMatrix(shaderMatrix);
-                    canvas.drawRoundRect(pip, radius, radius, pipPaint);
-                    canvas.drawRoundRect(pip, radius, radius, borderPaint);
-                }
+                scene.draw(canvas, width, height);
             } finally {
                 surface.unlockCanvasAndPost(canvas);
             }
@@ -417,12 +366,122 @@ public final class CallVideoCapture {
         }
     }
 
-    /** Remote camera off: black background with the peer's name in the middle. */
-    private void drawName(Canvas canvas) {
-        if (peerName.isEmpty()) return;
-        CharSequence text = TextUtils.ellipsize(peerName, namePaint, width * 0.85f, TextUtils.TruncateAt.END);
-        float baseline = height / 2f - (namePaint.descent() + namePaint.ascent()) / 2f;
-        canvas.drawText(text, 0, text.length(), width / 2f, baseline, namePaint);
+    // ---- 1-1 call scene ----
+
+    private static final class OneToOneScene implements Scene {
+        private final String peerName;
+        private Bitmap remoteBitmap;
+        private Bitmap localBitmap;
+        private BitmapShader localShader;
+        private boolean drawRemote;
+        private boolean drawLocal;
+
+        private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        private final Paint pipPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint namePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Rect source = new Rect();
+        private final RectF target = new RectF();
+        private final RectF pip = new RectF();
+        private final Matrix shaderMatrix = new Matrix();
+
+        OneToOneScene(String peerName) {
+            this.peerName = peerName == null ? "" : peerName;
+            borderPaint.setStyle(Paint.Style.STROKE);
+            borderPaint.setColor(0x66FFFFFF);
+            namePaint.setColor(Color.WHITE);
+            namePaint.setTextAlign(Paint.Align.CENTER);
+            namePaint.setFakeBoldText(true);
+        }
+
+        @Override
+        public boolean grab(int width, int height) {
+            long now = System.nanoTime();
+            drawRemote = copy(live(REMOTE_FULL, REMOTE_MINI, now), true, width, height);
+            drawLocal = copy(live(LOCAL_FULL, LOCAL_MINI, now), false, width, height);
+            return true;
+        }
+
+        private boolean copy(TextureView view, boolean remote, int width, int height) {
+            if (view == null) return false;
+            int viewWidth = view.getWidth();
+            int viewHeight = view.getHeight();
+            int bitmapWidth;
+            int bitmapHeight;
+            if (remote) {
+                float scale = Math.max(width / (float) viewWidth, height / (float) viewHeight);
+                bitmapWidth = Math.max(1, Math.round(viewWidth * scale));
+                bitmapHeight = Math.max(1, Math.round(viewHeight * scale));
+            } else {
+                bitmapWidth = Math.max(1, Math.round(width * 0.28f));
+                bitmapHeight = Math.max(1, Math.min(Math.round(bitmapWidth * viewHeight / (float) viewWidth),
+                    Math.round(height * 0.4f)));
+            }
+            Bitmap bitmap = remote ? remoteBitmap : localBitmap;
+            if (bitmap == null || bitmap.isRecycled() || bitmap.getWidth() != bitmapWidth || bitmap.getHeight() != bitmapHeight) {
+                // [Antigravity 2026-12-06] Recycle previous capture bitmap before resizing
+                Bitmap previous = bitmap;
+                bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
+                if (remote) {
+                    remoteBitmap = bitmap;
+                } else {
+                    localBitmap = bitmap;
+                    localShader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                    pipPaint.setShader(localShader);
+                }
+                if (previous != null && !previous.isRecycled()) previous.recycle();
+            }
+            try {
+                return view.getBitmap(bitmap) != null;
+            } catch (RuntimeException failure) {
+                ZenLog.swallowedOnce(Patch.CALL_RECORDING, TAG, "view copy failed", failure);
+                return false;
+            }
+        }
+
+        @Override
+        public void draw(Canvas canvas, int width, int height) {
+            borderPaint.setStrokeWidth(Math.max(1f, width / 360f));
+            namePaint.setTextSize(width * 0.06f);
+            if (drawRemote && remoteBitmap != null && !remoteBitmap.isRecycled()) {
+                Bitmap bitmap = remoteBitmap;
+                float scale = Math.max(width / (float) bitmap.getWidth(), height / (float) bitmap.getHeight());
+                int cropWidth = Math.min(bitmap.getWidth(), Math.round(width / scale));
+                int cropHeight = Math.min(bitmap.getHeight(), Math.round(height / scale));
+                int left = (bitmap.getWidth() - cropWidth) / 2;
+                int top = (bitmap.getHeight() - cropHeight) / 2;
+                source.set(left, top, left + cropWidth, top + cropHeight);
+                target.set(0, 0, width, height);
+                canvas.drawBitmap(bitmap, source, target, bitmapPaint);
+            } else {
+                drawName(canvas, width, height);
+            }
+            if (drawLocal && localBitmap != null && !localBitmap.isRecycled() && localShader != null) {
+                Bitmap bitmap = localBitmap;
+                float margin = width * 0.04f;
+                float radius = width * 0.03f;
+                pip.set(width - margin - bitmap.getWidth(), margin, width - margin, margin + bitmap.getHeight());
+                shaderMatrix.setTranslate(pip.left, pip.top);
+                localShader.setLocalMatrix(shaderMatrix);
+                canvas.drawRoundRect(pip, radius, radius, pipPaint);
+                canvas.drawRoundRect(pip, radius, radius, borderPaint);
+            }
+        }
+
+        private void drawName(Canvas canvas, int width, int height) {
+            if (peerName.isEmpty()) return;
+            CharSequence text = TextUtils.ellipsize(peerName, namePaint, width * 0.85f, TextUtils.TruncateAt.END);
+            float baseline = height / 2f - (namePaint.descent() + namePaint.ascent()) / 2f;
+            canvas.drawText(text, 0, text.length(), width / 2f, baseline, namePaint);
+        }
+
+        @Override
+        public void release() {
+            if (remoteBitmap != null && !remoteBitmap.isRecycled()) remoteBitmap.recycle();
+            remoteBitmap = null;
+            if (localBitmap != null && !localBitmap.isRecycled()) localBitmap.recycle();
+            localBitmap = null;
+        }
     }
 
     // ---- encoder output (drain thread) ----
@@ -437,7 +496,7 @@ public final class CallVideoCapture {
                 if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
                     if (eosSignaled) {
                         if (idleSinceEos == 0) idleSinceEos = SystemClock.uptimeMillis();
-                        else if (SystemClock.uptimeMillis() - idleSinceEos > 2000) break; // encoder never sent EOS
+                        else if (SystemClock.uptimeMillis() - idleSinceEos > 2000) break;
                     } else if (!running && failed) {
                         break;
                     }
@@ -470,16 +529,11 @@ public final class CallVideoCapture {
         }
     }
 
-    /**
-     * Encoder timestamps are the surface post times ({@link System#nanoTime()} clock). Moves them onto the
-     * recording timeline with paused time removed, so the video has no gaps and lines up with the cut WAV.
-     */
     private long videoTimeUs(long encoderUs) {
         long postNs = encoderUs * 1000L;
         if (!ptsChecked) {
             ptsChecked = true;
             long first = firstPostNs;
-            // Some encoders use their own clock; anchor the first frame to its post time then.
             if (first != 0 && Math.abs(postNs - first) > 5_000_000_000L) ptsOffsetNs = first - postNs;
         }
         long relative = postNs + ptsOffsetNs - timeline.startNs();
@@ -534,12 +588,7 @@ public final class CallVideoCapture {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }
-        MAIN.post(() -> {
-            if (remoteBitmap != null && !remoteBitmap.isRecycled()) remoteBitmap.recycle();
-            remoteBitmap = null;
-            if (localBitmap != null && !localBitmap.isRecycled()) localBitmap.recycle();
-            localBitmap = null;
-        });
+        MAIN.post(scene::release);
         try {
             codec.stop();
         } catch (RuntimeException failure) {
@@ -565,7 +614,6 @@ public final class CallVideoCapture {
         if (!closed || frames == 0 || failed) {
             //noinspection ResultOfMethodCallIgnored
             file.delete();
-            // No frames without a failure means the call screen was never shown: nothing was recorded.
             return new Result(null, failed || closed);
         }
         return new Result(file, false);

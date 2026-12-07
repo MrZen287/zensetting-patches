@@ -101,7 +101,7 @@ private object DiscoveryNewBadgeFingerprint : Fingerprint(
 )
 
 private object DockOrderFingerprint : Fingerprint(
-    definingClass = "Ly5f;",
+    definingClass = "Lykf;",
     name = "p",
     returnType = "V",
     parameters = emptyList(),
@@ -131,7 +131,7 @@ private object ContactAlphabetFingerprint : Fingerprint(
 )
 
 private object StickyAlphabetFillFingerprint : Fingerprint(
-    definingClass = "Lb26;",
+    definingClass = "Lk76;",
     filters = listOf(
         fieldAccess(opcode = Opcode.SGET, name = "item_contact_tab_alphabet_header"),
         methodCall(definingClass = "Landroid/view/View;", name = "setBackgroundColor"),
@@ -139,7 +139,7 @@ private object StickyAlphabetFillFingerprint : Fingerprint(
 )
 
 private object StickyAlphabetDrawFingerprint : Fingerprint(
-    definingClass = "Lb26;",
+    definingClass = "Lk76;",
     filters = listOf(
         methodCall(definingClass = "Landroid/graphics/Canvas;", name = "translate"),
         methodCall(definingClass = "Landroid/view/View;", name = "draw", location = MatchAfterImmediately()),
@@ -157,7 +157,7 @@ val liquidGlassNavigationBarPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch, foldMessagesPatch)

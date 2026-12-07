@@ -55,7 +55,7 @@ private object RichTextGateFingerprint : Fingerprint(
         methodCall(definingClass = "Landroid/text/TextUtils;", name = "equals"),
         opcode(Opcode.INSTANCE_OF),
         opcode(Opcode.CHECK_CAST),
-        methodCall(definingClass = "Ljava/util/List;", name = "isEmpty"),
+        methodCall(name = "isEmpty", returnType = "Z"),
     ),
 )
 
@@ -88,8 +88,7 @@ private object FlattenComposerFingerprint : Fingerprint(
 
 // Zalo's rtf style token parser: reads the font size range and color whitelist from remote config.
 private object TextStyleParseFingerprint : Fingerprint(
-    definingClass = "Lcom/zing/zalo/control/TextStyle;",
-    returnType = "Lcom/zing/zalo/control/TextStyle;",
+    returnType = "L",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     parameters = listOf(STRING),
     filters = listOf(
@@ -139,7 +138,7 @@ private object RichTextParamsFingerprint : Fingerprint(
         string("rtf"),
         methodCall(definingClass = "Lorg/json/JSONObject;", name = "<init>", parameters = listOf(STRING)),
         string("styles"),
-        methodCall(definingClass = RICH_TEXT_FORMAT, returnType = RICH_TEXT_FORMAT),
+        methodCall(name = "a", parameters = listOf("Lorg/json/JSONObject;")),
     ),
 )
 
@@ -172,7 +171,7 @@ val richTextFormattingPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch)

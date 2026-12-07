@@ -2,27 +2,24 @@ package app.template.extension.zalo.messages;
 
 import android.app.Dialog;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.view.MotionEvent;
-import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.SeekBar;
+
+import app.template.extension.zalo.ui.ZenGesture;
+import app.template.extension.zalo.ui.ZenMotion;
 
 import java.util.function.BooleanSupplier;
 
 /** A right swipe on a full-screen Fold dialog returns to the empty Messages pane. */
 public final class FoldReturnSwipe extends FrameLayout {
-    static final int RIGHT_ENTRANCE_MS = 340;
-    static final int EXIT_MS = 230;
-    static final int RETURN_MS = 170;
-    static final android.view.animation.Interpolator RIGHT_ENTRANCE =
-        new android.view.animation.PathInterpolator(.20f, .56f, .30f, 1f);
+    static final int RIGHT_ENTRANCE_MS = ZenMotion.FOLD_ENTER_MS;
+    static final int EXIT_MS = ZenMotion.EXIT_MS;
+    static final int RETURN_MS = ZenMotion.RETURN_MS;
+    static final android.view.animation.Interpolator RIGHT_ENTRANCE = ZenMotion.slideEnter();
     private final Dialog dialog;
     private final View page;
     private final View underlay;
@@ -30,15 +27,18 @@ public final class FoldReturnSwipe extends FrameLayout {
     private final Runnable dismiss;
     private final int slop;
     private final int minimumFling;
-    private final int maximumFling;
+    private final ZenGesture.Tracker velocity;
     private float downX;
     private float downY;
     private boolean candidate;
     private boolean dragging;
     private boolean settling;
-    private VelocityTracker velocity;
     private android.animation.ValueAnimator settleAnimation;
     private Runnable revealChanged;
+    // [Antigravity 2026-12-06] Optional right-to-left swipe callback (synced threshold with right-swipe)
+    private Runnable leftSwipeAction;
+    private java.util.function.BooleanSupplier leftSwipeEnabled = () -> false;
+    private boolean leftDragging;
     private float dragOrigin;
     private float pendingOffset;
     private boolean framePending;
@@ -75,7 +75,7 @@ public final class FoldReturnSwipe extends FrameLayout {
     }
 
     private static void slideIn(View view, float start, int duration) {
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return;
+        if (!ZenMotion.enabled()) return;
         android.view.animation.TranslateAnimation slide = new android.view.animation.TranslateAnimation(
             android.view.animation.Animation.RELATIVE_TO_SELF, start,
             android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
@@ -100,7 +100,7 @@ public final class FoldReturnSwipe extends FrameLayout {
         ViewConfiguration configuration = ViewConfiguration.get(getContext());
         slop = configuration.getScaledTouchSlop();
         minimumFling = configuration.getScaledMinimumFlingVelocity();
-        maximumFling = configuration.getScaledMaximumFlingVelocity();
+        velocity = new ZenGesture.Tracker(configuration.getScaledMaximumFlingVelocity());
         if (underlay != null) {
             addView(underlay, new FrameLayout.LayoutParams(-1, -1));
         }
@@ -110,25 +110,20 @@ public final class FoldReturnSwipe extends FrameLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
-            recycleVelocity();
-            velocity = VelocityTracker.obtain();
+            velocity.resetAndTrack(event);
+        } else {
+            velocity.addMovement(event);
         }
-        if (velocity != null) velocity.addMovement(event);
         boolean handled = super.dispatchTouchEvent(event);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
-                || action == MotionEvent.ACTION_POINTER_DOWN) recycleVelocity();
+                || action == MotionEvent.ACTION_POINTER_DOWN) velocity.recycle();
         return handled;
     }
 
     @Override protected void onDetachedFromWindow() {
         cancelMotion();
-        recycleVelocity();
+        velocity.recycle();
         super.onDetachedFromWindow();
-    }
-
-    private void recycleVelocity() {
-        if (velocity != null) velocity.recycle();
-        velocity = null;
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {
@@ -136,18 +131,23 @@ public final class FoldReturnSwipe extends FrameLayout {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             dragging = false;
+            leftDragging = false;
             downX = event.getRawX();
             downY = event.getRawY();
             candidate = split.getAsBoolean() && (dialog == null || FoldMessages.isFoldWidth(this))
-                && !blocksSwipe(page, (int) downX, (int) downY);
+                && !ZenGesture.blocksHorizontalSwipe(page, (int) downX, (int) downY);
         } else if (action == MotionEvent.ACTION_MOVE && candidate) {
             float dx = event.getRawX() - downX;
             float dy = Math.abs(event.getRawY() - downY);
-            if (dx > slop && dx > 1.35f * dy) {
+            if (dx > 0f && ZenGesture.locksHorizontal(dx, dy, slop)) {
                 page.clearAnimation();
                 dragging = true;
                 dragOrigin = event.getRawX() - Math.min(slop, dx - slop);
                 move(event);
+                return true;
+            }
+            if (leftSwipeEnabled.getAsBoolean() && dx < 0f && ZenGesture.locksHorizontal(-dx, dy, slop)) {
+                leftDragging = true;
                 return true;
             }
             if (dx < -slop || dy > slop) candidate = false;
@@ -159,6 +159,28 @@ public final class FoldReturnSwipe extends FrameLayout {
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (settling) return true;
+        if (leftDragging) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    return true;
+                case MotionEvent.ACTION_UP: {
+                    leftDragging = false;
+                    float offset = Math.max(0f, downX - event.getRawX());
+                    float speed = -velocity.xVelocity();
+                    if (ZenGesture.isCommit(offset, speed, getWidth(), slop, minimumFling)) {
+                        ZenGesture.hapticTick(this);
+                        if (leftSwipeAction != null) leftSwipeAction.run();
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_CANCEL:
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    leftDragging = false;
+                    return true;
+                default:
+                    return true;
+            }
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 return candidate;
@@ -170,10 +192,10 @@ public final class FoldReturnSwipe extends FrameLayout {
                 if (!dragging) return false;
                 float offset = offsetFor(event);
                 render(offset);
-                float speed = releaseSpeed();
-                boolean passedDistance = offset >= Math.max(4f * slop, getWidth() * .18f);
-                boolean fling = speed >= minimumFling && offset >= Math.max(2f * slop, getWidth() * .07f);
-                finish(fling || (passedDistance && speed > -minimumFling), speed);
+                float speed = velocity.xVelocity();
+                boolean commit = ZenGesture.isCommit(offset, speed, getWidth(), slop, minimumFling);
+                if (commit) ZenGesture.hapticTick(this);
+                finish(commit, speed);
                 return true;
             case MotionEvent.ACTION_CANCEL:
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -194,17 +216,26 @@ public final class FoldReturnSwipe extends FrameLayout {
     }
 
     private float offsetFor(MotionEvent event) {
-        return Math.min(getWidth(), Math.max(0f, event.getRawX() - dragOrigin));
-    }
-
-    private float releaseSpeed() {
-        if (velocity == null) return 0f;
-        velocity.computeCurrentVelocity(1000, maximumFling);
-        return velocity.getXVelocity();
+        return ZenGesture.clampDragOffset(event.getRawX() - dragOrigin, getWidth());
     }
 
     public void setOnRevealChanged(Runnable callback) {
         revealChanged = callback;
+    }
+
+    public void setOnLeftSwipe(java.util.function.BooleanSupplier enabled, Runnable callback) {
+        leftSwipeEnabled = enabled;
+        leftSwipeAction = callback;
+    }
+
+    @Override public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+        // Media grids request exclusive scrolling before the direction is known.
+        // Keep observing horizontal drags while leaving vertical scrolling with the grid.
+        if (disallowIntercept && candidate && leftSwipeEnabled.getAsBoolean()) {
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            return;
+        }
+        super.requestDisallowInterceptTouchEvent(disallowIntercept);
     }
 
     public int getExposedWidth() {
@@ -254,26 +285,21 @@ public final class FoldReturnSwipe extends FrameLayout {
             settling = false;
             if (commit && (dialog == null || dialog.isShowing())) dismiss.run();
         };
-        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (!ZenMotion.enabled()) {
             end.run();
             return;
         }
         float start = page.getTranslationX();
         float distance = (commit ? getWidth() : 0f) - start;
-        if (Math.abs(distance) < 1f) {
+        int duration = ZenMotion.settleDurationMs(distance, speed, getWidth(), commit ? EXIT_MS : RETURN_MS);
+        if (duration <= 0) {
             end.run();
             return;
         }
-        float towardTarget = Math.max(0f, speed * Math.signum(distance));
-        int maxDuration = commit ? EXIT_MS : RETURN_MS;
-        float nominalSpeed = Math.max(1, getWidth()) * 1000f / maxDuration;
-        int duration = Math.round(1000f * Math.abs(distance) / Math.max(nominalSpeed, towardTarget));
-        duration = Math.max(95, Math.min(maxDuration, duration));
-        // Start with the measured release velocity and settle to zero without overshooting.
-        float slope = Math.min(2.6f, towardTarget * duration / (1000f * Math.abs(distance)));
+        float slope = ZenMotion.releaseSlope(distance, speed, duration);
         settleAnimation = android.animation.ValueAnimator.ofFloat(0f, 1f);
         settleAnimation.setDuration(duration);
-        settleAnimation.setInterpolator(t -> t * (t * (3f - 2f * t) + slope * (1f - t) * (1f - t)));
+        settleAnimation.setInterpolator(ZenMotion.releaseHermite(slope));
         settleAnimation.addUpdateListener(frame -> render(start + distance * (Float) frame.getAnimatedValue()));
         settleAnimation.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
@@ -283,24 +309,5 @@ public final class FoldReturnSwipe extends FrameLayout {
             }
         });
         settleAnimation.start();
-    }
-
-    private static boolean blocksSwipe(View view, int x, int y) {
-        if (!view.isShown()) return false;
-        if (view instanceof SeekBar || view instanceof EditText || view instanceof HorizontalScrollView) {
-            Rect bounds = new Rect();
-            int[] position = new int[2];
-            if (!view.getLocalVisibleRect(bounds)) return false;
-            view.getLocationOnScreen(position);
-            bounds.offset(position[0], position[1]);
-            return bounds.contains(x, y);
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup children = (ViewGroup) view;
-            for (int i = 0; i < children.getChildCount(); i++) {
-                if (blocksSwipe(children.getChildAt(i), x, y)) return true;
-            }
-        }
-        return false;
     }
 }

@@ -71,9 +71,10 @@ zen-fold-trial/
 - **Threading:** Không gọi mạng hoặc I/O đĩa trên Main Thread; không sửa View hoặc `ArrayList` trạng thái dùng chung từ background thread mà không đồng bộ hoặc `MAIN.post(...)`.
 - **Không lưu đường dẫn cục bộ hoặc khóa bí mật** (`C:\`, `D:\`, token, `morphe-signing.key`, APK gốc) vào trong mã nguồn hoặc repo Git.
 
-### Quy ước commit & kiểm thử
+### Quy ước làm việc, commit & kiểm thử
+- **Quy tắc code trước, chỉ build/test khi được lệnh:** Khi được yêu cầu lấy/port tính năng hoặc sửa mã, chỉ thực hiện đọc/sửa/viết code (kèm unit test nếu cần) rồi báo **đã sửa mã / đã code xong** cùng tóm tắt các file đã thay đổi. **Không** tự ý chạy Gradle `testDebugUnitTest` hay `buildAndroid` cho đến khi người dùng yêu cầu build hoặc gửi lệnh `1`.
 - Tuân thủ **Conventional Commits** (`feat:`, `fix:`, `perf:`, `chore:`, `docs:`) để tương thích `.releaserc`.
-- Luôn chạy đủ unit test trước khi commit hoặc build phát hành.
+- Khi người dùng yêu cầu build (hoặc gửi lệnh `1`), chạy đủ unit test và `buildAndroid`.
 - Với các logic thuần Java (version, bộ lọc file, tính toán giới hạn, parser), luôn viết kèm JUnit test trong `extensions/extension/src/test/java/`.
 
 ---

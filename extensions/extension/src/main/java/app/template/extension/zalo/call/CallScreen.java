@@ -22,6 +22,8 @@ final class CallScreen {
 
     private static final String TAG = "CallScreen";
     static final String IN_CALL_ACTIVITY = "zm.voip.ui.incall.ZmInCallActivity";
+    // [Antigravity 2026-12-06] Track GroupCallActivity alongside ZmInCallActivity
+    static final String GROUP_CALL_ACTIVITY = "zm.voip.ui.incall.GroupCallActivity";
 
     private static volatile boolean registered;
     private static volatile boolean resumed;
@@ -76,7 +78,17 @@ final class CallScreen {
     }
 
     private static boolean isCallScreen(Activity activity) {
-        return activity != null && IN_CALL_ACTIVITY.equals(activity.getClass().getName());
+        if (activity == null) return false;
+        String name = activity.getClass().getName();
+        return IN_CALL_ACTIVITY.equals(name) || GROUP_CALL_ACTIVITY.equals(name);
+    }
+
+    static boolean isGroupCallScreen(Activity activity) {
+        return activity != null && GROUP_CALL_ACTIVITY.equals(activity.getClass().getName());
+    }
+
+    static Activity currentActivity() {
+        return current.get();
     }
 
     /** True while the call screen is visible full screen. Call on the main thread. */

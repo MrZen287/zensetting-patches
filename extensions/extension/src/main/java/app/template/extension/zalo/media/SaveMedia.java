@@ -39,7 +39,7 @@ public final class SaveMedia {
      * BottomSheetMenuView.j5() type 6 (FeedImageViewer): {@code blocked} is "is a video and not own". Returns
      * false (offer the native Download) only when the video has a progressive mp4 the native saver can use;
      * otherwise, or on any failure, the original value.
-     * Reflection is pinned to 26.11.01: PhotoViewfull.b -> ItemAlbumMobile.q1 -> zw9.F(ze9) -> phu.c ("uri").
+     * Reflection is pinned to 26.12.01: PhotoViewfull.b -> ItemAlbumMobile.q1 -> l6a.F(pn9) -> v4v.c ("uri").
      */
     public static boolean allowAlbumVideo(boolean blocked, Object menuData) {
         if (!blocked || menuData == null) return blocked;
@@ -62,9 +62,9 @@ public final class SaveMedia {
         }
     }
 
-    /** zw9.F(ze9): the feed item's video media (phu), same lookup the native saver uses. */
+    /** l6a.F(pn9): the feed item's video media (v4v), same lookup the native saver uses. */
     private static Object albumVideoMedia(Object feedItem) throws ReflectiveOperationException {
-        Class<?> owner = Class.forName("zw9", false, feedItem.getClass().getClassLoader());
+        Class<?> owner = Class.forName("l6a", false, feedItem.getClass().getClassLoader());
         for (Method method : owner.getDeclaredMethods()) {
             Class<?>[] types = method.getParameterTypes();
             if ("F".equals(method.getName()) && Modifier.isStatic(method.getModifiers()) && types.length == 1
@@ -73,7 +73,7 @@ public final class SaveMedia {
                 return method.invoke(null, feedItem);
             }
         }
-        throw new NoSuchMethodException("zw9.F");
+        throw new NoSuchMethodException("l6a.F");
     }
 
     private static volatile String lastStoryLog;

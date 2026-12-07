@@ -4,31 +4,23 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.view.View;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-
-import org.json.JSONObject;
-
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 
 import app.template.extension.zalo.buglog.ZenLog;
 import app.template.extension.zalo.ui.UnreadGlow;
 import app.template.extension.zalo.ui.ZaloUi;
 
+// [Antigravity 2026-12-06] Removed dead METADATA/latestVersion() after unifying on ZenReleaseCheck
 public final class ZenUpdateNotice {
     private static final String REPOSITORY = "MrZen287/zensetting-patches";
-    private static final String METADATA = "https://raw.githubusercontent.com/" + REPOSITORY + "/main/patches-bundle.json";
 
     private ZenUpdateNotice() {}
 
@@ -151,30 +143,5 @@ public final class ZenUpdateNotice {
         bell.addOnAttachStateChangeListener(check);
         bell.setOnClickListener(view -> check.open());
         if (bell.isAttachedToWindow()) check.run();
-    }
-
-    private static String latestVersion() {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(METADATA).openConnection();
-            connection.setConnectTimeout(4000);
-            connection.setReadTimeout(4000);
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
-            try (InputStream input = connection.getInputStream()) {
-                ByteArrayOutputStream result = new ByteArrayOutputStream();
-                byte[] buffer = new byte[4096];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (result.size() + count > 64 * 1024) return null;
-                    result.write(buffer, 0, count);
-                }
-                String version = new JSONObject(new String(result.toByteArray(), StandardCharsets.UTF_8)).optString("version");
-                return Version.parse(version) != null ? version : null;
-            }
-        } catch (Exception ignored) {
-            return null;
-        } finally {
-            if (connection != null) connection.disconnect();
-        }
     }
 }

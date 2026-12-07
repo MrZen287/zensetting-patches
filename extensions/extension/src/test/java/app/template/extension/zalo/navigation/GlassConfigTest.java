@@ -16,8 +16,29 @@ public class GlassConfigTest {
         assertEquals(0x48, config.tintAlpha(true));
         assertEquals(0x60, config.tintAlpha(false));
         assertEquals(0.5f, config.dispersionValue(), 0f);
-        assertTrue(config.drop && config.drag && config.press);
+        assertEquals(18, config.bevelDp);
+        assertEquals(1.5f, config.falloffValue(), 1e-6f);
+        assertEquals(1.0f, config.specularValue(), 1e-6f);
+        assertEquals(160, config.saturation);
+        assertTrue(config.linked && config.drop && config.drag && config.press);
         assertEquals(-1, config.preset());
+    }
+
+    @Test
+    public void opticalLinkageUpdatesCoupledAttributesWhenEnabled() {
+        GlassConfig config = GlassConfig.defaults();
+        config.refractDp = 0;
+        config.linkFrom(GlassConfig.OpticalControl.REFRACT, false);
+        assertEquals(6, config.bevelDp);
+        assertEquals(0, config.dispersion);
+        assertEquals(40, config.specular);
+        assertEquals(90, config.falloffPct);
+
+        config.linked = false;
+        config.refractDp = 24;
+        config.linkFrom(GlassConfig.OpticalControl.REFRACT, false);
+        assertEquals("unlinked config must leave sibling optics unchanged", 6, config.bevelDp);
+        assertEquals(0, config.dispersion);
     }
 
     @Test

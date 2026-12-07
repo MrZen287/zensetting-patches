@@ -9,9 +9,11 @@ public final class ZenPrefs {
 
     private static final String NAME = "nezumi_settings";
     public static final String FOLD_MESSAGES = "fold_messages";
+    public static final String FOLD_TEST_UI = "fold_test_ui";
     public static final String FOLD_COLUMN_SHADOW = "fold_column_shadow";
     public static final String FOLD_COLUMN_RATIO = "fold_column_ratio";
     public static final String THANOS_EFFECT = "thanos_effect";
+    public static final String THANOS_HAPTIC = "thanos_haptic";
     public static final String REACTION = "unlock_icon_react";
     public static final String HIDE_TYPING = "hide_text_typing";
     public static final String HIDE_READ_RECEIPTS = "hide_read_receipts";
@@ -24,7 +26,8 @@ public final class ZenPrefs {
     public static final String HIDE_OA_MESSAGES = "hide_oa_messages";
     public static final String MUTE_OA_MESSAGES = "mute_oa_messages";
     public static final String OA_MUTED_UIDS = "oa_muted_uids:";
-    public static final String OA_KNOWN_UIDS = "oa_known_uids:";
+    public static final String OA_KNOWN_UIDS = "oa_known_uids_v2:";
+    public static final String OA_KNOWN_UIDS_LEGACY = "oa_known_uids:";
     public static final String HIDE_MESSAGE_ADS = "hide_message_ads";
     public static final String HIDE_FEED_ADS = "hide_feed_ads";
     public static final String KEEP_RECALLED_MESSAGES = "keep_recalled_messages";
@@ -51,7 +54,8 @@ public final class ZenPrefs {
     public static final String FLOATING_DOCK = "floating_dock";
     public static final String DOCK_STYLE = "dock_style";
 
-    public enum DockStyle { DEFAULT, ZEN_BLUR, LIQUID_GLASS }
+    // [Antigravity 2026-12-06] Removed ZEN_BLUR mode
+    public enum DockStyle { DEFAULT, LIQUID_GLASS }
 
     public static DockStyle dockStyle(Context context, boolean wideScreen) {
         if (wideScreen) return DockStyle.DEFAULT;
@@ -60,8 +64,7 @@ public final class ZenPrefs {
     }
 
     public static DockStyle outerDockStyle(Context context) {
-        String style = of(context).getString(DOCK_STYLE, "");
-        return DockStyle.ZEN_BLUR.name().equals(style) ? DockStyle.ZEN_BLUR : DockStyle.DEFAULT;
+        return DockStyle.DEFAULT;
     }
 
     public static void setOuterDockStyle(Context context, DockStyle style) {
@@ -98,6 +101,16 @@ public final class ZenPrefs {
     public static final String LIQUID_GLASS_DRAG = "liquid_glass_drag";
     /** Lens press depth and drop lift on touch. */
     public static final String LIQUID_GLASS_PRESS = "liquid_glass_press";
+    /** Rim bevel width of the pill, dp (4-28). */
+    public static final String LIQUID_GLASS_BEVEL_DP = "liquid_glass_bevel_dp";
+    /** Refraction slope falloff * 100 (40-300; default 150 = 1.50). */
+    public static final String LIQUID_GLASS_FALLOFF = "liquid_glass_falloff";
+    /** Specular rim highlight intensity, percent (0-150; default 100). */
+    public static final String LIQUID_GLASS_SPECULAR = "liquid_glass_specular";
+    /** Backdrop saturation, percent (80-200; default 160). */
+    public static final String LIQUID_GLASS_SATURATION = "liquid_glass_saturation";
+    /** Whether dragging primary sliders links optically coupled Liquid Glass properties. */
+    public static final String LIQUID_GLASS_LINKED = "liquid_glass_linked";
     /** Reads an int option; a missing context or a value stored with another type gives {@code fallback}. */
     public static int integer(Context context, String key, int fallback) {
         if (context == null) return fallback;
@@ -164,9 +177,26 @@ public final class ZenPrefs {
     public static final String CHAT_HEADER_AVATAR = "chat_header_avatar";
     public static final String MESSAGES_AVATAR = "messages_avatar";
     public static final String MESSAGES_AVATAR_GIF = "messages_avatar_gif";
+    // [Antigravity 2026-12-06] Ported from kazexor-patches
+    public static final String QUICK_RENAME_IN_CHAT_HEADER = "quick_rename_in_chat_header";
+    public static final String ENABLE_GROUP_NICKNAMES = "enable_group_nicknames";
+    public static final String HIGH_QUALITY_VOICE_MESSAGES = "high_quality_voice_messages";
+    public static final String EXPAND_MULTI_SELECT_LIMIT = "expand_multi_select_limit";
+    public static final String CLEAN_ZALO_CLUTTER = "clean_zalo_clutter";
+    public static final String BLOCK_BACKGROUND_TRACKERS = "block_background_trackers";
+    public static final String BLOCK_ZALO_TRACKING_ENDPOINTS = "block_zalo_tracking_endpoints";
+    public static final String NOTIFICATION_COOLDOWN_SEC = "notification_cooldown_sec";
+    public static final String NOTIFICATION_COOLDOWN_GROUP_ONLY = "notification_cooldown_group_only";
+    public static final String NOTIFICATION_COOLDOWN_FORCE_GROUPS = "notification_cooldown_force_groups";
 
     public static boolean customAvatar(Context context, String location) {
         return !stockAppearance(context) && bool(context, CUSTOM_AVATAR, true) && bool(context, location, true);
+    }
+
+    public static boolean isFoldTestUi(Context context) {
+        return context != null && !stockAppearance(context)
+            && bool(context, FOLD_MESSAGES, false)
+            && bool(context, FOLD_TEST_UI, false);
     }
 
     static void enableStockAppearance(Context context) {
@@ -180,7 +210,7 @@ public final class ZenPrefs {
         }
         SharedPreferences.Editor edit = settings.edit().putBoolean(STOCK_APPEARANCE, true)
             .remove(SAVED_ONLINE_SHARING);
-        String[] switches = {THANOS_EFFECT, FLOATING_DOCK, SOFT_BLUR, LIQUID_GLASS_ENABLED, LIQUID_GLASS_NAV, LIQUID_GLASS_CHAT,
+        String[] switches = {FOLD_TEST_UI, THANOS_EFFECT, THANOS_HAPTIC, FLOATING_DOCK, SOFT_BLUR, LIQUID_GLASS_ENABLED, LIQUID_GLASS_NAV, LIQUID_GLASS_CHAT,
             LIQUID_GLASS_TABS, LIQUID_GLASS_MESSAGES, CUSTOM_AVATAR, CHAT_HEADER_AVATAR, MESSAGES_AVATAR,
             TRUE_BLACK_CALL_SCREEN, MUTE_ALL_IN_MUTED_GROUPS, HIDE_DISCOVERY, HIDE_ONLINE_STATUS,
             HIDE_TYPING, HIDE_READ_RECEIPTS, SHOW_MARK_AS_READ_BUTTON, HIDE_DELIVERY_RECEIPTS,

@@ -29,8 +29,8 @@ val hideZaloNavigationTabsPatch = bytecodePatch(
 
     execute {
         val version261101 = true
-        val tabModel = if (version261101) "Ly5f;" else "Lkj1/v;"
-        val tabEnum = if (version261101) "Lw5f;" else "Lkj1/t;"
+        val tabModel = if (version261101) "Lykf;" else "Lkj1/v;"
+        val tabEnum = if (version261101) "Lwkf;" else "Lkj1/t;"
         val method = (if (version261101) NavigationTabBuilder261101 else NavigationTabBuilder261002)
             .matchAll(1..1).single().method
         val instructions = method.implementation?.instructions?.toList()
@@ -43,7 +43,7 @@ val hideZaloNavigationTabsPatch = bytecodePatch(
             check(matches.size == 1) { "Zalo navigation tabs: expected one $reference, found ${matches.size}" }
             return matches.single()
         }
-        val discoveryLoad = find(Opcode.SGET_BOOLEAN, if (version261101) "Lxp5;->b:Z" else "Lxa1/i;->b:Z")
+        val discoveryLoad = find(Opcode.SGET_BOOLEAN, if (version261101) "Lev5;->b:Z" else "Lxa1/i;->b:Z")
         val discoveryStore = find(Opcode.IPUT_BOOLEAN, "$tabModel->l:Z")
         check(discoveryStore == discoveryLoad + 1 &&
             (instructions[discoveryLoad] as? OneRegisterInstruction)?.registerA == 1 &&
@@ -108,16 +108,16 @@ val hideZaloNavigationTabsPatch = bytecodePatch(
 
 // Experimental target: 26.11.01 is advertised but not fully device-qualified.
 private object NavigationTabBuilder261101 : Fingerprint(
-    definingClass = "Ly5f;",
+    definingClass = "Lykf;",
     name = "p",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = emptyList(),
     filters = listOf(
-        fieldAccess(opcode = Opcode.SGET_BOOLEAN, definingClass = "Lxp5;", name = "b", type = "Z"),
+        fieldAccess(opcode = Opcode.SGET_BOOLEAN, definingClass = "Lev5;", name = "b", type = "Z"),
         string("ENABLE_GROUP_TAB"),
         string("ENABLE_TIMELINE_TAB"),
-        fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = "Lw5f;", name = "DISCOVERY", type = "Lw5f;"),
+        fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = "Lwkf;", name = "DISCOVERY", type = "Lwkf;"),
     ),
 )
 

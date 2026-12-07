@@ -24,12 +24,12 @@ private val zenSettingsGearResource = resourcePatch {
 }
 
 private object PersonalViewFingerprint : Fingerprint(
-    name = "n5", definingClass = TAB_ME, returnType = "Landroid/view/View;",
+    definingClass = TAB_ME, returnType = "Landroid/view/View;",
     parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
 )
 
 private object PersonalRowsFingerprint : Fingerprint(
-    name = "P6",
+    name = "Q6",
     definingClass = TAB_ME,
     parameters = listOf(TAB_ME),
     returnType = "Ljava/util/ArrayList;",
@@ -47,7 +47,7 @@ val hidePersonalPromotionsPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     // [Antigravity 2026-12-06] Ensure ZenUpdateProvider is registered whenever Zen Settings is installed
@@ -66,7 +66,7 @@ val hidePersonalPromotionsPatch = bytecodePatch(
         }
         // Render the editable Personal rows through Zalo's local adapter.
         val dynamicPersonal = mutableClassDefBy(TAB_ME).methods.single {
-            it.name == "i7" && it.parameterTypes.isEmpty() && it.returnType == "Z"
+            it.name == "k7" && it.parameterTypes.isEmpty() && it.returnType == "Z"
         }
         val dynamicBody = checkNotNull(dynamicPersonal.implementation).instructions.toList()
         check(dynamicBody.last().opcode == Opcode.RETURN)
@@ -76,8 +76,8 @@ val hidePersonalPromotionsPatch = bytecodePatch(
         }
         dynamicPersonal.replaceInstruction(enabledReturn, "return v1")
 
-        val personalClick = mutableClassDefBy("Lf0i;").methods.single {
-            it.name == "d0" && it.parameterTypes == listOf("Lqdn;") && it.returnType == "V"
+        val personalClick = mutableClassDefBy("Ltei;").methods.single {
+            it.name == "N" && it.parameterTypes == listOf("Lqvn;") && it.returnType == "V"
         }
         val nativeClick = checkNotNull(personalClick.implementation).instructions.first()
         personalClick.addInstructionsWithLabels(0, """
@@ -105,18 +105,18 @@ val hidePersonalPromotionsPatch = bytecodePatch(
             if-ge v4, v5, :done
             invoke-virtual {v3, v4}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
             move-result-object v5
-            instance-of v6, v5, Lyk7;
+            instance-of v6, v5, Lids;
             if-eqz v6, :native_row
             if-nez v8, :remove
             const/4 v8, 0x1
             goto :advance
 
             :native_row
-            instance-of v6, v5, Lqdn;
+            instance-of v6, v5, Lqvn;
             if-eqz v6, :promotion
-            check-cast v5, Lqdn;
-            iget-object v6, v5, Lqdn;->c:Lk49;
-            sget-object v7, Lk49;->PROMOTE_BA:Lk49;
+            check-cast v5, Lqvn;
+            iget-object v6, v5, Lqvn;->c:Lxc9;
+            sget-object v7, Lxc9;->PROMOTE_BA:Lxc9;
             if-eq v6, v7, :remove
             goto :keep
 

@@ -64,9 +64,25 @@ final class RecordingSaver {
         }
         String base = RecordingLibrary.prefix(peerId) + (outgoing ? "@out@" : "@in@") + fileBase(context, peerName, outgoing, when);
         if (info != null) {
+            // [Antigravity 2026-12-06] Support Opus (.ogg on API 29+) and configurable AAC bitrate with graceful fallback
+            String codec = CodecSupport.effectiveAudioCodec(context);
+            if (RecordingCodecs.OPUS.equals(codec) && android.os.Build.VERSION.SDK_INT >= 29) {
+                try {
+                    String name = base + ".ogg";
+                    saveEncoded(context, wav, info, name, opusPlan(info, CodecSupport.audioKbps(context, RecordingCodecs.OPUS)),
+                        MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG);
+                    RecordingLibrary.rememberCaller(context, peerId, peerName);
+                    //noinspection ResultOfMethodCallIgnored
+                    wav.delete();
+                    return;
+                } catch (Throwable failure) {
+                    ZenLog.w(Patch.CALL_RECORDING, TAG, "opus encode failed, falling back to aac", failure);
+                }
+            }
             try {
                 String name = base + ".m4a";
-                saveEncoded(context, wav, info, name);
+                saveEncoded(context, wav, info, name, aacPlan(info, CodecSupport.audioKbps(context, RecordingCodecs.AAC)),
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 RecordingLibrary.rememberCaller(context, peerId, peerName);
                 //noinspection ResultOfMethodCallIgnored
                 wav.delete();
@@ -196,35 +212,70 @@ final class RecordingSaver {
         }
     }
 
-    private static void saveEncoded(Context context, File wav, Wav info, String name) throws Exception {
+    // [Antigravity 2026-12-06] Configurable AAC/Opus audio encoding plan with optional linear resampling
+    private static final class AudioPlan {
+        String mime;
+        int sampleRate;
+        int channels;
+        int bitRate;
+    }
+
+    private static AudioPlan aacPlan(Wav info, int kbps) {
+        AudioPlan plan = new AudioPlan();
+        plan.mime = MediaFormat.MIMETYPE_AUDIO_AAC;
+        plan.sampleRate = info.sampleRate;
+        plan.channels = info.channels;
+        plan.bitRate = RecordingCodecs.aacBitRate(kbps, info.channels);
+        return plan;
+    }
+
+    private static AudioPlan opusPlan(Wav info, int kbps) {
+        AudioPlan plan = new AudioPlan();
+        plan.mime = MediaFormat.MIMETYPE_AUDIO_OPUS;
+        plan.sampleRate = RecordingCodecs.opusSampleRate(info.sampleRate, kbps);
+        plan.channels = info.channels;
+        plan.bitRate = kbps * 1000;
+        return plan;
+    }
+
+    private static void saveEncoded(Context context, File wav, Wav info, String name, AudioPlan plan, int muxerFormat) throws Exception {
         File temp = temporaryFile(context);
         try {
-            encode(wav, info, new MediaMuxer(temp.getAbsolutePath(),
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4));
+            encode(wav, info, new MediaMuxer(temp.getAbsolutePath(), muxerFormat), plan);
             publish(temp, temp.getParentFile(), name, System.currentTimeMillis());
         } finally {
             java.nio.file.Files.deleteIfExists(temp.toPath());
         }
     }
 
-    private static void encode(File wav, Wav info, MediaMuxer muxer) throws IOException {
-        MediaFormat format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, info.sampleRate, info.channels);
-        format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
-        format.setInteger(MediaFormat.KEY_BIT_RATE, info.channels == 1 ? 64000 : 96000);
+    private static void encode(File wav, Wav info, MediaMuxer muxer, AudioPlan plan) throws IOException {
+        MediaFormat format = MediaFormat.createAudioFormat(plan.mime, plan.sampleRate, plan.channels);
+        if (MediaFormat.MIMETYPE_AUDIO_AAC.equals(plan.mime)) {
+            format.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+        }
+        format.setInteger(MediaFormat.KEY_BIT_RATE, plan.bitRate);
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+        RecordingCodecs.Resampler resampler = plan.sampleRate == info.sampleRate ? null
+            : new RecordingCodecs.Resampler(info.channels, info.sampleRate, plan.sampleRate);
+        ZenLog.i(Patch.CALL_RECORDING, TAG, "encode " + plan.mime + " " + plan.bitRate / 1000 + "kbps "
+            + info.channels + "ch " + info.sampleRate + (resampler != null ? "->" + plan.sampleRate : "") + "Hz");
         MediaCodec codec = null;
         boolean muxerStarted = false;
         boolean codecStarted = false;
         try (RandomAccessFile in = new RandomAccessFile(wav, "r")) {
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+            codec = MediaCodec.createEncoderByType(plan.mime);
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             codec.start();
             codecStarted = true;
             in.seek(info.dataOffset);
             long remaining = info.dataLength;
-            long bytesPerSecond = (long) info.sampleRate * info.channels * 2;
+            int frameBytes = info.channels * 2;
+            long bytesPerSecond = (long) plan.sampleRate * frameBytes;
             long fed = 0;
             byte[] chunk = new byte[8192];
+            byte[] pending = chunk;
+            int pendingAt = 0;
+            int pendingEnd = 0;
             MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
             int track = -1;
             boolean inputDone = false;
@@ -240,17 +291,35 @@ final class RecordingSaver {
                         lastProgress = android.os.SystemClock.elapsedRealtime();
                         ByteBuffer buffer = codec.getInputBuffer(index);
                         buffer.clear();
-                        int want = (int) Math.min(Math.min(chunk.length, buffer.capacity()), remaining);
-                        int read = want > 0 ? in.read(chunk, 0, want) : -1;
-                        if (read <= 0) {
-                            codec.queueInputBuffer(index, 0, 0, fed * 1_000_000L / bytesPerSecond,
-                                MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                            inputDone = true;
-                        } else {
-                            buffer.put(chunk, 0, read);
-                            codec.queueInputBuffer(index, 0, read, fed * 1_000_000L / bytesPerSecond, 0);
-                            fed += read;
-                            remaining -= read;
+                        if (pendingAt >= pendingEnd) {
+                            int want = (int) Math.min(chunk.length, remaining);
+                            int got = want > 0 ? readUpTo(in, chunk, want) : 0;
+                            got -= got % frameBytes;
+                            if (got > 0) {
+                                remaining -= got;
+                                if (resampler != null) {
+                                    pending = resampler.process(chunk, 0, got);
+                                } else {
+                                    pending = chunk;
+                                }
+                                pendingAt = 0;
+                                pendingEnd = resampler != null ? pending.length : got;
+                            } else {
+                                pendingAt = 0;
+                                pendingEnd = 0;
+                                codec.queueInputBuffer(index, 0, 0, fed * 1_000_000L / bytesPerSecond,
+                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inputDone = true;
+                            }
+                        }
+                        if (!inputDone) {
+                            int size = Math.min(pendingEnd - pendingAt, buffer.capacity());
+                            size -= size % frameBytes;
+                            if (size <= 0 && pendingEnd > pendingAt) throw new IOException("encoder input buffer too small");
+                            buffer.put(pending, pendingAt, size);
+                            codec.queueInputBuffer(index, 0, size, fed * 1_000_000L / bytesPerSecond, 0);
+                            pendingAt += size;
+                            fed += size;
                         }
                     }
                 }
@@ -293,5 +362,15 @@ final class RecordingSaver {
             }
             muxer.release();
         }
+    }
+
+    private static int readUpTo(RandomAccessFile in, byte[] into, int want) throws IOException {
+        int got = 0;
+        while (got < want) {
+            int read = in.read(into, got, want - got);
+            if (read <= 0) break;
+            got += read;
+        }
+        return got;
     }
 }

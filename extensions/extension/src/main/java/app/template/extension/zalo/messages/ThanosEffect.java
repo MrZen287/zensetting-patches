@@ -1,21 +1,28 @@
 package app.template.extension.zalo.messages;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.Animation;
 import android.view.animation.LinearInterpolator;
-import android.view.animation.Transformation;
 import app.template.extension.zalo.settings.ZenPrefs;
 
 public final class ThanosEffect {
-    private static final int ROW_LANDING_MS = 260;
+    private static final int ROW_LANDING_MS = 380;
+    private static final float LANDING_TOUCHDOWN_PROGRESS = 0.56f;
     private static final String TAG = "ZenThanos";
+    private static final java.util.Map<View, ValueAnimator> ACTIVE_LANDINGS = new java.util.WeakHashMap<>();
+    private static volatile long activeHapticEndElapsedMs;
     public enum Control {
         FADE("Thời gian mờ", "Fade time", "s", 300, 8000, 100, 1000, 1000),
         SIZE("Kích thước hạt", "Particle size", "dp", 50, 1600, 25, 125, 100),
@@ -62,6 +69,152 @@ public final class ThanosEffect {
     public static boolean isEnabled(Context context) {
         return !ZenPrefs.stockAppearance(context)
             && ZenPrefs.of(context).getBoolean(ZenPrefs.THANOS_EFFECT, true);
+    }
+
+    public static boolean isHapticEnabled(Context context) {
+        return isEnabled(context)
+            && ZenPrefs.of(context).getBoolean(ZenPrefs.THANOS_HAPTIC, true);
+    }
+
+    public static final class WaveformSpec {
+        public final long[] timings;
+        public final int[] amplitudes;
+        public final int totalDurationMs;
+
+        WaveformSpec(long[] timings, int[] amplitudes, int totalDurationMs) {
+            this.timings = timings;
+            this.amplitudes = amplitudes;
+            this.totalDurationMs = totalDurationMs;
+        }
+    }
+
+    /** Builds Option 1 (snap + tapering particle crumble) waveform synchronized with dissolve duration. */
+    public static WaveformSpec buildDissolveWaveform(int durationMs, float durationScale, boolean hasAmplitudeControl) {
+        int clampedDuration = Math.max(220, Math.min(1800,
+            Math.round(durationMs * Math.max(0.25f, Math.min(1.5f, durationScale)))));
+        int snapMs = 28;
+        int airGapMs = 34;
+        int tailBudget = Math.max(120, Math.min(960, Math.round(clampedDuration * 0.62f)));
+        int grains = Math.max(4, Math.min(8, tailBudget / 72));
+        if (hasAmplitudeControl) {
+            long[] timings = new long[2 + grains * 2 - 1];
+            int[] amplitudes = new int[timings.length];
+            timings[0] = snapMs;
+            amplitudes[0] = 195;
+            timings[1] = airGapMs;
+            amplitudes[1] = 0;
+            int total = snapMs + airGapMs;
+            for (int i = 0; i < grains; i++) {
+                float ratio = grains == 1 ? 0f : i / (float) (grains - 1);
+                int onMs = Math.round(42f - 18f * ratio);
+                int amp = Math.max(18, Math.round(140f * (float) Math.pow(1f - ratio * 0.85f, 1.35f)));
+                int idx = 2 + i * 2;
+                timings[idx] = onMs;
+                amplitudes[idx] = amp;
+                total += onMs;
+                if (i + 1 < grains) {
+                    int offMs = Math.round(18f + 12f * ratio);
+                    timings[idx + 1] = offMs;
+                    amplitudes[idx + 1] = 0;
+                    total += offMs;
+                }
+            }
+            return new WaveformSpec(timings, amplitudes, total);
+        }
+        int pulseCount = Math.max(3, Math.min(5, grains));
+        long[] timings = new long[2 + pulseCount * 2];
+        timings[0] = 0L;
+        timings[1] = 26L;
+        timings[2] = 44L;
+        int total = 70;
+        for (int i = 0; i < pulseCount; i++) {
+            int onMs = Math.max(10, 20 - i * 2);
+            int offMs = 42 + i * 12;
+            timings[3 + i * 2] = onMs;
+            total += onMs;
+            if (i + 1 < pulseCount) {
+                timings[4 + i * 2] = offMs;
+                total += offMs;
+            }
+        }
+        return new WaveformSpec(timings, null, total);
+    }
+
+    public static int computeLandingDurationMs(float impact) {
+        float clamped = Math.max(0f, Math.min(1f, impact));
+        return Math.round(16f + 10f * clamped);
+    }
+
+    public static int computeLandingAmplitude(float impact) {
+        float clamped = Math.max(0f, Math.min(1f, impact));
+        return Math.round(72f + 64f * clamped);
+    }
+
+    public static void playDissolveHaptic(Context context, int durationMs, float durationScale) {
+        if (context == null || !isHapticEnabled(context)) return;
+        try {
+            Vibrator vibrator = resolveVibrator(context);
+            if (vibrator == null) return;
+            boolean hasAmp = Build.VERSION.SDK_INT >= 26 && vibrator.hasAmplitudeControl();
+            WaveformSpec spec = buildDissolveWaveform(durationMs, durationScale, hasAmp);
+            activeHapticEndElapsedMs = SystemClock.elapsedRealtime() + spec.totalDurationMs;
+            vibrateWaveform(vibrator, spec);
+        } catch (RuntimeException failure) {
+            Log.w(TAG, "Dissolve haptic skipped", failure);
+        }
+    }
+
+    /** Fires Option 3 soft impact pulse when surviving chat rows settle after deletion. */
+    public static void playLandingHaptic(Context context, float impact) {
+        if (context == null || !isHapticEnabled(context)) return;
+        try {
+            Vibrator vibrator = resolveVibrator(context);
+            if (vibrator == null) return;
+            int ms = computeLandingDurationMs(impact);
+            int amp = computeLandingAmplitude(impact);
+            activeHapticEndElapsedMs = SystemClock.elapsedRealtime() + ms;
+            if (Build.VERSION.SDK_INT >= 26) {
+                int effectAmp = vibrator.hasAmplitudeControl() ? amp : VibrationEffect.DEFAULT_AMPLITUDE;
+                vibrator.vibrate(VibrationEffect.createOneShot(ms, effectAmp));
+            } else {
+                vibrator.vibrate(ms);
+            }
+        } catch (RuntimeException failure) {
+            Log.w(TAG, "Landing haptic skipped", failure);
+        }
+    }
+
+    public static void cancelActiveHaptic(Context context) {
+        if (context == null || SystemClock.elapsedRealtime() >= activeHapticEndElapsedMs) return;
+        try {
+            Vibrator vibrator = resolveVibrator(context);
+            if (vibrator != null) vibrator.cancel();
+            activeHapticEndElapsedMs = 0L;
+        } catch (RuntimeException ignored) { }
+    }
+
+    private static Vibrator resolveVibrator(Context context) {
+        Vibrator vibrator = null;
+        if (Build.VERSION.SDK_INT >= 31) {
+            Object mgr = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+            if (mgr instanceof VibratorManager manager) vibrator = manager.getDefaultVibrator();
+        } else {
+            Object svc = context.getSystemService(Context.VIBRATOR_SERVICE);
+            if (svc instanceof Vibrator v) vibrator = v;
+        }
+        return vibrator != null && vibrator.hasVibrator() ? vibrator : null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void vibrateWaveform(Vibrator vibrator, WaveformSpec spec) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            VibrationEffect effect = spec.amplitudes != null
+                ? VibrationEffect.createWaveform(spec.timings, spec.amplitudes, -1)
+                : VibrationEffect.createWaveform(spec.timings, -1);
+            vibrator.vibrate(effect);
+        } else {
+            vibrator.vibrate(spec.timings, -1);
+        }
     }
 
     public static void animateBackSurface(View page) {
@@ -120,14 +273,18 @@ public final class ThanosEffect {
         };
         overlayHost.addOnAttachStateChangeListener(detach);
         animation.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean canceled;
+            @Override public void onAnimationCancel(android.animation.Animator ended) { canceled = true; }
             @Override public void onAnimationEnd(android.animation.Animator ended) {
                 overlayHost.removeOnAttachStateChangeListener(detach);
                 overlayHost.getOverlay().remove(particles);
                 particles.recycle();
+                if (canceled) cancelActiveHaptic(page.getContext());
                 completion.run();
             }
         });
         animation.start();
+        playDissolveHaptic(page.getContext(), particles.durationMs, durationScale);
         return true;
     }
 
@@ -136,7 +293,7 @@ public final class ThanosEffect {
         try {
             Object presenter = dialog.getClass().getField("A1").get(dialog);
             if (presenter == null) return false;
-            Class<?> message = Class.forName("vv3", false, dialog.getClass().getClassLoader());
+            Class<?> message = Class.forName("h04", false, dialog.getClass().getClassLoader());
             boolean multiple = selected instanceof java.util.List;
             Object pendingSelection = selected;
             if (multiple) {
@@ -167,7 +324,7 @@ public final class ThanosEffect {
         if (presenter == null || selected == null || !android.animation.ValueAnimator.areAnimatorsEnabled()) return;
         try {
             ClassLoader loader = presenter.getClass().getClassLoader();
-            Class<?> messageType = Class.forName("vv3", false, loader);
+            Class<?> messageType = Class.forName("h04", false, loader);
             java.lang.reflect.Field idField = messageType.getField("b");
             java.util.Collection<?> messages = selected instanceof java.util.Collection
                 ? (java.util.Collection<?>) selected : java.util.Collections.singleton(selected);
@@ -188,7 +345,7 @@ public final class ThanosEffect {
             ViewGroup list = (ViewGroup) listView;
             java.lang.reflect.Method suppressLayout = list.getClass().getMethod("suppressLayout", boolean.class);
             if (Boolean.TRUE.equals(list.getClass().getMethod("isLayoutSuppressed").invoke(list))) return;
-            java.lang.reflect.Method getMessage = Class.forName("if4", false, loader).getMethod("getMessage");
+            java.lang.reflect.Method getMessage = Class.forName("zj4", false, loader).getMethod("getMessage");
             java.util.Map<View, ChatDissolve> effects = new java.util.LinkedHashMap<>();
             for (int i = 0; i < list.getChildCount(); i++) {
                 View row = list.getChildAt(i);
@@ -309,6 +466,7 @@ public final class ThanosEffect {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
                 try {
                     if (!canceled && !originalAlphas.isEmpty() && list.isAttachedToWindow()) startLanding.run();
+                    if (canceled) cancelActiveHaptic(root.getContext());
                 } finally {
                     finish.run();
                 }
@@ -323,6 +481,7 @@ public final class ThanosEffect {
                 root.getOverlay().add(effect);
             });
             motion.start();
+            playDissolveHaptic(root.getContext(), effects.values().iterator().next().durationMs, 1f);
         } catch (RuntimeException failure) {
             finish.run();
             throw failure;
@@ -344,45 +503,99 @@ public final class ThanosEffect {
                 if (observer.isAlive()) observer.removeOnPreDrawListener(this);
                 else if (list.getViewTreeObserver().isAlive()) list.getViewTreeObserver().removeOnPreDrawListener(this);
                 if (!list.isAttachedToWindow() || !list.isShown()) return true;
+                java.util.List<RowDrop> drops = new java.util.ArrayList<>();
+                float density = list.getResources().getDisplayMetrics().density;
+                float maxImpact = 0f;
                 for (int index = 0; index < list.getChildCount(); index++) {
                     View row = list.getChildAt(index);
                     Integer previousTop = previousTops.get(rowMessageId(row, getMessage, idField));
                     if (previousTop == null || row.getTop() <= previousTop) continue;
-                    animateRowLanding(row, row.getTop() - previousTop);
+                    int distance = row.getTop() - previousTop;
+                    drops.add(new RowDrop(row, distance));
+                    maxImpact = Math.max(maxImpact, Math.min(1f, distance / (24f * density)));
+                }
+                if (drops.isEmpty()) return true;
+                // Cascade bottom-up so lower messages settle first and upper bubbles never clip into them.
+                drops.sort((a, b) -> Integer.compare(b.row.getTop(), a.row.getTop()));
+                boolean[] hapticFired = {false};
+                float batchImpact = maxImpact;
+                Runnable onTouchdown = () -> {
+                    if (!hapticFired[0]) {
+                        hapticFired[0] = true;
+                        playLandingHaptic(list.getContext(), batchImpact);
+                    }
+                };
+                for (int rank = 0; rank < drops.size(); rank++) {
+                    RowDrop drop = drops.get(rank);
+                    long staggerMs = Math.min(48L, rank * 12L);
+                    animateRowLanding(drop.row, drop.distance, staggerMs, onTouchdown);
                 }
                 return true;
             }
         });
     }
 
-    private static void animateRowLanding(View row, int distance) {
-        float impact = Math.min(1f, distance / (24f * row.getResources().getDisplayMetrics().density));
-        float pivotX = row.getWidth() / 2f;
-        float pivotY = row.getHeight();
-        final float touchdown = .52f;
-        final float compressionEnd = .72f;
-        Animation landing = new Animation() {
-            @Override protected void applyTransformation(float progress, Transformation transformation) {
-                if (progress < touchdown) {
-                    float fall = progress / touchdown;
-                    transformation.getMatrix().setTranslate(0f, -distance * (1f - fall * fall));
-                    return;
-                }
-                float compression;
-                if (progress < compressionEnd) {
-                    float contact = (progress - touchdown) / (compressionEnd - touchdown);
-                    compression = 1f - (1f - contact) * (1f - contact);
-                } else {
-                    float remaining = (1f - progress) / (1f - compressionEnd);
-                    compression = remaining * remaining;
-                }
-                transformation.getMatrix().setScale(1f + .025f * impact * compression,
-                    1f - .08f * impact * compression, pivotX, pivotY);
-            }
-        };
+    private static final class RowDrop {
+        final View row;
+        final int distance;
+        RowDrop(View row, int distance) {
+            this.row = row;
+            this.distance = distance;
+        }
+    }
+
+    /** Computes vertical translation offset during row drop and cushioned settle without squash/stretch. */
+    public static float computeLandingOffset(float progress, float distancePx, float density) {
+        if (progress <= 0f) return -distancePx;
+        if (progress >= 1f) return 0f;
+        if (progress < LANDING_TOUCHDOWN_PROGRESS) {
+            float t = progress / LANDING_TOUCHDOWN_PROGRESS;
+            float drop = t * t * (1.7f - 0.7f * t);
+            return -distancePx * (1f - drop);
+        }
+        float u = (progress - LANDING_TOUCHDOWN_PROGRESS) / (1f - LANDING_TOUCHDOWN_PROGRESS);
+        float cushion = Math.min(4.5f * density, Math.max(1.5f * density, distancePx * 0.045f));
+        float wave = (float) Math.sin(Math.PI * u) * (1f - u) * (1f - u);
+        return cushion * wave;
+    }
+
+    private static void cancelRowLanding(View row) {
+        ValueAnimator existing = ACTIVE_LANDINGS.remove(row);
+        if (existing != null) existing.cancel();
+    }
+
+    private static void animateRowLanding(View row, int distance, long startDelayMs, Runnable onTouchdown) {
+        cancelRowLanding(row);
+        row.clearAnimation();
+        float density = row.getResources().getDisplayMetrics().density;
+        row.setTranslationY(-distance);
+        ValueAnimator landing = ValueAnimator.ofFloat(0f, 1f);
         landing.setDuration(ROW_LANDING_MS);
+        landing.setStartDelay(startDelayMs);
         landing.setInterpolator(new LinearInterpolator());
-        row.startAnimation(landing);
+        boolean[] reachedTouchdown = {false};
+        landing.addUpdateListener(animation -> {
+            float progress = (Float) animation.getAnimatedValue();
+            if (!reachedTouchdown[0] && progress >= LANDING_TOUCHDOWN_PROGRESS) {
+                reachedTouchdown[0] = true;
+                if (onTouchdown != null) onTouchdown.run();
+            }
+            row.setTranslationY(computeLandingOffset(progress, distance, density));
+        });
+        View.OnAttachStateChangeListener detach = new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) { landing.cancel(); }
+        };
+        row.addOnAttachStateChangeListener(detach);
+        landing.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                row.removeOnAttachStateChangeListener(detach);
+                if (ACTIVE_LANDINGS.get(row) == landing) ACTIVE_LANDINGS.remove(row);
+                row.setTranslationY(0f);
+            }
+        });
+        ACTIVE_LANDINGS.put(row, landing);
+        landing.start();
     }
 
     private static Object rowMessageId(View row, java.lang.reflect.Method getMessage,

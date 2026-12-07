@@ -29,8 +29,8 @@ public final class PostVideoSave {
     private static final String TAG = "PostVideoSave";
     static final int ITEM_ID = 9001; // 0x2329, video row, unused by the sheet (native ids go up to 0x2c)
     static final int PHOTO_ITEM_ID = 9002; // 0x232a, photo row
-    private static final String ROW = "nc2";
-    private static final String ROW_FACTORY = "mc2";
+    private static final String ROW = "vf2";
+    private static final String ROW_FACTORY = "uf2";
 
     /** What a row saves, captured at build time so the click needs no model lookup. */
     private static final class Entry {

@@ -32,10 +32,10 @@ public final class ZaloVideoSave {
 
     private static final String TAG = "ZaloVideoSave";
     private static final int ITEM_TYPE = 9001;
-    private static final int ICON_DOWNLOAD = 0x7f080c21; // vkk.ic_bottom_sheet_menu_download (26.11.01)
+    private static final int ICON_DOWNLOAD = 0x7f080dfb; // p0l.ic_bottom_sheet_menu_download (26.12.01)
     private static final String CONTENT = "com.zing.zalo.shortvideo.domain.entity.content.Content";
     private static final String VIDEO = "com.zing.zalo.shortvideo.domain.entity.content.Video";
-    private static final String ITEM = "ok7"; // obfuscated action-sheet row model, pinned (checked by the patch)
+    private static final String ITEM = "yr7"; // obfuscated action-sheet row model, pinned (checked by the patch)
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     /** z6() hook: appends the Save row when the current video has an mp4 or HLS link. */

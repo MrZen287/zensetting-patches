@@ -16,27 +16,27 @@ private const val FOLDERS = "Lapp/template/extension/zalo/navigation/Conversatio
 
 private object FoldersTabSetup : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/maintab/msg/MessagesView;",
-    name = "v7",
+    name = "x7",
     parameters = emptyList(),
     returnType = "V",
 )
 
 private object FoldersMenuSetup : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/chat/contextmenu/ConversationContextMenuView;",
-    name = "W6",
-    parameters = listOf("Lpup;"),
+    name = "X6",
+    parameters = listOf("Lxeq;"),
     returnType = "Lcom/zing/zalo/zdesign/component/popover/PopoverView;",
 )
 
 private object FoldersMenuClick : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/chat/contextmenu/ConversationContextMenuView;",
-    name = "X6",
+    name = "Y6",
     parameters = emptyList(),
     returnType = "V",
 )
 
 private object FoldersAdapterUpdate : Fingerprint(
-    definingClass = "Lgug;", name = "W", parameters = listOf("Ljava/util/List;"), returnType = "V",
+    definingClass = "Ls9h;", name = "W", parameters = listOf("Ljava/util/List;"), returnType = "V",
 )
 
 @Suppress("unused")
@@ -46,7 +46,7 @@ val conversationFoldersPatch = bytecodePatch(
     default = true,
 ) {
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
-        targets = listOf(AppTarget(version = "26.11.01"))))
+        targets = listOf(AppTarget(version = "26.12.01"))))
     extendWith("extensions/extension.mpe")
 
     execute {
@@ -73,13 +73,13 @@ val conversationFoldersPatch = bytecodePatch(
             move-result-object p1
         """.trimIndent())
         val row = mutableClassDefBy("Lcom/zing/zalo/ui/moduleview/message/NormalMsgModuleView;")
-            .methods.single { it.name == "R" && it.parameterTypes == listOf("Lpup;", "Z") }
-        val previewSetter = mutableClassDefBy("Lv1q;").methods.single {
+            .methods.single { it.name == "R" && it.parameterTypes == listOf("Lxeq;", "Z") }
+        val previewSetter = mutableClassDefBy("Ldmq;").methods.single {
             it.name == "G0" && it.parameterTypes == listOf("Ljava/lang/CharSequence;") && it.returnType == "V"
         }
         val previewWrite = previewSetter.implementation!!.instructions.withIndex().single { (_, instruction) ->
             instruction.opcode == Opcode.IPUT_OBJECT &&
-                (instruction as? ReferenceInstruction)?.reference.toString() == "Lp1q;->d:Ljava/lang/CharSequence;"
+                (instruction as? ReferenceInstruction)?.reference.toString() == "Lxlq;->d:Ljava/lang/CharSequence;"
         }
         val preview = (previewWrite.value as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction).registerA
         previewSetter.addInstructions(previewWrite.index, """
@@ -102,24 +102,24 @@ val conversationFoldersPatch = bytecodePatch(
         moduleMeasure.addInstruction(0,
             "invoke-static/range {p0 .. p0}, Lapp/template/extension/zalo/messages/FoldMessages;->beforeConversationRowMeasure(Landroid/view/View;)V")
         row.addInstruction(0, "invoke-static/range {p0 .. p1}, $FOLDERS->bindFolderColor(Landroid/view/View;Ljava/lang/Object;)V")
-        val unread = mutableClassDefBy("La71;").methods.single {
+        val unread = mutableClassDefBy("Lea1;").methods.single {
             it.name == "y0" && it.parameterTypes.isEmpty()
         }
         val unreadCode = unread.implementation!!.instructions
         val shape = unreadCode.withIndex().single { (_, instruction) ->
             (instruction as? ReferenceInstruction)?.reference.toString() ==
-                "Lfog;->X(Landroid/graphics/drawable/Drawable;)V"
+                "Lt3h;->X(Landroid/graphics/drawable/Drawable;)V"
         }
         val state = unreadCode.single {
-            (it as? ReferenceInstruction)?.reference.toString() == "La71;->I1:Lv61;"
+            (it as? ReferenceInstruction)?.reference.toString() == "Lea1;->I1:Lz91;"
         } as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
         val drawable = (shape.value as FiveRegisterInstruction).registerD
         unread.addInstructions(shape.index, """
             invoke-static {v${state.registerA}, v$drawable}, $FOLDERS->styleUnreadBadge(Ljava/lang/Object;Landroid/graphics/drawable/Drawable;)Landroid/graphics/drawable/Drawable;
             move-result-object v$drawable
         """.trimIndent())
-        val unreadBind = mutableClassDefBy("La71;").methods.single {
-            it.name == "z0" && it.parameterTypes == listOf("Lr61;")
+        val unreadBind = mutableClassDefBy("Lea1;").methods.single {
+            it.name == "z0" && it.parameterTypes == listOf("Lv91;")
         }
         val unreadReturn = unreadBind.implementation!!.instructions.withIndex().single { (_, instruction) ->
             instruction.opcode == Opcode.RETURN_VOID
@@ -135,7 +135,7 @@ val conversationFoldersPatch = bytecodePatch(
         tabs.addInstruction(listener + 1, "invoke-static/range {p0 .. p0}, $FOLDERS->attachTabs(Ljava/lang/Object;)V")
 
         val nativeMove = mutableClassDefBy("Lcom/zing/zalo/ui/maintab/msg/TabMsgContextMenuView;")
-            .methods.single { it.name == "e7" && it.parameterTypes == listOf("Ljava/util/ArrayList;") }
+            .methods.single { it.name == "f7" && it.parameterTypes == listOf("Ljava/util/ArrayList;") }
         nativeMove.addInstructionsWithLabels(0, """
             invoke-static {}, $FOLDERS->hideNativeMoveAction()Z
             move-result v0
@@ -148,7 +148,7 @@ val conversationFoldersPatch = bytecodePatch(
         val instructions = checkNotNull(menu.implementation).instructions.toList()
         val listResult = instructions.indices.single {
             (instructions[it] as? ReferenceInstruction)?.reference?.toString()?.endsWith(
-                "->Y6(Lpup;)Ljava/util/List;") == true
+                "->Z6(Lxeq;)Ljava/util/List;") == true
         } + 1
         val items = (instructions[listResult] as OneRegisterInstruction).registerA
         menu.addInstructionsWithLabels(listResult + 1, """

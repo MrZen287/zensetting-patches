@@ -59,10 +59,10 @@ val removeZaloMediaBackupAgeLimitPatch = bytecodePatch(
                 val (index, register) = locateAgeResult(method)
                 val instructions = method.implementation!!.instructions.toList()
                 val getter = (instructions.getOrNull(index - 1) as? ReferenceInstruction)?.reference?.toString()
-                check(register == 0 && getter == "Lcfj;->t(ILjava/lang/String;Z)I" &&
+                check(register == 0 && getter == "Lavj;->r(ILjava/lang/String;Z)I" &&
                     instructions.getOrNull(index + 1)?.opcode == Opcode.IF_LEZ &&
                     (instructions[index + 1] as? OneRegisterInstruction)?.registerA == register
-                ) { "Zalo media age limit: unexpected 26.11.01 getter or result consumer" }
+                ) { "Zalo media age limit: unexpected 26.12.01 getter or result consumer" }
                 method to index
             }
             targets.forEach { (method, index) -> method.replaceInstruction(index, "const/4 v0, 0x0") }

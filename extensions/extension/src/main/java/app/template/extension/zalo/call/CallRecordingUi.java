@@ -81,6 +81,100 @@ public final class CallRecordingUi {
         });
         if (logo.isAttachedToWindow()) logo.post(tick);
     }
+
+    // [Antigravity 2026-12-06] Group call record button attached next to GroupCallActivity minimize chevron
+    private static final String GROUP_BUTTON_TAG = "zen-group-call-record-btn";
+
+    public static void attachGroup(View chevron) {
+        if (chevron == null || !(chevron.getParent() instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup parent = (android.view.ViewGroup) chevron.getParent();
+        if (parent.findViewWithTag(GROUP_BUTTON_TAG) != null) return;
+        android.content.Context context = chevron.getContext();
+        CallScreen.onAttach(app.template.extension.zalo.shared.ZaloEnv.activityOf(context));
+
+        float density = context.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout button = new android.widget.LinearLayout(context);
+        button.setTag(GROUP_BUTTON_TAG);
+        button.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        button.setGravity(android.view.Gravity.CENTER);
+        int padH = Math.round(10 * density);
+        int padV = Math.round(6 * density);
+        button.setPadding(padH, padV, padH, padV);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(18 * density);
+        bg.setColor(0x66000000);
+        button.setBackground(bg);
+
+        View dot = new View(context);
+        GradientDrawable dotBg = new GradientDrawable();
+        dotBg.setShape(GradientDrawable.OVAL);
+        dotBg.setColor(0xFFFFFFFF);
+        dot.setBackground(dotBg);
+        int dotSize = Math.round(10 * density);
+        button.addView(dot, new android.widget.LinearLayout.LayoutParams(dotSize, dotSize));
+
+        android.widget.TextView label = new android.widget.TextView(context);
+        label.setTextColor(0xFFFFFFFF);
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        label.setText("REC");
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = Math.round(6 * density);
+        button.addView(label, lp);
+
+        button.setOnClickListener(v -> GroupCallRecorder.toggle(v.getContext()));
+
+        android.view.ViewGroup.LayoutParams chevronLp = chevron.getLayoutParams();
+        android.view.ViewGroup.MarginLayoutParams params;
+        if (chevronLp instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams src = (FrameLayout.LayoutParams) chevronLp;
+            FrameLayout.LayoutParams dst = new FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.START);
+            dst.topMargin = src.topMargin + Math.round(6 * density);
+            dst.leftMargin = src.leftMargin + Math.round(52 * density);
+            params = dst;
+        } else {
+            android.widget.RelativeLayout.LayoutParams dst = new android.widget.RelativeLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            dst.topMargin = Math.round(44 * density);
+            dst.leftMargin = Math.round(56 * density);
+            params = dst;
+        }
+        parent.addView(button, params);
+
+        Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (!button.isAttachedToWindow()) return;
+                boolean visible = GroupCallRecorder.isButtonVisible(context);
+                button.setVisibility(visible ? View.VISIBLE : View.GONE);
+                if (visible) {
+                    boolean active = GroupCallRecorder.isRecording();
+                    if (active) {
+                        long sec = GroupCallRecorder.elapsedMs() / 1000L;
+                        label.setText(String.format(java.util.Locale.US, "%02d:%02d", sec / 60, sec % 60));
+                        dotBg.setColor(0xFFFF3548);
+                        bg.setColor(0xAA2B0A10);
+                        dot.setAlpha((sec % 2 == 0) ? 1f : 0.45f);
+                        button.setContentDescription("Dừng ghi âm cuộc gọi nhóm");
+                    } else {
+                        label.setText("REC");
+                        dotBg.setColor(0xFFFFFFFF);
+                        bg.setColor(0x66000000);
+                        dot.setAlpha(1f);
+                        button.setContentDescription("Bắt đầu ghi âm cuộc gọi nhóm");
+                    }
+                }
+                button.postDelayed(this, GroupCallRecorder.isRecording() ? 500 : 400);
+            }
+        };
+        button.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { v.post(tick); }
+            @Override public void onViewDetachedFromWindow(View v) { v.removeCallbacks(tick); }
+        });
+        if (button.isAttachedToWindow()) button.post(tick);
+    }
     private static final class ManualButton extends View {
         private final View logo;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

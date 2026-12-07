@@ -104,4 +104,36 @@ public final class ZenSettings {
     public static void attachBugLog(View root, View anchor) {
         ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_BUG_LOG);
     }
+
+    public static void attachNotificationCooldown(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_NOTIFICATION_COOLDOWN);
+    }
+
+    public static void attachQuickRename(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_QUICK_RENAME);
+    }
+
+    public static void attachGroupNicknames(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_GROUP_NICKNAMES);
+    }
+
+    public static void attachHighQualityVoice(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_HIGH_QUALITY_VOICE);
+    }
+
+    public static void attachExpandMultiSelect(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_EXPAND_MULTI_SELECT);
+    }
+
+    public static void attachCleanClutter(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_CLEAN_CLUTTER);
+    }
+
+    public static void attachBlockBackgroundTrackers(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_BLOCK_TRACKERS);
+    }
+
+    public static void attachBlockZaloTrackingEndpoints(View root, View anchor) {
+        ZenSettingsPage.attach(root, anchor, ZenSettingsPage.FEATURE_BLOCK_TRACKING_ENDPOINTS);
+    }
 }

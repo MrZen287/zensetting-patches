@@ -69,6 +69,12 @@ public final class ChatWallpaper extends Drawable {
         }
     }
 
+    public static void installWithFallback(View view, int fallbackColor) {
+        if (view == null) return;
+        view.setBackgroundColor(fallbackColor);
+        install(view);
+    }
+
     private static final int INSTALLED_TAG = 0x7e0f0334;
 
     private static void install(View list) {

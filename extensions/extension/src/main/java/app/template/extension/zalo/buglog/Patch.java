@@ -42,13 +42,24 @@ public enum Patch {
     KEEP_RECALLED_MESSAGES("keep-recalled-messages", "chat.RecalledMessages"),
     LIQUID_GLASS_NAVIGATION_BAR("liquid-glass-navigation-bar", "navigation.LiquidGlassNav", "navigation.liquidglass."),
     MARK_AS_READ_FROM_NOTIFICATIONS("mark-as-read-from-notifications", "chat.NotificationMarkAsRead"),
+    // [Antigravity 2026-12-06] Message input lines patch
+    MESSAGE_INPUT_LINES("message-input-lines", "chat.MessageInputLines"),
     NATIVE_SIGNATURE_FIX("native-signature-fix"),
     OPEN_LINKS_IN_EXTERNAL_BROWSER("open-links-in-external-browser", "chat.ExternalLinks"),
     RICH_TEXT_FORMATTING("rich-text-formatting", "chat.richtext.", "chat.ChatOptions#isRichTextEnabled"),
     SAVE_MEDIA("save-media", "media."),
     SEND_PHOTOS_IN_ORIGINAL_QUALITY("send-photos-in-original-quality"),
     UNLIMITED_QUICK_MESSAGES("unlimited-quick-messages", "quickmessage."),
-    VIEW_ONLINE_STATUS_PRIVATELY("view-online-status-privately", "chat.OnlineStatus");
+    VIEW_ONLINE_STATUS_PRIVATELY("view-online-status-privately", "chat.OnlineStatus"),
+    // [Antigravity 2026-12-06] Ported from kazexor-patches
+    QUICK_RENAME_IN_CHAT_HEADER("quick-rename-in-chat-header", "chat.ChatQuickRename"),
+    ENABLE_GROUP_NICKNAMES("enable-group-nicknames", "extras.ZenExtras#isGroupNicknamesEnabled"),
+    HIGH_QUALITY_VOICE_MESSAGES("high-quality-voice-messages", "extras.ZenExtras#overrideVoice"),
+    EXPAND_MULTI_SELECT_LIMIT("expand-multi-select-limit", "extras.ZenExtras#expand"),
+    CLEAN_ZALO_CLUTTER("clean-zalo-clutter", "extras."),
+    BLOCK_BACKGROUND_TRACKERS("block-background-trackers", "extras.ZenExtras#filterBackgroundTrackerFlag"),
+    BLOCK_ZALO_TRACKING_ENDPOINTS("block-zalo-tracking-endpoints", "extras.ZenExtras#shouldBlockZaloService", "extras.ZenExtras#filterZaloApiUrl", "extras.ZenExtras#isZaloTrackingEndpointsBlocked"),
+    NOTIFICATION_COOLDOWN("notification-cooldown", "messages.NotificationCooldown");
 
     static final String EXTENSION_PACKAGE = "app.template.extension.zalo.";
 

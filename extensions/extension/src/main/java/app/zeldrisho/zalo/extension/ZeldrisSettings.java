@@ -148,7 +148,7 @@ public final class ZeldrisSettings {
     try {
       Class<?> itemClass = Class.forName("com.zing.zalo.ui.settings.widget.ListItemSetting");
       View entry = (View) itemClass.getConstructor(Context.class).newInstance(context);
-      itemClass.getMethod("setTitle", CharSequence.class).invoke(entry, "Zeldris Patches");
+      itemClass.getMethod("setTitle", CharSequence.class).invoke(entry, "Zen Patches");
       itemClass.getMethod("setShowChevronRight", boolean.class).invoke(entry, true);
       itemClass.getMethod("x", boolean.class).invoke(entry, false);
       addLeadingIcon(entry);
@@ -188,7 +188,7 @@ public final class ZeldrisSettings {
       int icon = context == null ? 0 : context.getResources()
           .getIdentifier("zds_ic_setting_line_24", "drawable", context.getPackageName());
       Object item = itemClass.getConstructor(idClass, int.class, String.class, int.class, int.class)
-          .newInstance(id, icon, "Zeldris Patches", 5, 0);
+          .newInstance(id, icon, "Zen Patches", 5, 0);
       itemClass.getField("p").set(item, TRACKING_MARKER);
       int insertion = profileIndex + 1;
       Class<?> separatorClass = findClass(SEPARATOR_CLASSES);

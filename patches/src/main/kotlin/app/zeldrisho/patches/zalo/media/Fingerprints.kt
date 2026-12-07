@@ -7,14 +7,14 @@ import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.AccessFlags
 
-// Experimental target: 26.11.01 is advertised but not fully device-qualified.
+// Experimental target: 26.12.01
 internal object MediaExpiryStatus261101 : Fingerprint(
-    definingClass = "Lm34;", name = "m",
+    definingClass = "La84;", name = "m",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
-    returnType = "Lrx3;", parameters = listOf("Lvv3;", "Lhzj;"),
+    returnType = "Ld24;", parameters = listOf("Lh04;", "Lzek;"),
     filters = listOf(
-        fieldAccess(definingClass = "Lrx3;", name = "BIG_FILE_EXPIRED", type = "Lrx3;"),
-        fieldAccess(definingClass = "Lrx3;", name = "BIG_FILE_NOT_EXPIRED", type = "Lrx3;"),
+        fieldAccess(definingClass = "Ld24;", name = "BIG_FILE_EXPIRED", type = "Ld24;"),
+        fieldAccess(definingClass = "Ld24;", name = "BIG_FILE_NOT_EXPIRED", type = "Ld24;"),
     ),
 )
 
@@ -61,25 +61,25 @@ internal object MediaRestoreAgeCutoff : Fingerprint(
     filters = listOf(string("BACKUP_MEDIA_LIMIT_TIME_DAY")),
 )
 
-/** Experimental 26.11.01 media age readers; this version is not fully device-qualified. */
+/** 26.12.01 media age readers. */
 internal object MediaBackupAgeFilter261101 : Fingerprint(
-    definingClass = "Leud;", name = "k",
+    definingClass = "Lb6e;", name = "k",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V", parameters = listOf("Ljava/util/ArrayList;"),
     filters = listOf(string("BACKUP_MEDIA_LIMIT_TIME_DAY")),
 )
 
 internal object MediaRestoreAgeCutoff261101 : Fingerprint(
-    definingClass = "Lwsw;", name = "p",
+    definingClass = "Lhix;", name = "p",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "J", parameters = emptyList(),
     filters = listOf(string("BACKUP_MEDIA_LIMIT_TIME_DAY")),
 )
 
 internal object MediaRestoreListAgeFilter261101 : Fingerprint(
-    definingClass = "Lwsw;", name = "B",
+    definingClass = "Lhix;", name = "B",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    returnType = "V", parameters = listOf("Lppp;"),
+    returnType = "V", parameters = listOf("Lp9q;"),
     filters = listOf(string("BACKUP_MEDIA_LIMIT_TIME_DAY")),
 )
 
@@ -245,55 +245,55 @@ internal object SelectedPhotoOriginalFlag : Fingerprint(
     ),
 )
 
-// Experimental target: 26.11.01 is advertised but not fully device-qualified.
+// 26.12.01
 internal object SelectedMediaQuality261101 : Fingerprint(
-    definingClass = "Lgkf;", name = "c", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    definingClass = "Lgzf;", name = "c", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "I", parameters = emptyList(), filters = listOf(string("LAST_SELECTION_MEDIA_QUALITY_")),
 )
 internal object QualityPickerArguments261101 : Fingerprint(
-    definingClass = "Lpe2;", name = "a", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    definingClass = "Lyh2;", name = "a", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
     returnType = "V", parameters = listOf("I", "Landroid/os/Bundle;", "Ljava/lang/String;", "Ljava/lang/String;"),
     filters = listOf(string("EXTRA_CURRENT_QUALITY")),
 )
 internal object PickerQualityInitialization261101 : Fingerprint(
-    definingClass = "Lcom/zing/zalo/ui/picker/mediapicker/MediaPickerView;", name = "v7",
+    definingClass = "Lcom/zing/zalo/ui/picker/mediapicker/MediaPickerView;", name = "x7",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL), returnType = "V", parameters = listOf("Z"),
-    filters = listOf(fieldAccess(definingClass = "Lamf;", name = "HD", type = "Lamf;")),
+    filters = listOf(fieldAccess(definingClass = "La1g;", name = "HD", type = "La1g;")),
 )
 internal object PhotoQualityChipUpdate261101 : Fingerprint(
-    definingClass = "Lcom/zing/zalo/ui/picker/mediapicker/MediaPickerView;", name = "P6",
+    definingClass = "Lcom/zing/zalo/ui/picker/mediapicker/MediaPickerView;", name = "Q6",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL), returnType = "V",
     parameters = listOf("Lcom/zing/zalo/ui/picker/mediapicker/MediaPickerView;", "I"),
-    filters = listOf(methodCall(definingClass = "Lzlf;", name = "a", returnType = "Ljava/lang/String;")),
+    filters = listOf(methodCall(definingClass = "Lz0g;", name = "a", returnType = "Ljava/lang/String;")),
 )
 internal object LandingPageQualityChipUpdate261101 : Fingerprint(
-    definingClass = "Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;", name = "S6",
+    definingClass = "Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;", name = "T6",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL), returnType = "V", parameters = listOf("I"),
     filters = listOf(fieldAccess(definingClass = "Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;", name = "J2", type = "I"),
-        methodCall(definingClass = "Lzlf;", name = "a", returnType = "Ljava/lang/String;")),
+        methodCall(definingClass = "Lz0g;", name = "a", returnType = "Ljava/lang/String;")),
 )
 internal object LandingPageQualityChipInitialization261101 : Fingerprint(
-    definingClass = "Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;", name = "n5",
+    definingClass = "Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;", name = "o5",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL), returnType = "Landroid/view/View;",
     parameters = listOf("Landroid/view/LayoutInflater;", "Landroid/view/ViewGroup;", "Landroid/os/Bundle;"),
     filters = listOf(fieldAccess(definingClass = "Lcom/zing/zalo/ui/picker/landingpage/LandingPageView;", name = "J2", type = "I"),
-        methodCall(definingClass = "Lzlf;", name = "a", returnType = "Ljava/lang/String;")),
+        methodCall(definingClass = "Lz0g;", name = "a", returnType = "Ljava/lang/String;")),
 )
 internal object ChatInputBarQualityChipUpdate261101 : Fingerprint(
     definingClass = "Lcom/zing/zalo/ui/chat/widget/inputbar/ChatInputBar;", name = "s",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL), returnType = "V", parameters = listOf("I"),
     filters = listOf(fieldAccess(opcode = Opcode.IGET, definingClass = "Lcom/zing/zalo/ui/chat/widget/inputbar/ChatInputBar;", name = "t1", type = "I"),
-        methodCall(definingClass = "Lzlf;", name = "a", returnType = "Ljava/lang/String;")),
+        methodCall(definingClass = "Lz0g;", name = "a", returnType = "Ljava/lang/String;")),
 )
 internal object OriginalMediaQualityEnabled261101 : Fingerprint(
-    definingClass = "Lgkf;", name = "b", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
+    definingClass = "Lgzf;", name = "b", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
 )
 internal object OriginalMediaQualityEntitled261101 : Fingerprint(
-    definingClass = "Lgkf;", name = "f", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
+    definingClass = "Lgzf;", name = "f", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
 )
 internal object OriginalMediaQualityAvailable261101 : Fingerprint(
-    definingClass = "Lgkf;", name = "e", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
-    filters = listOf(methodCall(definingClass = "Lgkf;", name = "b", returnType = "Z"), methodCall(definingClass = "Lgkf;", name = "f", returnType = "Z")),
+    definingClass = "Lgzf;", name = "e", accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC), returnType = "Z", parameters = emptyList(),
+    filters = listOf(methodCall(definingClass = "Lgzf;", name = "b", returnType = "Z"), methodCall(definingClass = "Lgzf;", name = "f", returnType = "Z")),
 )
 internal fun photoConversion261101(owner: String, name: String, parameters: List<String>) = Fingerprint(
     definingClass = owner, name = name, returnType = "V", parameters = parameters,

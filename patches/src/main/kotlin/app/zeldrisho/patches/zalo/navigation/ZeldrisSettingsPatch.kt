@@ -15,12 +15,12 @@ internal val zeldrisSettingsPatch = bytecodePatch {
 
     execute {
         attachZenSettings("attachProSetting")
-        if (packageMetadata.versionName == "26.11.01") installChatAvatarComet()
+        if (packageMetadata.versionName == "26.12.01") installChatAvatarComet()
     }
 }
 
 internal object ZaloMainViewCreate261101 : Fingerprint(
-    definingClass = "Lcom/zing/zalo/ui/maintab/MainTabView;", name = "j5",
+    definingClass = "Lcom/zing/zalo/ui/maintab/MainTabView;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL), returnType = "V",
     parameters = listOf("Landroid/os/Bundle;"), filters = listOf(string("onCreate")),
 )

@@ -16,21 +16,21 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 private const val GRID = "Lapp/template/extension/zalo/navigation/SearchRecentContactsGrid;"
 
 private object RecentContactSection : Fingerprint(
-    definingClass = "Lhwk;", name = "<init>", parameters = listOf("Lmk1;", "Lulb;"), returnType = "V",
+    definingClass = "Lecl;", name = "<init>", parameters = listOf("Lun1;", "Llvb;"), returnType = "V",
 )
 private object RecentContactBinding : Fingerprint(
-    definingClass = "Lflb;", name = "D", parameters = listOf("Landroidx/recyclerview/widget/o;", "I"), returnType = "V",
+    definingClass = "Lwub;", name = "D", parameters = listOf("Landroidx/recyclerview/widget/o;", "I"), returnType = "V",
 )
 private object RecentContactTile : Fingerprint(
-    definingClass = "Lhkb;", name = "F", parameters = listOf("Landroid/view/ViewGroup;", "I"),
+    definingClass = "Lytb;", name = "F", parameters = listOf("Landroid/view/ViewGroup;", "I"),
     returnType = "Landroidx/recyclerview/widget/o;",
 )
 
 private object RecentContactsStorageLimit : Fingerprint(
-    definingClass = "Lolb;", name = "f", parameters = emptyList(), returnType = "I",
+    definingClass = "Lfvb;", name = "g", parameters = emptyList(), returnType = "I",
 )
 private object RecentContactsDisplayLimit : Fingerprint(
-    definingClass = "Lxwd;", name = "invokeSuspend", parameters = listOf("Ljava/lang/Object;"),
+    definingClass = "Lc0d;", name = "g", parameters = listOf("Ljava/lang/Object;"),
     returnType = "Ljava/lang/Object;",
 )
 
@@ -41,7 +41,7 @@ val searchRecentContactsGridPatch = bytecodePatch(
     default = true,
 ) {
     compatibleWith(Compatibility(name = "Zalo", packageName = "com.zing.zalo",
-        targets = listOf(AppTarget(version = "26.11.01"))))
+        targets = listOf(AppTarget(version = "26.12.01"))))
     extendWith("extensions/extension.mpe")
     execute {
         val storageLimit = RecentContactsStorageLimit.matchAll(1..1).single().method
@@ -65,7 +65,7 @@ val searchRecentContactsGridPatch = bytecodePatch(
                 "features@globalsearch@globalsearch_v3@recent_search@contact_shown"
         }
         val take = (displayKey + 1 until displayCode.size).first {
-            displayCode[it].callName() == "Lr75;->T0(Ljava/lang/Iterable;I)"
+            displayCode[it].callName() == "Lpc5;->N0(Ljava/lang/Iterable;I)"
         }
         val count = (displayCode[take] as FiveRegisterInstruction).registerD
         val items = (displayCode[take] as FiveRegisterInstruction).registerC
@@ -74,7 +74,7 @@ val searchRecentContactsGridPatch = bytecodePatch(
         displayLimit.replaceInstruction(take, "invoke-static/range {v$count .. v$count}, $GRID->contactLimit(I)I")
         displayLimit.replaceInstruction(take + 1, "move-result v$count")
         displayLimit.addInstructions(take + 2, """
-            invoke-static {v$items, v$count}, Lr75;->T0(Ljava/lang/Iterable;I)Ljava/util/List;
+            invoke-static {v$items, v$count}, Lpc5;->N0(Ljava/lang/Iterable;I)Ljava/util/List;
             move-result-object v$result
         """.trimIndent())
         val section = RecentContactSection.matchAll(1..1).single().method
@@ -93,8 +93,8 @@ val searchRecentContactsGridPatch = bytecodePatch(
         val binding = RecentContactBinding.matchAll(1..1).single().method
         val binds = checkNotNull(binding.implementation).instructions.toList()
         val submit = binds.indices.single { index ->
-            binds[index].callName() == "Lz0e;->Q(Ljava/util/List;)" &&
-                (binds.getOrNull(index - 1) as? ReferenceInstruction)?.reference.toString().startsWith("Lr0b;->a:")
+            binds[index].callName() == "Lade;->Q(Ljava/util/List;)" &&
+                (binds.getOrNull(index - 1) as? ReferenceInstruction)?.reference.toString().startsWith("Lw9b;->a:")
         }
         val list = (binds[submit] as FiveRegisterInstruction).registerD
         binding.replaceInstruction(submit,
@@ -102,7 +102,7 @@ val searchRecentContactsGridPatch = bytecodePatch(
         val original = binds[submit] as FiveRegisterInstruction
         binding.addInstructions(submit + 1, """
             move-result-object v$list
-            invoke-virtual {v${original.registerC}, v$list}, Lz0e;->Q(Ljava/util/List;)V
+            invoke-virtual {v${original.registerC}, v$list}, Lade;->Q(Ljava/util/List;)V
         """.trimIndent())
 
         val tile = RecentContactTile.matchAll(1..1).single().method

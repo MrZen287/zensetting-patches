@@ -102,6 +102,11 @@ public final class Hits {
         ZenLog.hit(Patch.MARK_AS_READ_FROM_NOTIFICATIONS);
     }
 
+    // [Antigravity 2026-12-06] Message input lines breadcrumb
+    public static void messageInputLines() {
+        ZenLog.hit(Patch.MESSAGE_INPUT_LINES);
+    }
+
     public static void nativeSignatureFix() {
         ZenLog.hit(Patch.NATIVE_SIGNATURE_FIX);
     }
@@ -131,4 +136,12 @@ public final class Hits {
     }
     public static void muteAllNotifications() { ZenLog.hit(Patch.MUTE_ALL_NOTIFICATIONS); }
     public static void hideZaloVideoAds() { ZenLog.hit(Patch.HIDE_ZALO_VIDEO_ADS); }
+    public static void quickRenameInChatHeader() { ZenLog.hit(Patch.QUICK_RENAME_IN_CHAT_HEADER); }
+    public static void enableGroupNicknames() { ZenLog.hit(Patch.ENABLE_GROUP_NICKNAMES); }
+    public static void highQualityVoiceMessages() { ZenLog.hit(Patch.HIGH_QUALITY_VOICE_MESSAGES); }
+    public static void expandMultiSelectLimit() { ZenLog.hit(Patch.EXPAND_MULTI_SELECT_LIMIT); }
+    public static void cleanZaloClutter() { ZenLog.hit(Patch.CLEAN_ZALO_CLUTTER); }
+    public static void blockBackgroundTrackers() { ZenLog.hit(Patch.BLOCK_BACKGROUND_TRACKERS); }
+    public static void blockZaloTrackingEndpoints() { ZenLog.hit(Patch.BLOCK_ZALO_TRACKING_ENDPOINTS); }
+    public static void notificationCooldown() { ZenLog.hit(Patch.NOTIFICATION_COOLDOWN); }
 }

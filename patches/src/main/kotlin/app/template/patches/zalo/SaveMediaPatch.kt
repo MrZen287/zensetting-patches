@@ -34,7 +34,7 @@ private const val MENU_BUNDLE_DATA = "Lcom/zing/zalo/social/features/menu_feed/m
 private const val FEED_MENU_SHEET = "Lcom/zing/zalo/social/features/menu_feed/BottomSheetMenuView;"
 private const val ITEM_ALBUM_MOBILE = "Lcom/zing/zalo/control/ItemAlbumMobile;"
 private const val VIDEO_ACTION_SHEET = "Lcom/zing/zalo/shortvideo/ui/component/bts/VideoActionBottomSheet;"
-private const val VIDEO_ACTION_ITEM = "Lok7;" // obfuscated row model, 26.11.01 only (see ZaloVideoSave.ITEM)
+private const val VIDEO_ACTION_ITEM = "Lyr7;" // obfuscated row model, 26.12.01 only (see ZaloVideoSave.ITEM)
 private const val SHORT_VIDEO_ENTITY = "Lcom/zing/zalo/shortvideo/domain/entity"
 private const val SHORT_VIDEO_CONTENT = "$SHORT_VIDEO_ENTITY/content/Content;"
 
@@ -165,7 +165,7 @@ val saveMediaPatch = bytecodePatch(
         packageName = "com.zing.zalo",
         apkFileType = ApkFileType.APKM,
         appIconColor = 0x0068FF,
-        targets = listOf(AppTarget(version = "26.11.01")),
+        targets = listOf(AppTarget(version = "26.12.01")),
     ))
 
     dependsOn(nativeSignaturePatch)
@@ -258,7 +258,7 @@ val saveMediaPatch = bytecodePatch(
             val storyItemCall = storyInstructions.indexOfFirst {
                 it.opcode == Opcode.INVOKE_VIRTUAL &&
                     ((it as ReferenceInstruction).reference as MethodReference).let { ref ->
-                        ref.parameterTypes.isEmpty() && ref.returnType == "Luwo;"
+                        ref.parameterTypes.isEmpty() && ref.returnType == "Ljgp;"
                     }
             }
             check(storyItemCall in 1 until insertAt) { "story item getter not found" }
@@ -267,7 +267,7 @@ val saveMediaPatch = bytecodePatch(
             val emojiCall = storyInstructions[storyItemCall + 2]
             check(emojiCall.opcode == Opcode.INVOKE_STATIC)
             val emojiRef = (emojiCall as ReferenceInstruction).reference as MethodReference
-            check(emojiRef.returnType == "Z" && emojiRef.parameterTypes.map { it.toString() } == listOf("Luwo;"))
+            check(emojiRef.returnType == "Z" && emojiRef.parameterTypes.map { it.toString() } == listOf("Ljgp;"))
             val emojiResult = storyInstructions[storyItemCall + 3]
             check(emojiResult.opcode == Opcode.MOVE_RESULT)
             val emojiReg = (emojiResult as OneRegisterInstruction).registerA
@@ -358,14 +358,14 @@ val saveMediaPatch = bytecodePatch(
                 it.opcode.setsRegister() && (it as? OneRegisterInstruction)?.registerA == reg
             }
 
-            // Java pins in PostVideoSave: row class nc2, factory mc2.a(mc2, I, I, String, String, Z, Drawable, String, ly8, I).
+            // Java pins in PostVideoSave: row class vf2, factory uf2.a(uf2, I, I, String, String, Z, Drawable, String, x69, I).
             check(sheetInstructions.any { i ->
-                i.opcode == Opcode.SGET_OBJECT && (i as ReferenceInstruction).reference.toString() == "Lnc2;->Companion:Lmc2;"
-            }) { "nc2.Companion not found in j5" }
+                i.opcode == Opcode.SGET_OBJECT && (i as ReferenceInstruction).reference.toString() == "Lvf2;->Companion:Luf2;"
+            }) { "vf2.Companion not found in k5" }
             check(sheetInstructions.any { i ->
                 i.opcode == Opcode.INVOKE_STATIC_RANGE && (i as ReferenceInstruction).reference.toString() ==
-                    "Lmc2;->a(Lmc2;IILjava/lang/String;Ljava/lang/String;ZLandroid/graphics/drawable/Drawable;Ljava/lang/String;Lly8;I)Lnc2;"
-            }) { "mc2.a row factory not found in j5" }
+                    "Luf2;->a(Luf2;IILjava/lang/String;Ljava/lang/String;ZLandroid/graphics/drawable/Drawable;Ljava/lang/String;Lx69;I)Lvf2;"
+            }) { "uf2.a row factory not found in k5" }
             val iconRef = (ref(videoFlag + 4) as FieldReference).also { check(it.type == "I") }.toString()
 
             // The menu-type switch: packed-switch over BundleData.a with keys 1..11.
@@ -501,7 +501,7 @@ val saveMediaPatch = bytecodePatch(
             val gateMatches = ShortVideoShareSheetGateFingerprint.instructionMatches
             val impl = gate.implementation!!
             val gateInstructions = impl.instructions.toList()
-            check(impl.registerCount == 21) { "c1s.l register count ${impl.registerCount}" }
+            check(impl.registerCount == 23) { "tms.l register count ${impl.registerCount}" }
             val kindType = gate.parameterTypes[2].toString()
 
             val modeReg = gateMatches[2].getInstruction<OneRegisterInstruction>().registerA
@@ -511,7 +511,7 @@ val saveMediaPatch = bytecodePatch(
             val nativeLocation = gate.getInstruction<BuilderOffsetInstruction>(branchIndex).target.location
             val nativeTarget = nativeLocation.instruction!!
             val nativeIndex = nativeLocation.index
-            // Native branch: const/4 vX, 0x0 ; new-instance w0s ; invoke-direct w0s.<init>(Z, k86, d4e) ; return-object.
+            // Native branch: const/4 vX, 0x0 ; new-instance ... ; invoke-direct ...<init>(Z, ..., ...) ; return-object.
             check(nativeIndex > branchIndex && nativeTarget.opcode == Opcode.CONST_4)
             check(gateInstructions[nativeIndex + 1].opcode == Opcode.NEW_INSTANCE)
             val nativeInit = (gateInstructions[nativeIndex + 2] as ReferenceInstruction).reference as MethodReference
@@ -519,16 +519,16 @@ val saveMediaPatch = bytecodePatch(
                 nativeInit.parameterTypes.firstOrNull()?.toString() == "Z")
             check(gateInstructions[nativeIndex + 3].opcode == Opcode.RETURN_OBJECT)
 
-            // Provenance: v0 = p1 (Content), v1 = p2 (b59) at method start (p1 = v18, p2 = v19 with 21 registers).
+            // Provenance: v8 = p1 (Content), v9 = p2 (od9) at method start (p1 = v20, p2 = v21 with 23 registers).
             fun movedParam(index: Int, reg: Int, param: Int) {
                 val move = gateInstructions[index]
                 check(move.opcode == Opcode.MOVE_OBJECT_FROM16 && (move as TwoRegisterInstruction).registerA == reg &&
-                    move.registerB == impl.registerCount - 4 + param) { "c1s.l prologue[$index]" }
+                    move.registerB == impl.registerCount - 4 + param) { "tms.l prologue[$index]" }
             }
-            movedParam(1, 0, 1)
-            movedParam(2, 1, 2)
-            // The k86 header is built from v0 (Content) on the fresh-call path that reaches the gate; from there
-            // to the gate nothing writes v0 or v1.
+            movedParam(1, 8, 1)
+            movedParam(2, 9, 2)
+            // The header is built from v8 (Content) on the fresh-call path that reaches the gate; from there
+            // to the gate nothing writes v8 or v9.
             val headerInit = (0 until branchIndex).last { i ->
                 gateInstructions[i].opcode == Opcode.INVOKE_DIRECT &&
                     ((gateInstructions[i] as ReferenceInstruction).reference as MethodReference).let { ref ->
@@ -536,12 +536,12 @@ val saveMediaPatch = bytecodePatch(
                             listOf("Ljava/lang/String;", SHORT_VIDEO_CONTENT, "Z") && ref.parameterTypes.size == 4
                     }
             }
-            check((gateInstructions[headerInit] as FiveRegisterInstruction).registerF == 0) { "Content not in v0" }
+            check((gateInstructions[headerInit] as FiveRegisterInstruction).registerF == 8) { "Content not in v8" }
             check((headerInit + 1 until branchIndex).none { i ->
                 gateInstructions[i].opcode.setsRegister() &&
-                    (gateInstructions[i] as? OneRegisterInstruction)?.registerA.let { it == 0 || it == 1 }
-            }) { "v0/v1 overwritten before the share gate" }
-            // After the gate the original code compares v1 against b59.SHARE_PERSONAL.
+                    (gateInstructions[i] as? OneRegisterInstruction)?.registerA.let { it == 8 || it == 9 }
+            }) { "v8/v9 overwritten before the share gate" }
+            // After the gate the original code compares v9 against od9.SHARE_PERSONAL.
             val sharePersonal = (branchIndex until nativeIndex).first { i ->
                 gateInstructions[i].opcode == Opcode.SGET_OBJECT &&
                     ((gateInstructions[i] as ReferenceInstruction).reference as FieldReference).let {
@@ -550,8 +550,8 @@ val saveMediaPatch = bytecodePatch(
             }
             val personalReg = (gateInstructions[sharePersonal] as OneRegisterInstruction).registerA
             val compare = gateInstructions[sharePersonal + 1]
-            check(compare.opcode == Opcode.IF_NE && (compare as TwoRegisterInstruction).registerA == 1 &&
-                compare.registerB == personalReg) { "b59 not in v1" }
+            check(compare.opcode == Opcode.IF_NE && (compare as TwoRegisterInstruction).registerA == 9 &&
+                compare.registerB == personalReg) { "od9 not in v9" }
             // vMode is dead on the fall-through (next write: move-result after IAction.isValid()) and the native
             // branch does not read it.
             check((branchIndex + 1 until gateMatches[6].index).none { i ->
@@ -564,7 +564,7 @@ val saveMediaPatch = bytecodePatch(
             }) { "v$modeReg used between the gate and ShareConfig.a" }
 
             gate.addInstructionsWithLabels(branchIndex + 1, """
-                invoke-static {v1, v0}, $ZALO_VIDEO_SAVE->forceNativeSheet(Ljava/lang/Object;Ljava/lang/Object;)Z
+                invoke-static {v9, v8}, $ZALO_VIDEO_SAVE->forceNativeSheet(Ljava/lang/Object;Ljava/lang/Object;)Z
                 move-result v$modeReg
                 if-nez v$modeReg, :zen_native_sheet
             """.trimIndent(), ExternalLabel("zen_native_sheet", nativeTarget))
@@ -576,7 +576,7 @@ val saveMediaPatch = bytecodePatch(
             val click = FeedMenuItemClickFingerprint.method
             val impl = click.implementation!!
             val clickInstructions = impl.instructions.toList()
-            check(click.parameterTypes.map { it.toString() } == listOf("Lnc2;")) { "V6 parameter ${click.parameterTypes}" }
+            check(click.parameterTypes.map { it.toString() } == listOf("Lvf2;")) { "W6 parameter ${click.parameterTypes}" }
             check(impl.registerCount == 13) { "V6 register count ${impl.registerCount}" }
             val first = clickInstructions[0]
             check(first.opcode == Opcode.INVOKE_VIRTUAL &&
