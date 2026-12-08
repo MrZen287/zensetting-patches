@@ -111,6 +111,7 @@ public final class FloatingFolderTabBar {
         private boolean lastFoldDock;
         private boolean lastHideForSearch;
         private boolean lastPhotoEditorOpen;
+        private Runnable onPagerScroll;
 
         Controller(ViewGroup frame, View pager) {
             this.frame = frame;
@@ -118,11 +119,18 @@ public final class FloatingFolderTabBar {
             this.darkMode = ZaloUi.isDarkMode(frame.getContext());
             if (pager != null) {
                 pager.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
-                    if (sx != osx && glass != null) {
-                        sync(lastHeader, lastListColumn, lastFoldDock, lastHideForSearch, lastPhotoEditorOpen, darkMode);
+                    if (sx != osx) {
+                        if (glass != null) {
+                            sync(lastHeader, lastListColumn, lastFoldDock, lastHideForSearch, lastPhotoEditorOpen, darkMode);
+                        }
+                        if (onPagerScroll != null) onPagerScroll.run();
                     }
                 });
             }
+        }
+
+        void setOnPagerScroll(Runnable r) {
+            this.onPagerScroll = r;
         }
 
         void bind(Entry entry) {
@@ -250,7 +258,7 @@ public final class FloatingFolderTabBar {
             }
         }
 
-        private boolean isMessagesTabVisible() {
+        boolean isMessagesTabVisible() {
             if (bound == null || !bound.strip.isAttachedToWindow()) return false;
             // Check if strip's MessagesTab page is currently onscreen inside pager.
             bound.strip.getLocationInWindow(targetLoc);

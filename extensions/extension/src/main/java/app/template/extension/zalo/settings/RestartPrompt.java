@@ -65,7 +65,7 @@ public final class RestartPrompt {
     }
 
     /** Asks the user to restart now. {@code onLater} runs when they decline. */
-    static void ask(Context context, boolean darkMode, Runnable onLater) {
+    public static void ask(Context context, boolean darkMode, Runnable onLater) {
         Activity activity = ZaloEnv.activityOf(context);
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             // No window to show the dialog on; the banner asks next time the page opens.

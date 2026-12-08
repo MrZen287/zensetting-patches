@@ -2576,7 +2576,17 @@ public final class ConversationFolders {
                 locate(viewport, viewportBounds);
                 canvas.clipRect(viewportBounds);
             }
+            boolean glassActive = ZenLiquidGlass.isActive(context);
             float bottom = Math.min(host.getHeight(), target.bottom + dp(context, 2));
+            if (!glassActive) {
+                int barH = dp(context, 3);
+                lens.setShader(null);
+                lens.setXfermode(null);
+                lens.setColor(color);
+                canvas.drawRect(target.left, bottom - barH, target.right, bottom, lens);
+                canvas.restoreToCount(clip);
+                return;
+            }
             int rgb = color & 0x00FFFFFF;
             int glow = canvas.saveLayer(target.left, target.top, target.right, bottom, null);
             lens.setColor(android.graphics.Color.WHITE);

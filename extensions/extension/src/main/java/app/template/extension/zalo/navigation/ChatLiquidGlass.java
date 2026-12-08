@@ -185,8 +185,11 @@ public final class ChatLiquidGlass {
             }
         }
 
+        private static final int COMPOSER_WATCHER_TAG = 0x7e0f0524;
+
         @Override
         public boolean onPreDraw() {
+            if (app.template.extension.zalo.messages.ThanosEffect.isDissolving()) return true;
             try {
                 sync();
             } catch (RuntimeException | LinkageError failure) {
@@ -196,7 +199,7 @@ public final class ChatLiquidGlass {
         }
 
         private void sync() {
-            if (!ZenLiquidGlass.isActive(context)) {
+            if (!ZenLiquidGlass.isActive(context) || FoldMessages.hasFullScreenPhotoEditor(root)) {
                 hide(topGradient);
                 hide(onlineDot);
                 hide(headerGlass);
@@ -209,6 +212,7 @@ public final class ChatLiquidGlass {
                 hide(myDocsTabGlass);
                 hide(quoteGlass);
                 hide(quoteCloseGlass);
+                if (!ZenLiquidGlass.isActive(context) && headerView != null) clearHeaderTint(headerView);
                 return;
             }
             boolean currentDark = ZaloUi.isDarkMode(context);
@@ -331,21 +335,28 @@ public final class ChatLiquidGlass {
                 syncMyDocsTabPill(myDocsTabView, insetH);
             }
             if (composerView != null && composerGlass != null) {
+                clearComposerOpaqueContainers(composerView);
                 if (runPeriodic) {
-                    clearBackgroundChain(composerView, 5);
-                    if (composerView.getBackground() != null) composerView.setBackground(null);
                     android.widget.EditText composerEdit = findEditText(composerView);
-                    if (composerEdit != null && composerEdit.getBackground() != null) {
-                        composerEdit.setBackground(null);
-                    }
-                    if (composerView.getParent() instanceof ViewGroup parentView && parentView != root) {
-                        ZenLiquidGlass.clearOpaqueBackground(parentView);
+                    if (composerEdit != null) {
+                        if (composerEdit.getBackground() != null) composerEdit.setBackground(null);
+                        attachComposerClearWatcher(composerEdit, composerView);
                     }
                 }
                 swapVoiceAndEmoji(composerView);
-                float lift = -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 8 : 12);
-                if (composerView.getTranslationY() == 0f) {
-                    composerView.setTranslationY(lift);
+                // Only float the composer upward when resting at the bottom of the screen.
+                // When the photo gallery drawer or keyboard is open underneath, drop translationY back to 0.
+                root.getLocationInWindow(rootLoc);
+                composerView.getLocationInWindow(targetLoc);
+                int baseBottomInRoot = (targetLoc[1] - rootLoc[1])
+                    - Math.round(composerView.getTranslationY()) + composerView.getHeight();
+                boolean bottomDrawerOpen = root.getHeight() > 0
+                    && (root.getHeight() - baseBottomInRoot) > ZenLiquidGlass.dp(context, 48);
+                float desiredLift = bottomDrawerOpen
+                    ? 0f
+                    : -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 8 : 12);
+                if (Math.abs(composerView.getTranslationY() - desiredLift) > 0.5f) {
+                    composerView.setTranslationY(desiredLift);
                 }
                 syncSplitComposer(composerView, insetH, pillH);
                 syncQuoteReplyBanner(sharedBackdrop, insetH, pillH, runPeriodic, runDiscovery);
@@ -962,10 +973,29 @@ public final class ChatLiquidGlass {
                 hide(menuGlass);
             }
 
-            placeGlass(glass, left, pillTop, Math.max(0, mainRight - left), pillH, target);
+            placeGlassStable(glass, left, pillTop, Math.max(0, mainRight - left), pillH, target);
             if (topGradient != null) {
                 placeRaw(topGradient, targetLeft, 0, target.getWidth(), Math.max(0, pillTop + pillH));
             }
+        }
+
+        private void placeGlassStable(LiquidGlassView glass, int left, int top, int width, int height, View target) {
+            if (glass == null) return;
+            if (width <= 0 || height <= 0) {
+                hide(glass);
+                return;
+            }
+            if (glass.getVisibility() != View.VISIBLE) glass.setVisibility(View.VISIBLE);
+            ViewGroup.LayoutParams lp = glass.getLayoutParams();
+            if (Math.abs(lp.width - width) >= 2 || Math.abs(lp.height - height) >= 2) {
+                lp.width = width;
+                lp.height = height;
+                glass.setLayoutParams(lp);
+            }
+            if (Math.abs(glass.getX() - left) >= 1f) glass.setX(left);
+            if (Math.abs(glass.getY() - top) >= 1f) glass.setY(top);
+            float minZ = glass.getElevation() + 1f;
+            if (target != null && target.getElevation() < minZ) target.setElevation(minZ);
         }
 
         private View findOutermostHeaderButton(View header) {
@@ -1372,8 +1402,23 @@ public final class ChatLiquidGlass {
             }
             if (glass.getX() != left) glass.setX(left);
             if (glass.getY() != top) glass.setY(top);
-            float minZ = glass.getElevation() + 1f;
-            if (target != null && target.getElevation() < minZ) target.setElevation(minZ);
+            if (target != null && glass.getParent() instanceof ViewGroup host) {
+                View directChildInHost = directChildAncestor(host, target);
+                float minZ = glass.getElevation() + 2f;
+                if (directChildInHost != null && directChildInHost.getElevation() < minZ) {
+                    directChildInHost.setElevation(minZ);
+                }
+                if (target.getElevation() < minZ) target.setElevation(minZ);
+            }
+        }
+
+        private static View directChildAncestor(ViewGroup host, View desc) {
+            for (View cur = desc; cur != null && cur != host; ) {
+                android.view.ViewParent p = cur.getParent();
+                if (p == host) return cur;
+                cur = p instanceof View pv ? pv : null;
+            }
+            return null;
         }
 
         private static android.widget.EditText findEditText(View view) {
@@ -1487,6 +1532,60 @@ public final class ChatLiquidGlass {
             }
         }
 
+        private void attachComposerClearWatcher(android.widget.EditText edit, View composer) {
+            if (Boolean.TRUE.equals(edit.getTag(COMPOSER_WATCHER_TAG))) return;
+            edit.setTag(COMPOSER_WATCHER_TAG, Boolean.TRUE);
+            edit.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    clearComposerOpaqueContainers(composer);
+                }
+                @Override public void afterTextChanged(android.text.Editable s) {
+                    clearComposerOpaqueContainers(composer);
+                }
+            });
+        }
+
+        private void clearComposerOpaqueContainers(View composer) {
+            if (composer == null) return;
+            clearBackgroundChain(composer, 7);
+            if (composer.getBackground() != null) composer.setBackground(null);
+            for (android.view.ViewParent p = composer.getParent(); p instanceof View pv && pv != root; p = p.getParent()) {
+                if (pv instanceof LiquidGlassView) continue;
+                if (pv.getBackground() != null) pv.setBackground(null);
+            }
+        }
+
+        private static void clearHeaderTint(View view) {
+            if (view == null) return;
+            if (view instanceof ImageView iv && iv.getTag(TINT_COLOR_TAG) != null) {
+                iv.setTag(TINT_COLOR_TAG, null);
+                iv.setImageTintList(null);
+                iv.clearColorFilter();
+                if (iv.getDrawable() != null) iv.getDrawable().clearColorFilter();
+            } else if (view instanceof ViewGroup vg) {
+                if (view.getTag(TINT_COLOR_TAG) != null) {
+                    view.setTag(TINT_COLOR_TAG, null);
+                    for (Class<?> c = view.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
+                        for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                            if (!android.graphics.drawable.Drawable.class.isAssignableFrom(f.getType())) continue;
+                            try {
+                                f.setAccessible(true);
+                                android.graphics.drawable.Drawable d = (android.graphics.drawable.Drawable) f.get(view);
+                                if (d != null && d != view.getBackground()) {
+                                    d.setTintList(null);
+                                    d.clearColorFilter();
+                                }
+                            } catch (Throwable ignored) { }
+                        }
+                    }
+                }
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    clearHeaderTint(vg.getChildAt(i));
+                }
+            }
+        }
+
         private static String safeEntryName(View view, int id) {
             try {
                 return view.getResources().getResourceEntryName(id);
@@ -1541,15 +1640,38 @@ public final class ChatLiquidGlass {
             quoteBannerView.getLocationInWindow(targetLoc);
             int qLeft = targetLoc[0] - rootLoc[0];
             int qTop = targetLoc[1] - rootLoc[1];
+            int qW = quoteBannerView.getWidth();
             int qH = quoteBannerView.getHeight();
+
+            // Match exact left & right horizontal alignment with the composer bar & right Gallery/Send circle button.
+            int gap = ZenLiquidGlass.dp(context, 6);
             int left = qLeft + insetH;
-            int rightEdge = qLeft + quoteBannerView.getWidth() - insetH;
+            int rightEdge = qLeft + qW - insetH;
+            if (composerView != null && composerView.isShown() && composerView.getWidth() > 0) {
+                composerView.getLocationInWindow(targetLoc);
+                int cLeft = targetLoc[0] - rootLoc[0];
+                left = cLeft + insetH;
+                rightEdge = cLeft + composerView.getWidth() - insetH;
+            }
 
             int barH = Math.max(pillH, qH - ZenLiquidGlass.dp(context, 4));
             int barTop = qTop + (qH - barH) / 2;
-            int circleSize = Math.min(pillH, barH);
+            int circleSize = pillH;
             int closeX = rightEdge - circleSize;
             int closeY = barTop + (barH - circleSize) / 2;
+
+            // Keep quote glass layers at 0dp elevation & behind the host's direct child containing quoteBannerView
+            // so quoted avatar & text ALWAYS render cleanly ON TOP of the glass pill.
+            quoteGlass.setElevation(0f);
+            if (quoteCloseGlass != null) quoteCloseGlass.setElevation(0f);
+            View quoteDirectChild = directChildAncestor(host, quoteBannerView);
+            if (quoteDirectChild != null) {
+                float contentZ = ZenLiquidGlass.dpf(context, 8f);
+                if (quoteDirectChild.getElevation() < contentZ) quoteDirectChild.setElevation(contentZ);
+                if (host.indexOfChild(quoteDirectChild) < host.indexOfChild(quoteGlass)) {
+                    quoteDirectChild.bringToFront();
+                }
+            }
 
             View closeBtn = findPinEdgeIcon(quoteBannerView, false);
             int mainRight = rightEdge;
@@ -1571,7 +1693,15 @@ public final class ChatLiquidGlass {
                         closeBtn.setTranslationY(shiftY);
                     }
                 }
-                mainRight = closeX - ZenLiquidGlass.dp(context, 6);
+                mainRight = closeX - gap;
+            }
+
+            // Pad quoteBannerView inward so left edge (avatar) & text align cleanly inside quoteGlass [left .. mainRight].
+            int padLeftInQuote = Math.max(0, (left - qLeft) + ZenLiquidGlass.dp(context, 10));
+            int padRightInQuote = Math.max(0, (qLeft + qW - mainRight) + ZenLiquidGlass.dp(context, 10));
+            if (quoteBannerView.getPaddingLeft() != padLeftInQuote || quoteBannerView.getPaddingRight() != padRightInQuote) {
+                quoteBannerView.setPadding(padLeftInQuote, quoteBannerView.getPaddingTop(),
+                    padRightInQuote, quoteBannerView.getPaddingBottom());
             }
 
             boolean wasHidden = quoteGlass.getVisibility() != View.VISIBLE;

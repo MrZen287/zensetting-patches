@@ -1034,6 +1034,15 @@ final class FoldChrome {
             if (leftPaneHeader != null && leftPaneHeader.getBackground() != null) {
                 leftPaneHeader.setBackgroundColor(Color.TRANSPARENT);
             }
+            if (leftPaneHeader != null) {
+                for (android.view.ViewParent p = leftPaneHeader.getParent(); p instanceof View pv && pv != frame; p = pv.getParent()) {
+                    if (pv.getBackground() != null) pv.setBackgroundColor(Color.TRANSPARENT);
+                }
+            }
+            if (frame.getPaddingTop() != 0) {
+                frame.setPadding(frame.getPaddingLeft(), 0, frame.getPaddingRight(), frame.getPaddingBottom());
+            }
+            if (frame.getBackground() != null) frame.setBackgroundColor(Color.TRANSPARENT);
             ZenLiquidGlass.applyTransparentSystemBars(activity, ZaloUi.isDarkMode(frame.getContext()));
             return;
         }

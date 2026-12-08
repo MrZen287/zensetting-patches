@@ -461,11 +461,12 @@ public final class MessageProfileHeader {
         boolean onContactsTab = !compact && isContactsTabActive();
 
         if (compact) {
-            // Messages tab (both Cover & Fold):
-            // - Main pill (LH-01) contains Avatar + Name + Search icon inside its right end.
-            // - Single right circular glass button holds a vertical 3-dot (⋮) menu opening QR & (+).
+            boolean isFold = FoldMessages.isFoldWidth(pager);
+            // Messages tab:
+            // - Rightmost circular glass button holds a vertical 3-dot (⋮) menu opening QR & (+).
+            // - On Cover (!isFold): Search button sits as its own separate circular glass button to the left of (⋮).
+            // - On Fold (isFold): Search icon stays inside the right end of LH-01 pill.
             hideGlass(qrGlass);
-            hideGlass(searchGlass);
             if (qrView != null && qrView.getVisibility() == View.VISIBLE) {
                 qrView.setVisibility(View.INVISIBLE);
                 hiddenQrByCompact = true;
@@ -481,13 +482,22 @@ public final class MessageProfileHeader {
             ensureMoreMenuButton(parent, menuX, menuY, circleSize, qrView, addView);
 
             int pillRight = menuX - circleGap;
+            if (!isFold && searchButton != null) {
+                int searchX = menuX - circleGap - circleSize;
+                placePill(searchGlass, searchX, menuY, circleSize, circleSize);
+                if (searchButton.getVisibility() != View.VISIBLE) searchButton.setVisibility(View.VISIBLE);
+                centerAnchor(searchButton, parentLoc, searchX + circleSize / 2f, centerY);
+                pillRight = searchX - circleGap;
+            } else {
+                hideGlass(searchGlass);
+            }
+
             int targetW = (avatarOnlyMode || name.getVisibility() != View.VISIBLE)
                 ? pillH : Math.max(pillH, pillRight - avatarLeft);
             int pillTop = centerY - pillH / 2;
             applyHeaderPillMorph(avatarLeft, pillTop, targetW, pillH);
 
-            // Keep Search icon visible & cleanly centered inside the right end of LH-01 pill.
-            if (searchButton != null) {
+            if (isFold && searchButton != null) {
                 if (searchButton.getVisibility() != View.VISIBLE) searchButton.setVisibility(View.VISIBLE);
                 searchButton.getLocationInWindow(viewLoc);
                 float baseCx = (viewLoc[0] - parentLoc[0]) - searchButton.getTranslationX() + searchButton.getWidth() / 2f;
@@ -687,18 +697,52 @@ public final class MessageProfileHeader {
         if (qrView != null) {
             card.addView(buildPopupRow(ctx, "Quét mã QR", dark, () -> {
                 popup.dismiss();
-                qrView.performClick();
+                if (!triggerHiddenAction(qrView)) openQr();
             }));
         }
         if (addView != null) {
             card.addView(buildPopupRow(ctx, "Thêm bạn / Tạo nhóm (+)", dark, () -> {
                 popup.dismiss();
-                addView.performClick();
+                triggerHiddenAction(addView);
             }));
         }
         if (card.getChildCount() > 0) {
             popup.showAsDropDown(anchor, -size(120), size(6));
         }
+    }
+
+    private boolean triggerHiddenAction(View target) {
+        if (target == null) return false;
+        int prevVis = target.getVisibility();
+        float prevAlpha = target.getAlpha();
+        Integer restoredW = hiddenActionWidths.remove(target);
+        if (restoredW != null) setActionWidth(target, restoredW);
+        if (prevVis != View.VISIBLE) {
+            target.setAlpha(0f);
+            target.setVisibility(View.VISIBLE);
+        }
+        boolean handled = false;
+        try {
+            if (target.hasOnClickListeners() && target.performClick()) {
+                handled = true;
+            } else if (target instanceof ViewGroup vg) {
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    View ch = vg.getChildAt(i);
+                    if (ch.isClickable() && ch.performClick()) {
+                        handled = true;
+                        break;
+                    }
+                }
+            }
+            if (!handled) handled = target.callOnClick();
+        } finally {
+            if (prevVis != View.VISIBLE) {
+                target.setVisibility(prevVis);
+                target.setAlpha(prevAlpha);
+            }
+            if (restoredW != null) hideAction(target);
+        }
+        return handled;
     }
 
     private TextView buildPopupRow(Context ctx, String label, boolean dark, Runnable action) {

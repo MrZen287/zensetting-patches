@@ -127,6 +127,7 @@ public final class ChatWallpaper extends Drawable {
         View.OnAttachStateChangeListener lifecycle = new View.OnAttachStateChangeListener() {
             private long lastGlassPassMs;
             private final android.view.ViewTreeObserver.OnPreDrawListener beforeDraw = () -> {
+                if (ThanosEffect.isDissolving()) return true;
                 wallpaper.syncTheme();
                 Context ctx = messagesRoot.getContext();
                 boolean glassList = app.template.extension.zalo.navigation.ZenLiquidGlass.isChatBubbleGlassActive(ctx);
@@ -389,6 +390,7 @@ public final class ChatWallpaper extends Drawable {
         // Reapply the shared wallpaper before a native background replacement can reach the screen.
         View.OnAttachStateChangeListener lifecycle = new View.OnAttachStateChangeListener() {
             private final android.view.ViewTreeObserver.OnPreDrawListener beforeDraw = () -> {
+                if (ThanosEffect.isDissolving()) return true;
                 wallpaper.syncTheme();
                 if (!ZenPrefs.stockAppearance(list.getContext()) && list.getBackground() != wallpaper) sync.run();
                 return true;

@@ -136,9 +136,7 @@ public final class ZenNavigationBar {
                 ZenLog.w(Patch.ZEN_NAVIGATION_BAR, TAG, "tab bar or pager not found");
                 return;
             }
-            ZenPrefs.of(root.getContext()).edit().remove(ZenPrefs.STOCK_APPEARANCE).apply();
             if (tab instanceof ViewGroup dock) {
-                addSettingsGear(dock);
                 watchDockIcons(dock);
             }
             selectInitialMessages(pager);
@@ -284,7 +282,10 @@ public final class ZenNavigationBar {
                 messagesTab[0] = findNativeMessagesTab(dock);
             }
             View settings = dock.findViewWithTag("zen_dock_settings");
-            boolean settingsSelected = settings != null && settings.isSelected();
+            if (settings != null && settings.getParent() instanceof ViewGroup settingsParent) {
+                settingsParent.removeView(settings);
+            }
+            boolean settingsSelected = false;
             View selectedTab = selectedNativeTab(dock);
             float density = dock.getResources().getDisplayMetrics().density;
             float collapse = messagesTab[0] == null ? 0f
@@ -297,7 +298,6 @@ public final class ZenNavigationBar {
             }
             for (int i = 0; i < dock.getChildCount(); i++) {
                 if (!(dock.getChildAt(i) instanceof LinearLayout row)) continue;
-                ensureSettingsBesidePersonal(dock, row, settings);
                 for (int j = 0; j < row.getChildCount(); j++) {
                     View tab = row.getChildAt(j);
                     if (tab != messagesTab[0]) {
@@ -700,6 +700,7 @@ public final class ZenNavigationBar {
         private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView dockGlass;
         private GlassTabIndicator dockIndicator;
         private FloatingFolderTabBar.Controller floatingFolderBar;
+        private ZenFloatingMenu floatingMenu;
         private boolean timelineDockLineShown;
         private View previousFoldColumn;
         private boolean foldExitPending;
@@ -756,6 +757,14 @@ public final class ZenNavigationBar {
                     }
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
+            }
+            floatingMenu = new ZenFloatingMenu(frame, pager, tab);
+            if (floatingFolderBar != null) {
+                floatingFolderBar.setOnPagerScroll(this::syncFloatingMenuNow);
+            } else if (pager != null) {
+                pager.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
+                    if (sx != osx) syncFloatingMenuNow();
+                });
             }
             if (tab.isAttachedToWindow()) {
                 observer = frame.getViewTreeObserver();
@@ -814,6 +823,9 @@ public final class ZenNavigationBar {
             if (FoldMessages.hasFullScreenPhotoEditor(pager)) {
                 if (floatingFolderBar != null) {
                     floatingFolderBar.sync(header, null, false, false, true, currentDarkMode);
+                }
+                if (floatingMenu != null) {
+                    floatingMenu.sync(false, null, false, dockGlass != null ? dockGlass : tab, nativeBarHeight, inset, true);
                 }
                 updateTimelineDockLine(false, 0);
                 foldChrome.fadeStatusForPhotoEditor();
@@ -1012,6 +1024,30 @@ public final class ZenNavigationBar {
             } catch (RuntimeException | LinkageError failure) {
                 foldChrome.reset();
                 ZenLog.swallowedOnce(Patch.ZEN_NAVIGATION_BAR, TAG, "Fold chrome layout failed", failure);
+            }
+            syncFloatingMenuNow();
+        }
+
+        private void syncFloatingMenuNow() {
+            if (floatingMenu == null) return;
+            boolean photoOpen = FoldMessages.hasFullScreenPhotoEditor(pager);
+            boolean msgVisible = isMessagesTabSelected();
+            View listColumn = FoldMessages.visibleListColumn(pager, visibleFoldBounds);
+            boolean foldDock = FoldMessages.isFoldWidth(pager);
+            View dockHost = dockGlass != null ? dockGlass : tab;
+            floatingMenu.sync(msgVisible, listColumn, foldDock, dockHost, nativeBarHeight, inset, photoOpen);
+        }
+
+        private boolean isMessagesTabSelected() {
+            if (floatingFolderBar != null && floatingFolderBar.isMessagesTabVisible()) return true;
+            try {
+                Class<?> tabs = Class.forName("ykf", false, pager.getClass().getClassLoader());
+                Object model = tabs.getMethod("h").invoke(null);
+                Object msgPage = tabs.getMethod("k").invoke(model);
+                Object cur = pager.getClass().getMethod("getCurrentItem").invoke(pager);
+                return msgPage != null && msgPage.equals(cur);
+            } catch (Throwable ignored) {
+                return false;
             }
         }
 

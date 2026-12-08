@@ -42,6 +42,8 @@ final class ZenApkUpdate {
             true, vi, current, progress, completion);
     }
 
+    private static final String MORPHE_DOWNLOAD_URL = "https://github.com/MorpheApp/morphe-manager/releases/latest";
+
     static void downloadMpp(Activity activity, ZenReleaseCheck.Release release, boolean vi,
             java.util.function.BooleanSupplier current, ProgressCallback progress,
             java.util.function.Consumer<String> completion) {
@@ -49,12 +51,14 @@ final class ZenApkUpdate {
             File temp = null;
             String error = null;
             String savedLocation = null;
+            Uri shareUri = null;
             boolean cancelled = false;
             try {
                 String fileName = release.mppName().isEmpty()
                     ? ("patches-" + release.version().replaceFirst("^[vV]", "") + ".mpp")
                     : release.mppName();
-                temp = File.createTempFile("zen-patch-", ".mpp", activity.getCacheDir());
+                cleanOldApks(activity.getCacheDir());
+                temp = new File(activity.getCacheDir(), "zen-update-" + fileName.replaceAll("[^a-zA-Z0-9._-]", "_"));
                 fetchFile(release.mppUrl(), release.mppSha256(), release.mppSize(), temp, vi, current,
                     (pct, dl, tot) -> activity.runOnUiThread(() -> progress.onProgress(pct, dl, tot)));
                 if (!current.getAsBoolean()) {
@@ -64,6 +68,10 @@ final class ZenApkUpdate {
                     if (savedLocation == null) {
                         error = vi ? "Không lưu được file Patch vào thư mục Tải xuống."
                             : "Could not save patch file to Downloads.";
+                    } else {
+                        shareUri = new Uri.Builder().scheme("content")
+                            .authority(activity.getPackageName() + ".zen.update")
+                            .appendPath(temp.getName()).build();
                     }
                 }
             } catch (CancelledException aborted) {
@@ -73,11 +81,11 @@ final class ZenApkUpdate {
             } catch (Exception failure) {
                 error = vi ? "Không tải được file Patch .mpp. Hãy thử lại."
                     : "Could not download the .mpp patch file. Please try again.";
-            } finally {
-                if (temp != null) temp.delete();
             }
+            if ((error != null || cancelled) && temp != null) temp.delete();
             String err = error;
             String saved = savedLocation;
+            Uri mppShareUri = shareUri;
             boolean wasCancelled = cancelled;
             activity.runOnUiThread(() -> {
                 if (wasCancelled) {
@@ -85,12 +93,96 @@ final class ZenApkUpdate {
                 } else if (err != null) {
                     completion.accept(err);
                 } else {
-                    completion.accept(vi
-                        ? "Đã tải xong Patch: " + saved + "\nMở Morphe Manager để chọn file này và vá."
-                        : "Patch saved to: " + saved + "\nOpen Morphe Manager to patch.");
+                    String msg = openMppInMorpheOrPrompt(activity, mppShareUri, saved, vi);
+                    completion.accept(msg);
                 }
             });
         }, "Zen MPP download").start();
+    }
+
+    private static String openMppInMorpheOrPrompt(Activity activity, Uri mppUri, String savedPath, boolean vi) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return vi ? "Đã tải xong Patch: " + savedPath : "Patch saved to: " + savedPath;
+        }
+        String morphePkg = findMorphePackage(activity.getPackageManager());
+        if (morphePkg == null) {
+            showInstallMorpheDialog(activity, savedPath, vi);
+            return vi
+                ? "Đã tải xong Patch (" + savedPath + "). Chưa thấy Morphe Manager trên máy."
+                : "Patch saved (" + savedPath + "). Morphe Manager is not installed.";
+        }
+
+        // 1. Try opening the .mpp directly in Morphe Manager so it imports/adds the patch bundle immediately.
+        if (mppUri != null) {
+            String[] mimes = { "application/octet-stream", "*/*" };
+            for (String mime : mimes) {
+                try {
+                    Intent viewIntent = new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(mppUri, mime)
+                        .setPackage(morphePkg)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(viewIntent);
+                    return vi
+                        ? "Đã tải xong Patch và mở trực tiếp trong Morphe Manager."
+                        : "Patch downloaded and opened in Morphe Manager.";
+                } catch (RuntimeException ignored) { }
+            }
+        }
+
+        // 2. Fallback: launch Morphe Manager main activity if it doesn't declare an ACTION_VIEW filter for .mpp.
+        try {
+            Intent launch = activity.getPackageManager().getLaunchIntentForPackage(morphePkg);
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(launch);
+                return vi
+                    ? "Đã tải xong Patch (" + savedPath + ") và mở Morphe Manager."
+                    : "Patch saved (" + savedPath + ") and opened Morphe Manager.";
+            }
+        } catch (RuntimeException ignored) { }
+
+        return vi
+            ? "Đã tải xong Patch: " + savedPath + "\nMở Morphe Manager để chọn file này và vá."
+            : "Patch saved to: " + savedPath + "\nOpen Morphe Manager to patch.";
+    }
+
+    private static String findMorphePackage(PackageManager pm) {
+        String[] known = { "app.morphe.manager", "app.morphe.manager.debug", "app.morphe.android" };
+        for (String pkg : known) {
+            try {
+                pm.getPackageInfo(pkg, 0);
+                return pkg;
+            } catch (PackageManager.NameNotFoundException ignored) { }
+        }
+        try {
+            Intent probe = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(probe, 0)) {
+                if (ri.activityInfo != null && ri.activityInfo.packageName != null
+                        && ri.activityInfo.packageName.toLowerCase(Locale.ROOT).contains("morphe")) {
+                    return ri.activityInfo.packageName;
+                }
+            }
+        } catch (RuntimeException ignored) { }
+        return null;
+    }
+
+    private static void showInstallMorpheDialog(Activity activity, String savedPath, boolean vi) {
+        try {
+            new android.app.AlertDialog.Builder(activity)
+                .setTitle(vi ? "Chưa cài đặt Morphe Manager" : "Morphe Manager not installed")
+                .setMessage(vi
+                    ? "File Patch đã được lưu tại " + savedPath
+                        + ", nhưng thiết bị chưa cài đặt Morphe Manager.\n\nBạn có muốn mở trang tải Morphe Manager không?"
+                    : "The patch file was saved to " + savedPath
+                        + ", but Morphe Manager is not installed.\n\nOpen the Morphe Manager download page?")
+                .setPositiveButton(vi ? "Mở trang tải Morphe" : "Download Morphe", (d, w) -> {
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(MORPHE_DOWNLOAD_URL)));
+                    } catch (RuntimeException ignored) { }
+                })
+                .setNegativeButton(vi ? "Đóng" : "Close", null)
+                .show();
+        } catch (RuntimeException ignored) { }
     }
 
     private static void downloadApkInternal(Activity activity, String url, String sha256, long size,
@@ -178,7 +270,8 @@ final class ZenApkUpdate {
 
     static void cleanOldApks(File cacheDir) {
         if (cacheDir == null || !cacheDir.isDirectory()) return;
-        File[] stale = cacheDir.listFiles((dir, name) -> name.startsWith("zen-update-") && name.endsWith(".apk"));
+        File[] stale = cacheDir.listFiles((dir, name) ->
+            name.startsWith("zen-update-") && (name.endsWith(".apk") || name.endsWith(".mpp")));
         if (stale != null) {
             for (File old : stale) old.delete();
         }

@@ -172,8 +172,15 @@ public final class ZenLiquidGlass {
             if (window.getStatusBarColor() != Color.TRANSPARENT) {
                 window.setStatusBarColor(Color.TRANSPARENT);
             }
-            if (Build.VERSION.SDK_INT >= 29 && window.isStatusBarContrastEnforced()) {
-                window.setStatusBarContrastEnforced(false);
+            if (window.getNavigationBarColor() != Color.TRANSPARENT) {
+                window.setNavigationBarColor(Color.TRANSPARENT);
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                if (window.isStatusBarContrastEnforced()) window.setStatusBarContrastEnforced(false);
+                if (window.isNavigationBarContrastEnforced()) window.setNavigationBarContrastEnforced(false);
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.setDecorFitsSystemWindows(false);
             }
             View decor = window.getDecorView();
             if (Build.VERSION.SDK_INT >= 30) {

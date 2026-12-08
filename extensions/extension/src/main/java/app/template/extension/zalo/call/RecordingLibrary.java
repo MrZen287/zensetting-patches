@@ -1274,7 +1274,12 @@ public final class RecordingLibrary {
                 peerScroll.addView(peerList);
                 peers.addView(peerScroll, new LinearLayout.LayoutParams(-1, 0, 1));
                 java.util.Map<String, Integer> recordingCounts = new java.util.HashMap<>();
-                for (Recording row : rows) recordingCounts.merge(peerKey(row), 1, Integer::sum);
+                java.util.Map<String, Long> latestAddedByPeer = new java.util.HashMap<>();
+                for (Recording row : rows) {
+                    String pk = peerKey(row);
+                    recordingCounts.merge(pk, 1, Integer::sum);
+                    latestAddedByPeer.merge(pk, row.added, Math::max);
+                }
 
                 Runnable renderPeers = () -> {
                     peerList.removeAllViews();
@@ -1294,21 +1299,44 @@ public final class RecordingLibrary {
                         TextView label = ZaloUi.text(activity, "", dark);
                         label.setTextColor(text);
                         label.setMaxLines(3);
-                        android.text.SpannableStringBuilder caption = new android.text.SpannableStringBuilder(caller).append("\n");
-                        int captionStart = caption.length();
+                        android.text.SpannableStringBuilder caption = new android.text.SpannableStringBuilder(caller);
                         CharSequence folderCap = captions.getOrDefault(row.conversationKey, "");
                         if (folderCap.length() > 0) {
-                            caption.append(folderCap).append(" · ");
+                            caption.append("\n");
+                            int folderStart = caption.length();
+                            caption.append(folderCap);
+                            caption.setSpan(new android.text.style.ForegroundColorSpan(muted), folderStart, caption.length(), 0);
+                            caption.setSpan(new android.text.style.RelativeSizeSpan(0.84f), folderStart, caption.length(), 0);
                         }
-                        caption.append(ConversationFolders.withFolderLabel(activity,
-                            labelColors.getOrDefault(row.conversationKey, 0), recordingCounts.get(id) + " bản ghi"));
-                        caption.setSpan(new android.text.style.ForegroundColorSpan(muted), captionStart, caption.length(), 0);
-                        caption.setSpan(new android.text.style.RelativeSizeSpan(0.85f), captionStart, caption.length(), 0);
+                        long latestAdded = latestAddedByPeer.getOrDefault(id, row.added);
+                        if (latestAdded > 0L) {
+                            CharSequence latestText = android.text.format.DateFormat.format("dd/MM/yyyy · HH:mm", latestAdded * 1000L);
+                            caption.append("\n");
+                            int dateStart = caption.length();
+                            caption.append(latestText);
+                            caption.setSpan(new android.text.style.ForegroundColorSpan(muted), dateStart, caption.length(), 0);
+                            caption.setSpan(new android.text.style.RelativeSizeSpan(0.82f), dateStart, caption.length(), 0);
+                        }
                         label.setText(caption);
                         choice.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+
+                        TextView countBadge = ZaloUi.text(activity, "", dark);
+                        countBadge.setText(recordingCounts.getOrDefault(id, 0) + " bản ghi");
+                        countBadge.setTextColor(muted);
+                        countBadge.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
+                        countBadge.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+                        countBadge.setSingleLine(true);
+                        LinearLayout.LayoutParams countLp = new LinearLayout.LayoutParams(-2, -2);
+                        countLp.setMarginStart(dp(activity, 8));
+                        countLp.setMarginEnd(dp(activity, 4));
+                        choice.addView(countBadge, countLp);
+
                         boolean active = id.equals(currentPeer[0]);
                         choice.setSelected(active);
-                        if (active) label.setTextColor(dark ? 0xFF91C9FF : 0xFF155BC4);
+                        if (active) {
+                            label.setTextColor(dark ? 0xFF91C9FF : 0xFF155BC4);
+                            countBadge.setTextColor(dark ? 0xFF91C9FF : 0xFF155BC4);
+                        }
                         choice.setBackgroundResource(selectableBackground(activity));
                         underlineRecordingRow(choice, label, dark);
                         choice.setOnClickListener(view -> {

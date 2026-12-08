@@ -313,6 +313,8 @@ public final class ThanosEffect {
         ChatDissolve particles = new ChatDissolve(bitmap, page.getContext());
         particles.setBounds(visible);
         overlayHost.getOverlay().add(particles);
+        activeDissolveCount++;
+        final boolean[] endedFlag = { false };
         android.animation.ValueAnimator animation = android.animation.ValueAnimator.ofFloat(0f, 1f);
         animation.setDuration(Math.max(1, Math.round(particles.durationMs * durationScale)));
         animation.setInterpolator(new LinearInterpolator());
@@ -330,6 +332,10 @@ public final class ThanosEffect {
             private boolean canceled;
             @Override public void onAnimationCancel(android.animation.Animator ended) { canceled = true; }
             @Override public void onAnimationEnd(android.animation.Animator ended) {
+                if (!endedFlag[0]) {
+                    endedFlag[0] = true;
+                    activeDissolveCount = Math.max(0, activeDissolveCount - 1);
+                }
                 overlayHost.removeOnAttachStateChangeListener(detach);
                 overlayHost.getOverlay().remove(particles);
                 particles.recycle();
@@ -788,6 +794,7 @@ public final class ThanosEffect {
         private static final float TIME_SCALE = 1.15f;
         // [Antigravity 2026-12-06] Cap particle count to prevent UI-thread ANR at high density
         static final int MAX_PARTICLES = 4000;
+        static final int MAX_PARTICLES_GLASS = 1800;
         private final Bitmap snapshot;
         private final float density;
         private final int tile;
@@ -815,7 +822,9 @@ public final class ThanosEffect {
             durationMs = fadeMs + Math.round((sweep + variation / 1.2f) / TIME_SCALE * 1000f) + 250;
             fadeLife = 1.2f * TIME_SCALE * fadeMs / 1000f;
             int width = snapshot.getWidth(), height = snapshot.getHeight();
-            tile = computeTileSize(width, height, Control.DENSITY.get(prefs));
+            int maxBudget = app.template.extension.zalo.navigation.ZenLiquidGlass.isActive(context)
+                ? MAX_PARTICLES_GLASS : MAX_PARTICLES;
+            tile = computeTileSize(width, height, Control.DENSITY.get(prefs), maxBudget);
             float burstSpeed = 26f * density * Control.SPEED.get(prefs) / 100f;
             columns = (width + tile - 1) / tile;
             int count = columns * ((height + tile - 1) / tile);
@@ -838,9 +847,13 @@ public final class ThanosEffect {
 
         // [Antigravity 2026-12-06] Pure helper for tile sizing with hard particle budget
         static int computeTileSize(int width, int height, int densityPercent) {
+            return computeTileSize(width, height, densityPercent, MAX_PARTICLES);
+        }
+
+        static int computeTileSize(int width, int height, int densityPercent, int maxBudget) {
             int resolution = Math.max(1, 80 * densityPercent / 100);
             int byAxis = Math.max(3, (Math.max(width, height) + resolution - 1) / resolution);
-            int byBudget = (int) Math.ceil(Math.sqrt((double) Math.max(1, width) * Math.max(1, height) / MAX_PARTICLES));
+            int byBudget = (int) Math.ceil(Math.sqrt((double) Math.max(1, width) * Math.max(1, height) / Math.max(1, maxBudget)));
             return Math.max(byAxis, Math.max(3, byBudget));
         }
 

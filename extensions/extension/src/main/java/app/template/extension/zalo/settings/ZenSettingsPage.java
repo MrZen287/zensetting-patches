@@ -171,6 +171,17 @@ public final class ZenSettingsPage {
         showPersonalZenSettings(context, source, () -> {});
     }
 
+    public static void openZaloSettings(Context context) {
+        if (context == null) return;
+        try {
+            if (!FoldMessages.openSettingsInList(null, snapshot -> showPersonalZenSettings(context, null))) {
+                openNativeZaloSettings(context.getClassLoader());
+            }
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            android.util.Log.w("ZenSettingsPage", "Could not open Zalo settings", failure);
+        }
+    }
+
     public static void showFromDock(View source, Runnable onDismiss) {
         animateSettingsGear(source);
         showPersonalZenSettings(source.getContext(), source, onDismiss);
@@ -430,6 +441,7 @@ public final class ZenSettingsPage {
         String discoveryLabel = vietnamese ? "Ẩn tab Khám phá" : "Hide Discovery tab";
         SharedPreferences prefs = ZenPrefs.of(context);
         if ((features & FEATURE_CUSTOM_FONT) != 0) CustomFont.trackForRestart(context);
+        RestartPrompt.track(ZenPrefs.LIQUID_GLASS_NAV, prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true));
         Map<String, Object> restartSnapshot = RestartPrompt.snapshot();
         Dialog page = ZaloUi.page(context, "Cài đặt Zen", darkMode);
         boolean[] appearanceChanged = { false };
@@ -437,7 +449,7 @@ public final class ZenSettingsPage {
         android.graphics.Bitmap[] pendingThanosSnapshot = { initialThanosSnapshot };
         java.util.function.Consumer<android.graphics.Bitmap> reopenFromZaloSettings =
             snap -> show(context, darkMode, state, onDismiss, snap);
-        prefs.edit().remove(ZenPrefs.STOCK_APPEARANCE).remove(ZenPrefs.FOLD_COLUMN_SHADOW).apply();
+        prefs.edit().remove(ZenPrefs.FOLD_COLUMN_SHADOW).apply();
         page.setOnDismissListener(dialog -> {
             if (pendingThanosSnapshot[0] != null) {
                 if (!pendingThanosSnapshot[0].isRecycled()) pendingThanosSnapshot[0].recycle();
@@ -529,7 +541,8 @@ public final class ZenSettingsPage {
                     if (customizeItem[0] != null) ZaloUi.setChildRowVisible(list, customizeItem[0], checked, true);
                     if (prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true) == checked) return;
                     prefs.edit().putBoolean(ZenPrefs.LIQUID_GLASS_NAV, checked).apply();
-                    appearanceChanged[0] = true;
+                    RestartPrompt.changed(ZenPrefs.LIQUID_GLASS_NAV, checked);
+                    RestartPrompt.ask(context, darkMode, () -> {});
                 });
             String bubbleGlassLabel = vietnamese ? "Nền glass (Beta)" : "Glass chat bubbles (Beta)";
             boolean bubbleGlassOn = glassOn && prefs.getBoolean(ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true);
