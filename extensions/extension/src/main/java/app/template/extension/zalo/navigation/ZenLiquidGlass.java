@@ -32,6 +32,7 @@ import app.template.extension.zalo.ui.ZaloUi;
  * cover screens and Fold two-column layouts.
  */
 public final class ZenLiquidGlass {
+    public static final float CAPSULE_RADIUS_DP = 999f;
     private static final String TAG = "ZenLiquidGlass";
     private static final int WRAPPED_TAG = 0x7e0f0511;
     private static final int SURFACE_PRESS_TAG = 0x7e0f0512;
@@ -49,12 +50,20 @@ public final class ZenLiquidGlass {
             && !ZenPrefs.stockAppearance(context);
     }
 
+    /** True when both Liquid Glass and Nền glass (Beta) for chat bubbles are enabled. */
+    public static boolean isChatBubbleGlassActive(Context context) {
+        return isActive(context) && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true);
+    }
+
     public static LiquidGlassView createSurface(Context context, View backdropSource,
             float cornerRadiusDp, boolean allowPress) {
         LiquidGlassView glass = new LiquidGlassView(context);
         glass.setTag(SURFACE_PRESS_TAG, allowPress);
         glass.setCornerRadius(dpf(context, cornerRadiusDp));
         if (backdropSource != null) glass.setBackdropSource(backdropSource);
+        glass.setBackdropBaseColor(LiquidGlassNav.baseColor(backdropSource, context));
+        glass.setDynamicBackground(true);
+        glass.setElevation(dpf(context, 6f));
         applyLook(glass, context);
         SURFACES.add(glass);
         return glass;
@@ -77,6 +86,10 @@ public final class ZenLiquidGlass {
                 glass.setPressEffect(false);
             }
             LiquidGlassNav.applyThemeEdge(glass, dark);
+            // Soft frosted veil + subtle hairline border so glass pills stay clearly separated from any backdrop.
+            glass.setBlurRadius(dpf(context, Math.max(10f, config.blurDp)));
+            glass.setTints(dark ? 0x5A162030 : 0x5EFFFFFF, dark ? 0xCC1C2433 : 0xD8FFFFFF, dark ? 0x4EFFFFFF : 0x2C000000);
+            glass.setLensHairline(true);
             glass.invalidate();
         } catch (RuntimeException | LinkageError failure) {
             ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "applyLook failed", failure);
@@ -135,10 +148,31 @@ public final class ZenLiquidGlass {
         Window window = activity.getWindow();
         if (window == null) return;
         try {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.setStatusBarColor(Color.TRANSPARENT);
-            if (Build.VERSION.SDK_INT >= 29) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            int flags = attrs != null ? attrs.flags : 0;
+            if ((flags & WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS) != 0) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+            }
+            if ((flags & WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS) == 0) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            }
+            if (Build.VERSION.SDK_INT >= 30 && attrs != null) {
+                android.view.Display display = activity.getDisplay();
+                if (display != null) {
+                    float bestHz = 0f;
+                    for (android.view.Display.Mode m : display.getSupportedModes()) {
+                        if (m.getRefreshRate() > bestHz) bestHz = m.getRefreshRate();
+                    }
+                    if (bestHz >= 90f && Math.abs(attrs.preferredRefreshRate - bestHz) > 1f) {
+                        attrs.preferredRefreshRate = bestHz;
+                        window.setAttributes(attrs);
+                    }
+                }
+            }
+            if (window.getStatusBarColor() != Color.TRANSPARENT) {
+                window.setStatusBarColor(Color.TRANSPARENT);
+            }
+            if (Build.VERSION.SDK_INT >= 29 && window.isStatusBarContrastEnforced()) {
                 window.setStatusBarContrastEnforced(false);
             }
             View decor = window.getDecorView();
@@ -146,13 +180,16 @@ public final class ZenLiquidGlass {
                 WindowInsetsController controller = window.getInsetsController();
                 if (controller != null) {
                     int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-                    controller.setSystemBarsAppearance(darkMode ? 0 : light, light);
+                    // Status bar sits over the 80% Zalo blue top gradient, so keep status icons white.
+                    if ((controller.getSystemBarsAppearance() & light) != 0) {
+                        controller.setSystemBarsAppearance(0, light);
+                    }
                 }
             } else {
-                int flags = decor.getSystemUiVisibility();
-                if (darkMode) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-                decor.setSystemUiVisibility(flags);
+                int sysFlags = decor.getSystemUiVisibility();
+                if ((sysFlags & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0) {
+                    decor.setSystemUiVisibility(sysFlags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                }
             }
         } catch (RuntimeException | LinkageError failure) {
             ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "transparent status bar failed", failure);
@@ -173,6 +210,86 @@ public final class ZenLiquidGlass {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         }
         return glass;
+    }
+
+    public static View createTopBlueGradient(Context context) {
+        View v = new View(context);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        v.setClickable(false);
+        v.setFocusable(false);
+        updateTopBlueGradient(v, ZaloUi.isDarkMode(context));
+        return v;
+    }
+
+    public static void updateTopBlueGradient(View v, boolean darkMode) {
+        if (v == null) return;
+        boolean hadBackground = v.getBackground() != null;
+        int[] colors = darkMode
+            ? new int[] { 0x99002D72, 0x4D002054, 0x00001840 }
+            : new int[] { 0x8C0068FF, 0x450068FF, 0x000068FF };
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        v.setBackground(gd);
+        if (hadBackground && v.isShown() && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            v.animate().cancel();
+            v.setAlpha(0.35f);
+            v.animate()
+                .alpha(1f)
+                .setDuration(220L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f))
+                .start();
+        }
+    }
+
+    /**
+     * Styles a sub-screen header bar (Zen Settings, Recording Library) to match the main app's
+     * Liquid Glass capsule pill + readable foreground colors on top of the translucent blue gradient.
+     */
+    public static void styleGlassHeaderBar(View bar, boolean darkMode) {
+        if (bar == null) return;
+        Context ctx = bar.getContext();
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+        pill.setColor(darkMode ? 0x661C2433 : 0xB8FFFFFF);
+        pill.setCornerRadius(dpf(ctx, CAPSULE_RADIUS_DP));
+        pill.setStroke(Math.max(1, dp(ctx, 1)), darkMode ? 0x44FFFFFF : 0xD8FFFFFF);
+        bar.setBackground(pill);
+        bar.setElevation(dpf(ctx, 4f));
+        if (bar.getLayoutParams() instanceof ViewGroup.MarginLayoutParams mlp) {
+            int mh = dp(ctx, 10);
+            int mv = dp(ctx, 6);
+            mlp.setMargins(mh, mv, mh, mv);
+            bar.setLayoutParams(mlp);
+        }
+        int fg = ZaloUi.primaryText(ctx, darkMode);
+        tintHeaderForeground(bar, fg);
+    }
+
+    /** Applies the shared translucent Zalo blue top gradient background to a full-screen header container. */
+    public static void applyTopGradientBackground(View container, boolean darkMode) {
+        if (container == null) return;
+        int[] colors = darkMode
+            ? new int[] { 0x99002D72, 0x4D002054, 0x00001840 }
+            : new int[] { 0x8C0068FF, 0x450068FF, 0x000068FF };
+        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        container.setBackground(gd);
+    }
+
+    private static void tintHeaderForeground(View view, int color) {
+        if (view == null) return;
+        if ("zen_message_header_avatar".equals(view.getTag())) return;
+        String cls = view.getClass().getSimpleName();
+        if (cls.contains("Avatar")) return;
+        if (view instanceof android.widget.TextView tv) {
+            tv.setTextColor(color);
+        } else if (view instanceof android.widget.ImageView iv) {
+            iv.setImageTintList(android.content.res.ColorStateList.valueOf(color));
+            iv.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+        } else if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                tintHeaderForeground(group.getChildAt(i), color);
+            }
+        }
     }
 
     public static void clearOpaqueBackground(View view) {

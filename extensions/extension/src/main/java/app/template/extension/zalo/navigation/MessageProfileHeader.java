@@ -70,6 +70,25 @@ public final class MessageProfileHeader {
     private FoldChrome.HeaderBackdrop avatarBackdrop;
     private android.graphics.drawable.Drawable originalHeaderBackground;
     private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView headerGlass;
+    private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView searchGlass;
+    private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView qrGlass;
+    private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView addGlass;
+    private View topGradient;
+    private android.widget.ImageView moreMenuButton;
+    private boolean hiddenQrByCompact;
+    private boolean hiddenAddByCompact;
+    private Boolean lastHeaderGlassDark;
+    private long lastHeaderTintMs;
+    private int targetHeaderGlassW = -1;
+    private int currentHeaderGlassW = -1;
+    private android.animation.ValueAnimator headerGlassMorphAnim;
+    private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView[] trailingGlassPills;
+    private final int[] tmpParentLoc = new int[2];
+    private final int[] tmpViewLoc = new int[2];
+    private final int[] tmpSortLocA = new int[2];
+    private final int[] tmpSortLocB = new int[2];
+    private final java.util.ArrayList<View> tmpTrailing = new java.util.ArrayList<>(4);
+    private final java.util.ArrayDeque<View> tmpQueue = new java.util.ArrayDeque<>(16);
     private long nextRefresh;
     private String avatarUrl;
     private String originalName;
@@ -335,21 +354,49 @@ public final class MessageProfileHeader {
     private void updateHeaderBackground(boolean enabled) {
         Context context = actionBar.getContext();
         if (ZenLiquidGlass.isActive(context)) {
-            if (actionBar.getBackground() != null) {
+            android.graphics.drawable.Drawable currentBg = actionBar.getBackground();
+            if (currentBg != null && !(currentBg instanceof android.graphics.drawable.ColorDrawable cd && cd.getColor() == Color.TRANSPARENT)) {
                 FoldChrome.setHeaderBackground(actionBar, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             }
-            if (headerGlass == null && row != null && row.getParent() instanceof ViewGroup) {
-                headerGlass = ZenLiquidGlass.wrapInPlace(row, pager, 22f, false);
-                if (headerGlass != null && headerGlass.getLayoutParams() instanceof ViewGroup.MarginLayoutParams mp) {
-                    int side = size(8);
-                    mp.leftMargin = side;
-                    mp.rightMargin = side;
-                    headerGlass.setLayoutParams(mp);
+            ZenLiquidGlass.clearOpaqueBackground(row);
+            ZenLiquidGlass.clearOpaqueBackground(search);
+            if (headerGlass == null && actionBar.getParent() instanceof ViewGroup parent) {
+                int idx = Math.max(0, parent.indexOfChild(actionBar));
+                topGradient = ZenLiquidGlass.createTopBlueGradient(context);
+                if (parent instanceof FrameLayout) {
+                    parent.addView(topGradient, idx, new FrameLayout.LayoutParams(0, 0));
+                } else {
+                    parent.addView(topGradient, idx, new ViewGroup.LayoutParams(0, 0));
                 }
+                int pillIdx = idx + 1;
+                headerGlass = createHeaderPill(context, parent, pillIdx);
+                searchGlass = createHeaderPill(context, parent, pillIdx);
+                qrGlass = createHeaderPill(context, parent, pillIdx);
+                addGlass = createHeaderPill(context, parent, pillIdx);
+                trailingGlassPills = new app.template.extension.zalo.navigation.liquidglass.LiquidGlassView[] {
+                    addGlass, qrGlass, searchGlass
+                };
+                lastHeaderGlassDark = null;
+                lastHeaderTintMs = 0L;
             }
-            int iconColor = app.template.extension.zalo.ui.ZaloUi.primaryText(context,
-                app.template.extension.zalo.ui.ZaloUi.isDarkMode(context));
-            tintHeaderIcons(row, iconColor);
+            if (headerGlass != null) {
+                syncHeaderGlassBounds();
+                float minZ = headerGlass.getElevation() + 1f;
+                if (actionBar.getElevation() < minZ) actionBar.setElevation(minZ);
+            }
+            boolean isDark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(context);
+            long now = SystemClock.uptimeMillis();
+            boolean darkChanged = lastHeaderGlassDark == null || lastHeaderGlassDark != isDark;
+            if (darkChanged) {
+                lastHeaderGlassDark = isDark;
+                if (topGradient != null) ZenLiquidGlass.updateTopBlueGradient(topGradient, isDark);
+            }
+            if (darkChanged || (now - lastHeaderTintMs) >= 250L) {
+                lastHeaderTintMs = now;
+                int fgColor = app.template.extension.zalo.ui.ZaloUi.primaryText(context, isDark);
+                int hintColor = app.template.extension.zalo.ui.ZaloUi.secondaryText(isDark);
+                tintHeaderReadability(actionBar, fgColor, hintColor);
+            }
             return;
         }
         android.graphics.drawable.Drawable current = actionBar.getBackground();
@@ -365,14 +412,407 @@ public final class MessageProfileHeader {
         }
     }
 
-    private static void tintHeaderIcons(View view, int color) {
+    private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView createHeaderPill(
+            Context context, ViewGroup parent, int index) {
+        // Use sibling pager as backdrop so invalidating the glass never loops on an ancestor.
+        app.template.extension.zalo.navigation.liquidglass.LiquidGlassView pill =
+            ZenLiquidGlass.createSurface(context, pager, ZenLiquidGlass.CAPSULE_RADIUS_DP, false);
+        pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (parent instanceof FrameLayout) {
+            parent.addView(pill, index, new FrameLayout.LayoutParams(0, 0));
+        } else {
+            parent.addView(pill, index, new ViewGroup.LayoutParams(0, 0));
+        }
+        return pill;
+    }
+
+    private void syncHeaderGlassBounds() {
+        if (headerGlass == null || actionBar == null || !(headerGlass.getParent() instanceof ViewGroup parent)) return;
+        if (actionBar.getVisibility() != View.VISIBLE || actionBar.getWidth() <= 0 || actionBar.getHeight() <= 0) {
+            hideGlass(topGradient);
+            hideGlass(headerGlass);
+            hideGlass(searchGlass);
+            hideGlass(qrGlass);
+            hideGlass(addGlass);
+            return;
+        }
+        int[] parentLoc = tmpParentLoc;
+        int[] viewLoc = tmpViewLoc;
+        parent.getLocationInWindow(parentLoc);
+        int pillH = size(AVATAR_SIZE_DP);
+        int circleSize = size(40);
+        int circleGap = size(6);
+        int sideMargin = size(8);
+
+        int centerY;
+        int avatarLeft = sideMargin;
+        if (compact && avatarSlot != null && avatarSlot.isShown() && avatarSlot.getHeight() > 0) {
+            avatarSlot.getLocationInWindow(viewLoc);
+            centerY = (viewLoc[1] - parentLoc[1]) + avatarSlot.getHeight() / 2;
+            avatarLeft = Math.max(0, viewLoc[0] - parentLoc[0]);
+        } else {
+            search.getLocationInWindow(viewLoc);
+            centerY = (viewLoc[1] - parentLoc[1]) + search.getHeight() / 2;
+            avatarLeft = sideMargin;
+        }
+
+        View qrView = qrId != 0 ? actionBar.findViewById(qrId) : null;
+        View addView = addId != 0 ? actionBar.findViewById(addId) : null;
+        boolean onContactsTab = !compact && isContactsTabActive();
+
+        if (compact) {
+            // Messages tab (both Cover & Fold):
+            // - Main pill (LH-01) contains Avatar + Name + Search icon inside its right end.
+            // - Single right circular glass button holds a vertical 3-dot (⋮) menu opening QR & (+).
+            hideGlass(qrGlass);
+            hideGlass(searchGlass);
+            if (qrView != null && qrView.getVisibility() == View.VISIBLE) {
+                qrView.setVisibility(View.INVISIBLE);
+                hiddenQrByCompact = true;
+            }
+            if (addView != null && addView.getVisibility() == View.VISIBLE) {
+                addView.setVisibility(View.INVISIBLE);
+                hiddenAddByCompact = true;
+            }
+
+            int menuX = actionBar.getWidth() - sideMargin - circleSize;
+            int menuY = centerY - circleSize / 2;
+            placePill(addGlass, menuX, menuY, circleSize, circleSize);
+            ensureMoreMenuButton(parent, menuX, menuY, circleSize, qrView, addView);
+
+            int pillRight = menuX - circleGap;
+            int targetW = (avatarOnlyMode || name.getVisibility() != View.VISIBLE)
+                ? pillH : Math.max(pillH, pillRight - avatarLeft);
+            int pillTop = centerY - pillH / 2;
+            applyHeaderPillMorph(avatarLeft, pillTop, targetW, pillH);
+
+            // Keep Search icon visible & cleanly centered inside the right end of LH-01 pill.
+            if (searchButton != null) {
+                if (searchButton.getVisibility() != View.VISIBLE) searchButton.setVisibility(View.VISIBLE);
+                searchButton.getLocationInWindow(viewLoc);
+                float baseCx = (viewLoc[0] - parentLoc[0]) - searchButton.getTranslationX() + searchButton.getWidth() / 2f;
+                float baseCy = (viewLoc[1] - parentLoc[1]) - searchButton.getTranslationY() + searchButton.getHeight() / 2f;
+                float targetCx = (avatarLeft + targetW) - size(20);
+                float sx = targetCx - baseCx;
+                float sy = centerY - baseCy;
+                if (Math.abs(searchButton.getTranslationX() - sx) > 0.5f) searchButton.setTranslationX(sx);
+                if (Math.abs(searchButton.getTranslationY() - sy) > 0.5f) searchButton.setTranslationY(sy);
+            }
+        } else if (onContactsTab) {
+            restoreCompactHiddenButtons(qrView, addView);
+            // Contacts tab: Search circle on far left + Title/Search pill in center + Friend Requests circle on far right.
+            hideGlass(moreMenuButton);
+            hideGlass(qrGlass);
+            int leftCircleX = sideMargin;
+            int rightCircleX = actionBar.getWidth() - sideMargin - circleSize;
+            int circleY = centerY - circleSize / 2;
+
+            placePill(searchGlass, leftCircleX, circleY, circleSize, circleSize);
+            if (searchButton != null && searchButton.isShown() && searchButton.getWidth() > 0) {
+                centerAnchor(searchButton, parentLoc, leftCircleX + circleSize / 2f, centerY);
+            }
+
+            java.util.ArrayList<View> trailing = collectTrailingButtons(parentLoc[0], leftCircleX + circleSize);
+            View friendReqBtn = trailing.isEmpty() ? null : trailing.get(0);
+            if (friendReqBtn != null && friendReqBtn.isShown()) {
+                placePill(addGlass, rightCircleX, circleY, circleSize, circleSize);
+                centerAnchor(friendReqBtn, parentLoc, rightCircleX + circleSize / 2f, centerY);
+            } else {
+                hideGlass(addGlass);
+            }
+
+            int pillLeft = leftCircleX + circleSize + circleGap;
+            int pillRight = (friendReqBtn != null && friendReqBtn.isShown())
+                ? (rightCircleX - circleGap) : (actionBar.getWidth() - sideMargin);
+            applyHeaderPillMorph(pillLeft, centerY - pillH / 2, Math.max(pillH, pillRight - pillLeft), pillH);
+        } else {
+            restoreCompactHiddenButtons(qrView, addView);
+            // Other tabs (Discovery / Timeline / Personal / Universal Search):
+            hideGlass(moreMenuButton);
+            if (searchButton != null && (searchButton.getTranslationX() != 0f || searchButton.getTranslationY() != 0f)) {
+                searchButton.setTranslationX(0f);
+                searchButton.setTranslationY(0f);
+            }
+            java.util.ArrayList<View> anchors = collectTrailingButtons(parentLoc[0], avatarLeft + pillH);
+            app.template.extension.zalo.navigation.liquidglass.LiquidGlassView[] pills = trailingGlassPills;
+            int cursorRight = actionBar.getWidth() - sideMargin;
+            if (pills != null) {
+                for (int i = 0; i < pills.length; i++) {
+                    app.template.extension.zalo.navigation.liquidglass.LiquidGlassView pill = pills[i];
+                    View anchor = i < anchors.size() ? anchors.get(i) : null;
+                    if (anchor == null || !anchor.isShown() || anchor.getWidth() <= 0 || anchor.getHeight() <= 0) {
+                        hideGlass(pill);
+                        continue;
+                    }
+                    int x = cursorRight - circleSize;
+                    int y = centerY - circleSize / 2;
+                    placePill(pill, x, y, circleSize, circleSize);
+                    centerAnchor(anchor, parentLoc, x + circleSize / 2f, centerY);
+                    cursorRight = x - circleGap;
+                }
+            }
+            applyHeaderPillMorph(avatarLeft, centerY - pillH / 2, Math.max(pillH, cursorRight - avatarLeft), pillH);
+        }
+
+        if (topGradient != null) {
+            int gradBottom = centerY + pillH / 2;
+            int gradWidth = FoldMessages.isFoldWidth(pager) && parent.getWidth() > 0
+                ? parent.getWidth() : actionBar.getWidth();
+            placePill(topGradient, 0, 0, gradWidth, gradBottom);
+        }
+    }
+
+    private void restoreCompactHiddenButtons(View qrView, View addView) {
+        if (hiddenQrByCompact) {
+            hiddenQrByCompact = false;
+            if (qrView != null && qrView.getVisibility() == View.INVISIBLE) qrView.setVisibility(View.VISIBLE);
+        }
+        if (hiddenAddByCompact) {
+            hiddenAddByCompact = false;
+            if (addView != null && addView.getVisibility() == View.INVISIBLE) addView.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void centerAnchor(View anchor, int[] parentLoc, float targetCx, float targetCy) {
+        anchor.getLocationInWindow(tmpViewLoc);
+        float baseCx = (tmpViewLoc[0] - parentLoc[0]) - anchor.getTranslationX() + anchor.getWidth() / 2f;
+        float baseCy = (tmpViewLoc[1] - parentLoc[1]) - anchor.getTranslationY() + anchor.getHeight() / 2f;
+        float sx = targetCx - baseCx;
+        float sy = targetCy - baseCy;
+        if (Math.abs(anchor.getTranslationX() - sx) > 0.5f) anchor.setTranslationX(sx);
+        if (Math.abs(anchor.getTranslationY() - sy) > 0.5f) anchor.setTranslationY(sy);
+    }
+
+    private void applyHeaderPillMorph(int left, int top, int targetW, int pillH) {
+        if (targetHeaderGlassW < 0 || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            targetHeaderGlassW = targetW;
+            currentHeaderGlassW = targetW;
+        } else if (Math.abs(targetHeaderGlassW - targetW) > 4) {
+            int startW = currentHeaderGlassW > 0 ? currentHeaderGlassW : targetW;
+            targetHeaderGlassW = targetW;
+            if (headerGlassMorphAnim != null) headerGlassMorphAnim.cancel();
+            final int animLeft = left;
+            final int animTop = top;
+            final int animH = pillH;
+            headerGlassMorphAnim = android.animation.ValueAnimator.ofInt(startW, targetW);
+            headerGlassMorphAnim.setDuration(210L);
+            headerGlassMorphAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f));
+            headerGlassMorphAnim.addUpdateListener(va -> {
+                currentHeaderGlassW = (int) va.getAnimatedValue();
+                placePill(headerGlass, animLeft, animTop, currentHeaderGlassW, animH);
+            });
+            headerGlassMorphAnim.start();
+        }
+        int drawW = (headerGlassMorphAnim != null && headerGlassMorphAnim.isRunning() && currentHeaderGlassW > 0)
+            ? currentHeaderGlassW : targetW;
+        placePill(headerGlass, left, top, drawW, pillH);
+    }
+
+    private boolean isContactsTabActive() {
+        try {
+            if (contactsPage != null && mainTab != null) {
+                Object page = contactsPage.invoke(mainTab);
+                if (page instanceof View v && v.isShown()) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    private void ensureMoreMenuButton(ViewGroup parent, int x, int y, int circleSize, View qrView, View addView) {
+        Context ctx = actionBar.getContext();
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(ctx);
+        int dotColor = app.template.extension.zalo.ui.ZaloUi.primaryText(ctx, dark);
+        if (moreMenuButton == null) {
+            moreMenuButton = new android.widget.ImageView(ctx);
+            moreMenuButton.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            moreMenuButton.setContentDescription("Thêm tuỳ chọn");
+            moreMenuButton.setElevation(ZenLiquidGlass.dpf(ctx, 10f));
+            moreMenuButton.setImageDrawable(createVerticalDotsDrawable(ctx, dotColor));
+            moreMenuButton.setTag(HEADER_TINT_TAG, dotColor);
+            if (parent instanceof FrameLayout) {
+                parent.addView(moreMenuButton, new FrameLayout.LayoutParams(circleSize, circleSize));
+            } else {
+                parent.addView(moreMenuButton, new ViewGroup.LayoutParams(circleSize, circleSize));
+            }
+        } else if (!Integer.valueOf(dotColor).equals(moreMenuButton.getTag(HEADER_TINT_TAG))) {
+            moreMenuButton.setTag(HEADER_TINT_TAG, dotColor);
+            moreMenuButton.setImageDrawable(createVerticalDotsDrawable(ctx, dotColor));
+        }
+        moreMenuButton.setOnClickListener(v -> showHeaderMorePopup(v, qrView, addView));
+        placePill(moreMenuButton, x, y, circleSize, circleSize);
+    }
+
+    private static android.graphics.drawable.Drawable createVerticalDotsDrawable(Context ctx, int color) {
+        int sz = ZenLiquidGlass.dp(ctx, 20);
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            { p.setColor(color); p.setStyle(android.graphics.Paint.Style.FILL); }
+            @Override public int getIntrinsicWidth() { return sz; }
+            @Override public int getIntrinsicHeight() { return sz; }
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float cx = b.exactCenterX();
+                float cy = b.exactCenterY();
+                float r = sz * 0.105f;
+                float gap = sz * 0.28f;
+                c.drawCircle(cx, cy - gap, r, p);
+                c.drawCircle(cx, cy, r, p);
+                c.drawCircle(cx, cy + gap, r, p);
+            }
+            @Override public void setAlpha(int a) { p.setAlpha(a); }
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    private void showHeaderMorePopup(View anchor, View qrView, View addView) {
+        Context ctx = anchor.getContext();
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(ctx);
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(dark ? 0xEA1C2433 : 0xF2FFFFFF);
+        bg.setCornerRadius(ZenLiquidGlass.dpf(ctx, 18f));
+        bg.setStroke(Math.max(1, size(1)), dark ? 0x44FFFFFF : 0x26000000);
+        card.setBackground(bg);
+        int pad = size(6);
+        card.setPadding(pad, pad, pad, pad);
+
+        android.widget.PopupWindow popup = new android.widget.PopupWindow(
+            card, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setElevation(ZenLiquidGlass.dpf(ctx, 12f));
+        popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+
+        if (qrView != null) {
+            card.addView(buildPopupRow(ctx, "Quét mã QR", dark, () -> {
+                popup.dismiss();
+                qrView.performClick();
+            }));
+        }
+        if (addView != null) {
+            card.addView(buildPopupRow(ctx, "Thêm bạn / Tạo nhóm (+)", dark, () -> {
+                popup.dismiss();
+                addView.performClick();
+            }));
+        }
+        if (card.getChildCount() > 0) {
+            popup.showAsDropDown(anchor, -size(120), size(6));
+        }
+    }
+
+    private TextView buildPopupRow(Context ctx, String label, boolean dark, Runnable action) {
+        TextView tv = new TextView(ctx);
+        tv.setText(label);
+        tv.setTextColor(app.template.extension.zalo.ui.ZaloUi.primaryText(ctx, dark));
+        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setPadding(size(14), size(10), size(14), size(10));
+        tv.setOnClickListener(v -> action.run());
+        return tv;
+    }
+
+    private static void placePill(View pill, int x, int y, int w, int h) {
+        if (pill == null) return;
+        if (w <= 0 || h <= 0) {
+            hideGlass(pill);
+            return;
+        }
+        if (pill.getVisibility() != View.VISIBLE) {
+            pill.setVisibility(View.VISIBLE);
+            if (pill instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView
+                    && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                pill.animate().cancel();
+                pill.setAlpha(0f);
+                pill.setScaleX(0.86f);
+                pill.setScaleY(0.86f);
+                pill.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(170L)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(2.0f))
+                    .start();
+            }
+        }
+        ViewGroup.LayoutParams lp = pill.getLayoutParams();
+        if (lp.width != w || lp.height != h) {
+            lp.width = w;
+            lp.height = h;
+            pill.setLayoutParams(lp);
+        }
+        if (pill.getX() != x) pill.setX(x);
+        if (pill.getY() != y) pill.setY(y);
+    }
+
+    private static void hideGlass(View pill) {
+        if (pill != null && pill.getVisibility() != View.GONE) pill.setVisibility(View.GONE);
+    }
+
+    private java.util.ArrayList<View> collectTrailingButtons(int parentWinX, int minXInParent) {
+        tmpTrailing.clear();
+        tmpQueue.clear();
+        int maxBtnW = size(56);
+        tmpQueue.add(actionBar);
+        while (!tmpQueue.isEmpty()) {
+            View v = tmpQueue.poll();
+            if (v == null || !v.isShown() || v == avatarSlot || v == name) continue;
+            if ("zen_message_header_avatar".equals(v.getTag())) continue;
+            boolean isBtn = (v instanceof android.widget.ImageView || v.isClickable())
+                && v != search && v != row && v != actionBar
+                && v.getWidth() > 0 && v.getWidth() <= maxBtnW
+                && v.getHeight() > 0 && v.getHeight() <= maxBtnW;
+            if (isBtn) {
+                v.getLocationInWindow(tmpViewLoc);
+                int baseX = (tmpViewLoc[0] - parentWinX) - Math.round(v.getTranslationX());
+                if (baseX >= minXInParent) {
+                    tmpTrailing.add(v);
+                    continue;
+                }
+            }
+            if (v instanceof ViewGroup vg && v != search) {
+                for (int i = 0; i < vg.getChildCount(); i++) {
+                    tmpQueue.add(vg.getChildAt(i));
+                }
+            }
+        }
+        // Sort right-to-left by untranslated X coordinate so cursorRight packs them cleanly from the right edge.
+        if (tmpTrailing.size() > 1) {
+            tmpTrailing.sort((a, b) -> {
+                a.getLocationInWindow(tmpSortLocA);
+                b.getLocationInWindow(tmpSortLocB);
+                int xa = tmpSortLocA[0] - Math.round(a.getTranslationX());
+                int xb = tmpSortLocB[0] - Math.round(b.getTranslationX());
+                return Integer.compare(xb, xa);
+            });
+        }
+        return tmpTrailing;
+    }
+
+    private static final int HEADER_TINT_TAG = 0x7e0f0561;
+
+    private static void tintHeaderReadability(View view, int fgColor, int hintColor) {
         if (view == null) return;
         if ("zen_message_header_avatar".equals(view.getTag())) return;
-        if (view instanceof android.widget.ImageView iv) {
-            iv.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+        String cls = view.getClass().getSimpleName();
+        if (cls.contains("Avatar")) return;
+        if (view instanceof android.widget.TextView tv) {
+            if (tv.getCurrentTextColor() != fgColor) tv.setTextColor(fgColor);
+            if (tv.getCurrentHintTextColor() != hintColor) tv.setHintTextColor(hintColor);
+        } else if (view instanceof android.widget.ImageView iv) {
+            if (!Integer.valueOf(fgColor).equals(iv.getTag(HEADER_TINT_TAG))) {
+                iv.setTag(HEADER_TINT_TAG, fgColor);
+                iv.setImageTintList(android.content.res.ColorStateList.valueOf(fgColor));
+                iv.setColorFilter(fgColor, android.graphics.PorterDuff.Mode.SRC_IN);
+                android.graphics.drawable.Drawable d = iv.getDrawable();
+                if (d != null) {
+                    d.mutate();
+                    d.setTint(fgColor);
+                    d.setColorFilter(fgColor, android.graphics.PorterDuff.Mode.SRC_IN);
+                }
+            }
         } else if (view instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
-                tintHeaderIcons(group.getChildAt(i), color);
+                tintHeaderReadability(group.getChildAt(i), fgColor, hintColor);
             }
         }
     }
@@ -439,9 +879,8 @@ public final class MessageProfileHeader {
         if (!rtl && !FoldMessages.isFoldWidth(pager) && avatarSlot.getWidth() > 0) {
             int listCenterX = FoldMessages.visibleListAvatarCenterX(pager);
             if (listCenterX > 0) {
-                int[] barLocation = new int[2];
-                actionBar.getLocationInWindow(barLocation);
-                int identityBaseLeft = barLocation[0] + edge;
+                actionBar.getLocationInWindow(tmpViewLoc);
+                int identityBaseLeft = tmpViewLoc[0] + edge;
                 int desiredAvatarLeft = listCenterX - avatarSlot.getWidth() / 2;
                 start = Math.max(0, desiredAvatarLeft - identityBaseLeft);
             } else {

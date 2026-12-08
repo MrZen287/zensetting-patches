@@ -37,6 +37,9 @@ import android.graphics.Shader;
 import android.os.Build;
 import android.view.View;
 
+import app.template.extension.zalo.buglog.Patch;
+import app.template.extension.zalo.buglog.ZenLog;
+
 /**
  * API 31+ GPU backdrop: records the backdrop source into a {@link RenderNode} (skipping the glass)
  * with a blur and saturation {@link RenderEffect}, then draws that node clipped to the glass shape.
@@ -62,11 +65,12 @@ final class HardwareBackdropBlur {
      * zero size), so the caller can fall back.
      */
     boolean draw(Canvas canvas, LiquidGlassView glass, float blurRadius, float saturation, Path clipPath) {
-        if (!canvas.isHardwareAccelerated()) return false;
+        if (!canvas.isHardwareAccelerated() || BackdropCapture.isCapturing()) return false;
         View source = glass.backdropView();
         int width = glass.getWidth();
         int height = glass.getHeight();
-        if (source == null || width <= 0 || height <= 0) return false;
+        if (source == null || !glass.isAttachedToWindow() || !source.isAttachedToWindow()
+                || width <= 0 || height <= 0) return false;
 
         if (!effectBuilt || blurRadius != lastBlurRadius || saturation != lastSaturation) {
             renderNode.setRenderEffect(buildEffect(blurRadius, saturation));
@@ -81,19 +85,27 @@ final class HardwareBackdropBlur {
         float offsetY = location[1] - parentLocation[1];
 
         renderNode.setPosition(0, 0, width, height);
-        Canvas recording = renderNode.beginRecording(width, height);
+        boolean captured;
         try {
-            if (glass.backdropBaseColor() != 0) recording.drawColor(glass.backdropBaseColor());
-            recording.translate(-offsetX, -offsetY);
-            glass.setCapturingBackdrop(true);
+            Canvas recording = renderNode.beginRecording(width, height);
             try {
-                backdropCapture.draw(recording, source, glass);
+                if (glass.backdropBaseColor() != 0) recording.drawColor(glass.backdropBaseColor());
+                recording.translate(-offsetX, -offsetY);
+                glass.setCapturingBackdrop(true);
+                try {
+                    captured = backdropCapture.draw(recording, source, glass);
+                } finally {
+                    glass.setCapturingBackdrop(false);
+                }
             } finally {
-                glass.setCapturingBackdrop(false);
+                renderNode.endRecording();
             }
-        } finally {
-            renderNode.endRecording();
+        } catch (IllegalStateException failure) {
+            ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, "HardwareBackdropBlur",
+                "backdrop capture failed, using fallback", failure);
+            return false;
         }
+        if (!captured) return false;
 
         int save = canvas.save();
         canvas.clipPath(clipPath);

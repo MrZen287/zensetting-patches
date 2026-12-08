@@ -23,6 +23,11 @@ public final class ThanosEffect {
     private static final String TAG = "ZenThanos";
     private static final java.util.Map<View, ValueAnimator> ACTIVE_LANDINGS = new java.util.WeakHashMap<>();
     private static volatile long activeHapticEndElapsedMs;
+    private static volatile int activeDissolveCount;
+
+    public static boolean isDissolving() {
+        return activeDissolveCount > 0;
+    }
     public enum Control {
         FADE("Thời gian mờ", "Fade time", "s", 300, 8000, 100, 1000, 1000),
         SIZE("Kích thước hạt", "Particle size", "dp", 50, 1600, 25, 125, 100),
@@ -238,10 +243,12 @@ public final class ThanosEffect {
             dissolve.progress = (float) a.getAnimatedValue();
             dissolve.invalidateSelf();
         });
+        activeDissolveCount++;
         boolean[] cleaned = { false };
         Runnable cleanup = () -> {
             if (cleaned[0]) return;
             cleaned[0] = true;
+            activeDissolveCount = Math.max(0, activeDissolveCount - 1);
             animator.cancel();
             host.getOverlay().remove(dissolve);
             dissolve.recycle();
@@ -251,6 +258,7 @@ public final class ThanosEffect {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
                 if (cleaned[0]) return;
                 cleaned[0] = true;
+                activeDissolveCount = Math.max(0, activeDissolveCount - 1);
                 host.getOverlay().remove(dissolve);
                 dissolve.recycle();
             }
@@ -634,10 +642,12 @@ public final class ThanosEffect {
                     && list.isAttachedToWindow()) startLanding.run();
             if (!particlesRemain && progress < 1f) motion.end();
         });
+        activeDissolveCount++;
         motion.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean canceled;
             @Override public void onAnimationCancel(android.animation.Animator animation) { canceled = true; }
             @Override public void onAnimationEnd(android.animation.Animator animation) {
+                activeDissolveCount = Math.max(0, activeDissolveCount - 1);
                 try {
                     if (!canceled && !originalAlphas.isEmpty() && list.isAttachedToWindow()) startLanding.run();
                     if (canceled) cancelActiveHaptic(root.getContext());

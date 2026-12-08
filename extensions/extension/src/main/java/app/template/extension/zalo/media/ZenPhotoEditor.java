@@ -175,15 +175,27 @@ public final class ZenPhotoEditor {
     }
 
     private enum Tool {
-        PEN, HIGHLIGHTER, MOSAIC, NUMBER, DIM, CALLOUT, ARROW, LINE, CLOUD, RECT, OVAL, TEXT, SELECT
+        PEN, HIGHLIGHTER, MOSAIC, NUMBER, DIM, CALLOUT, ARROW, LINE, CLOUD, RECT, OVAL, TEXT
     }
 
     private static final int[] COLORS = {
         0xFFFF3B30, // Red
+        0xFFFF6B35, // Coral Orange
+        0xFFFF9500, // Orange
         0xFFFFCC00, // Yellow
-        0xFF007AFF, // Blue
+        0xFFA8E600, // Lime
         0xFF34C759, // Green
+        0xFF00C7BE, // Teal
+        0xFF32ADE6, // Cyan
+        0xFF007AFF, // Blue
+        0xFF5856D6, // Indigo
+        0xFFAF52DE, // Purple
+        0xFFFF2D55, // Pink
+        0xFFFF85A2, // Rose
+        0xFF8E5A3C, // Brown
         0xFFFFFFFF, // White
+        0xFFD1D5DB, // Light Gray
+        0xFF6B7280, // Gray
         0xFF1C1C1E  // Black
     };
 
@@ -439,10 +451,13 @@ public final class ZenPhotoEditor {
         FrameLayout hud = new FrameLayout(context);
         container.addView(hud, new FrameLayout.LayoutParams(-1, -1));
 
-        Tool[] tools = Tool.values();
+        Tool[] tools = {
+            Tool.PEN, Tool.HIGHLIGHTER, Tool.MOSAIC, Tool.NUMBER, Tool.DIM, Tool.CALLOUT,
+            Tool.ARROW, Tool.LINE, Tool.CLOUD, Tool.RECT, Tool.OVAL, Tool.TEXT
+        };
         String[] toolNames = {
-            "Bút", "Sáng", "Mờ", "Số", "Dim", "Chú",
-            "Mũi tên", "Thẳng", "Mây", "Khung", "Tròn", "Chữ", "Chọn"
+            "Bút", "Sáng", "Mờ", "Số", "Dim", "Chú thích",
+            "Mũi tên", "Thẳng", "Mây", "Khung", "Tròn", "Chữ"
         };
         List<LinearLayout> toolCards = new ArrayList<>();
         List<View> colorDots = new ArrayList<>();
@@ -453,27 +468,25 @@ public final class ZenPhotoEditor {
             }
         };
 
-        // --- Left Rail (drawing & selection tools) ---
+        // --- Left Rail (capsule pill with circular icon-only buttons) ---
         LinearLayout leftDock = new LinearLayout(context);
         leftDock.setOrientation(LinearLayout.VERTICAL);
         leftDock.setGravity(Gravity.CENTER_HORIZONTAL);
-        leftDock.setBackground(translucentPanelDrawable(22, density));
+        leftDock.setBackground(translucentPanelDrawable(999, density));
         leftDock.setElevation(8 * density);
         int railPadH = Math.round(6 * density);
         int railPadV = Math.round(8 * density);
         leftDock.setPadding(railPadH, railPadV, railPadH, railPadV);
 
+        int circleBtnSize = Math.round(42 * density);
         for (int i = 0; i < tools.length; i++) {
             final int idx = i;
             LinearLayout tb = toolCard(context, tools[idx], toolNames[idx], i == 0, density);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                Math.round(48 * density), -2);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(circleBtnSize, circleBtnSize);
             if (i > 0) tlp.topMargin = Math.round(6 * density);
             tb.setOnClickListener(v -> {
                 canvasView.currentTool = tools[idx];
-                if (tools[idx] != Tool.SELECT) {
-                    canvasView.clearSelection();
-                }
+                canvasView.clearSelection();
                 refreshToolSelection.run();
             });
             toolCards.add(tb);
@@ -488,16 +501,16 @@ public final class ZenPhotoEditor {
         leftLp.setMargins(Math.round(8 * density), Math.round(10 * density), 0, Math.round(10 * density));
         hud.addView(leftScroll, leftLp);
 
-        // --- Right Rail (Actions + Colors + Vertical Stroke Width Slider) ---
+        // --- Right Rail (capsule pill: Circular Actions + Scrollable Colors + Stroke Slider) ---
         LinearLayout rightDock = new LinearLayout(context);
         rightDock.setOrientation(LinearLayout.VERTICAL);
         rightDock.setGravity(Gravity.CENTER_HORIZONTAL);
-        rightDock.setBackground(translucentPanelDrawable(22, density));
+        rightDock.setBackground(translucentPanelDrawable(999, density));
         rightDock.setElevation(8 * density);
         rightDock.setPadding(railPadH, railPadV, railPadH, railPadV);
 
-        int actionBtnW = Math.round(46 * density);
-        int actionBtnH = Math.round(44 * density);
+        int actionBtnW = circleBtnSize;
+        int actionBtnH = circleBtnSize;
         int actionGap = Math.round(6 * density);
 
         FrameLayout doneBtn = vectorActionPill(context, "done", "Hoàn thiện và sẵn sàng gửi", ACCENT_BLUE, density);
@@ -553,12 +566,26 @@ public final class ZenPhotoEditor {
 
         VerticalStrokeSlider strokeSlider = new VerticalStrokeSlider(context, canvasView, density);
 
+        ScrollView colorScroll = new ScrollView(context) {
+            @Override public boolean onTouchEvent(MotionEvent ev) {
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                return super.onTouchEvent(ev);
+            }
+        };
+        colorScroll.setVerticalScrollBarEnabled(false);
+        colorScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout colorList = new LinearLayout(context);
+        colorList.setOrientation(LinearLayout.VERTICAL);
+        colorList.setGravity(Gravity.CENTER_HORIZONTAL);
         for (int color : COLORS) {
             FrameLayout hitTarget = colorSwatch(context, color, color == canvasView.currentColor,
                 colorDots, canvasView, strokeSlider::invalidate, density);
-            rightDock.addView(hitTarget, new LinearLayout.LayoutParams(
-                Math.round(44 * density), Math.round(34 * density)));
+            colorList.addView(hitTarget, new LinearLayout.LayoutParams(
+                Math.round(42 * density), Math.round(34 * density)));
         }
+        colorScroll.addView(colorList, new FrameLayout.LayoutParams(-2, -2));
+        rightDock.addView(colorScroll, new LinearLayout.LayoutParams(
+            Math.round(42 * density), Math.round(204 * density)));
 
         View bottomDivider = new View(context);
         bottomDivider.setBackgroundColor(BORDER_SUBTLE);
@@ -832,28 +859,13 @@ public final class ZenPhotoEditor {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
-        card.setMinimumHeight(Math.round(44 * density));
-        card.setPadding(Math.round(4 * density), Math.round(6 * density),
-            Math.round(4 * density), Math.round(6 * density));
         card.setContentDescription(label);
         styleCardButton(card, selected, density);
 
         ImageView icon = new ImageView(context);
         icon.setImageDrawable(new ToolVectorIcon(tool, TEXT_PRIMARY, density));
-        int iconSize = Math.round(18 * density);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(iconSize, iconSize);
-        ilp.bottomMargin = Math.round(3 * density);
-        card.addView(icon, ilp);
-
-        TextView tv = new TextView(context);
-        tv.setText(label);
-        tv.setTextColor(TEXT_PRIMARY);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setGravity(Gravity.CENTER);
-        tv.setSingleLine();
-        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        card.addView(tv);
+        int iconSize = Math.round(20 * density);
+        card.addView(icon, new LinearLayout.LayoutParams(iconSize, iconSize));
         return card;
     }
 
@@ -927,10 +939,13 @@ public final class ZenPhotoEditor {
     }
 
     private static void styleCardButton(View card, boolean selected, float density) {
+        if (!selected) {
+            card.setBackground(null);
+            return;
+        }
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(selected ? ACCENT_BLUE : SURFACE_CARD);
-        bg.setCornerRadius(12 * density);
-        bg.setStroke(Math.max(1, Math.round(density)), selected ? 0x66FFFFFF : BORDER_SUBTLE);
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(ACCENT_BLUE);
         card.setBackground(bg);
     }
 
@@ -955,14 +970,15 @@ public final class ZenPhotoEditor {
 
     private static FrameLayout vectorActionPill(Context context, String action, String desc, int bgColor, float density) {
         FrameLayout btn = new FrameLayout(context);
-        btn.setMinimumWidth(Math.round(44 * density));
-        btn.setMinimumHeight(Math.round(44 * density));
         btn.setContentDescription(desc);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(bgColor);
-        bg.setCornerRadius(14 * density);
-        bg.setStroke(Math.max(1, Math.round(density)), bgColor == ACCENT_BLUE ? 0x66FFFFFF : BORDER_SUBTLE);
-        btn.setBackground(bg);
+        if (bgColor == ACCENT_BLUE) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            bg.setColor(ACCENT_BLUE);
+            btn.setBackground(bg);
+        } else {
+            btn.setBackground(null);
+        }
 
         ImageView iv = new ImageView(context);
         iv.setImageDrawable(new ActionVectorIcon(action, bgColor == ACCENT_BLUE ? Color.WHITE : TEXT_PRIMARY));
@@ -1300,15 +1316,6 @@ public final class ZenPhotoEditor {
                     canvas.drawLine(12.0f, 4.8f, 12.0f, 19.4f, paint);
                     canvas.drawLine(8.8f, 19.4f, 15.2f, 19.4f, paint);
                 }
-                case SELECT -> {
-                    // Clean cursor pointer (Lucide mouse-pointer-2)
-                    path.moveTo(5.2f, 3.8f);
-                    path.lineTo(19.2f, 10.6f);
-                    path.lineTo(12.8f, 12.8f);
-                    path.lineTo(10.4f, 19.4f);
-                    path.close();
-                    canvas.drawPath(path, paint);
-                }
             }
             canvas.restore();
         }
@@ -1337,7 +1344,7 @@ public final class ZenPhotoEditor {
         private static final int HANDLE_TEXT_SCALE = 7;
         private static final int HANDLE_DELETE = 8;
 
-        private enum DragMode { NONE, DRAW, MOVE_SELECTED, RESIZE_HANDLE, PAN_CANVAS }
+        private enum DragMode { NONE, DRAW, MOVE_SELECTED, RESIZE_HANDLE }
 
         private Bitmap source;
         private final Matrix imageMatrix = new Matrix();
@@ -1641,15 +1648,18 @@ public final class ZenPhotoEditor {
                 active = null;
                 dragMode = DragMode.NONE;
                 activeHandle = HANDLE_NONE;
+                float fx = (event.getX(0) + event.getX(1)) * 0.5f;
+                float fy = (event.getY(0) + event.getY(1)) * 0.5f;
                 if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN
-                        || action == MotionEvent.ACTION_POINTER_UP) {
+                        || action == MotionEvent.ACTION_POINTER_UP || !multiTouchPan) {
                     multiTouchPan = true;
-                    lastPanX = scaleDetector.getFocusX();
-                    lastPanY = scaleDetector.getFocusY();
-                } else if (action == MotionEvent.ACTION_MOVE && multiTouchPan) {
-                    float fx = scaleDetector.getFocusX(), fy = scaleDetector.getFocusY();
-                    if (!scaleDetector.isInProgress()) {
-                        imageMatrix.postTranslate(fx - lastPanX, fy - lastPanY);
+                    lastPanX = fx;
+                    lastPanY = fy;
+                } else if (action == MotionEvent.ACTION_MOVE) {
+                    float moveDx = fx - lastPanX;
+                    float moveDy = fy - lastPanY;
+                    if (Math.abs(moveDx) > 0.1f || Math.abs(moveDy) > 0.1f) {
+                        imageMatrix.postTranslate(moveDx, moveDy);
                         constrainMatrix();
                         invalidate();
                     }
@@ -1710,22 +1720,7 @@ public final class ZenPhotoEditor {
                         invalidate();
                     }
 
-                    // 2. Dedicated SELECT/MOVE/PAN tool
-                    if (currentTool == Tool.SELECT) {
-                        Annotation hit = findAnnotationAt(pt.x, pt.y);
-                        if (hit != null) {
-                            selected = hit;
-                            downHitAnnotation = hit;
-                            downHitTextArea = hit.hitTestTextLabel(pt.x, pt.y, hitSlopImg);
-                            dragMode = DragMode.MOVE_SELECTED;
-                            invalidate();
-                            return true;
-                        }
-                        dragMode = DragMode.PAN_CANVAS;
-                        return true;
-                    }
-
-                    // 3. TEXT tool: tap existing text to select/move/edit, tap blank for Zalo-style text editor
+                    // 2. TEXT tool: tap existing text to select/move/edit, tap blank for Zalo-style text editor
                     if (currentTool == Tool.TEXT) {
                         Annotation hit = findAnnotationAt(pt.x, pt.y);
                         if (hit != null && hit.tool == Tool.TEXT) {
@@ -1773,13 +1768,6 @@ public final class ZenPhotoEditor {
                     if (screenDist > touchSlop) movedDuringGesture = true;
 
                     switch (dragMode) {
-                        case PAN_CANVAS -> {
-                            imageMatrix.postTranslate(event.getX() - lastPanX, event.getY() - lastPanY);
-                            constrainMatrix();
-                            lastPanX = event.getX();
-                            lastPanY = event.getY();
-                            invalidate();
-                        }
                         case MOVE_SELECTED -> {
                             if (selected != null && movedDuringGesture) {
                                 if (!undoPushedForGesture) {
@@ -2452,6 +2440,23 @@ public final class ZenPhotoEditor {
     // =========================================================================
 
     private static final class Annotation {
+        private static final class DrawScratch {
+            final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Path path = new Path();
+
+            DrawScratch() {
+                fill.setStyle(Paint.Style.FILL);
+                stroke.setStyle(Paint.Style.STROKE);
+                stroke.setStrokeCap(Paint.Cap.ROUND);
+                text.setTypeface(Typeface.DEFAULT_BOLD);
+                text.setTextAlign(Paint.Align.CENTER);
+            }
+        }
+
+        private static final ThreadLocal<DrawScratch> SCRATCH = ThreadLocal.withInitial(DrawScratch::new);
+
         final Tool tool;
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Path path = new Path();
@@ -2780,28 +2785,22 @@ public final class ZenPhotoEditor {
         }
 
         private void drawNumberPin(Canvas canvas) {
+            DrawScratch s = SCRATCH.get();
             float radius = Math.max(22f, paint.getStrokeWidth() * 2.2f);
-            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-            fill.setStyle(Paint.Style.FILL);
-            fill.setColor(paint.getColor());
-            canvas.drawCircle(startX, startY, radius, fill);
+            s.fill.setColor(paint.getColor());
+            canvas.drawCircle(startX, startY, radius, s.fill);
 
-            Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-            border.setStyle(Paint.Style.STROKE);
-            border.setStrokeWidth(Math.max(3f, radius * 0.14f));
-            border.setColor(paint.getColor() == Color.WHITE ? 0xFF1C1C1E : Color.WHITE);
-            canvas.drawCircle(startX, startY, radius, border);
+            s.stroke.setStrokeWidth(Math.max(3f, radius * 0.14f));
+            s.stroke.setColor(paint.getColor() == Color.WHITE ? 0xFF1C1C1E : Color.WHITE);
+            canvas.drawCircle(startX, startY, radius, s.stroke);
 
             if (text != null) {
-                Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
-                label.setColor(paint.getColor() == Color.WHITE || paint.getColor() == 0xFFFFCC00
+                s.text.setColor(paint.getColor() == Color.WHITE || paint.getColor() == 0xFFFFCC00
                     ? 0xFF1C1C1E : Color.WHITE);
-                label.setTypeface(Typeface.DEFAULT_BOLD);
-                label.setTextAlign(Paint.Align.CENTER);
-                label.setTextSize(radius * 1.15f);
-                Paint.FontMetrics fm = label.getFontMetrics();
+                s.text.setTextSize(radius * 1.15f);
+                Paint.FontMetrics fm = s.text.getFontMetrics();
                 float textY = startY - (fm.ascent + fm.descent) / 2f;
-                canvas.drawText(text, startX, textY, label);
+                canvas.drawText(text, startX, textY, s.text);
             }
         }
 
@@ -2818,11 +2817,10 @@ public final class ZenPhotoEditor {
         }
 
         /**
-         * Professional CAD / architectural DIM rendering:
-         * - Contrast halo so lines stay crisp on bright or dark photos
+         * Clean CAD / architectural DIM rendering:
          * - Thin asymmetric witness/extension lines
          * - Sharp filled tapered CAD arrowheads pointing at both extension bars
-         * - Centered rounded CAD measurement badge rotated along the dimension axis (always upright)
+         * - Clean dimension number placed directly ABOVE the dimension line (no box, no black border)
          */
         private void drawDimension(Canvas canvas) {
             float dx = endX - startX;
@@ -2840,43 +2838,27 @@ public final class ZenPhotoEditor {
             float extTop = Math.max(20f, baseStroke * 5.2f);
             float extBot = Math.max(10f, baseStroke * 2.4f);
 
-            Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
-            halo.setStyle(Paint.Style.STROKE);
-            halo.setStrokeCap(Paint.Cap.ROUND);
-            halo.setColor(0x88000000);
+            DrawScratch s = SCRATCH.get();
+            s.stroke.setColor(paint.getColor());
 
-            Paint lineP = new Paint(Paint.ANTI_ALIAS_FLAG);
-            lineP.setStyle(Paint.Style.STROKE);
-            lineP.setStrokeCap(Paint.Cap.ROUND);
-            lineP.setColor(paint.getColor());
+            // 1. Witness / extension lines
+            s.stroke.setStrokeWidth(extStroke);
+            canvas.drawLine(startX - nx * extBot, startY - ny * extBot, startX + nx * extTop, startY + ny * extTop, s.stroke);
+            canvas.drawLine(endX - nx * extBot, endY - ny * extBot, endX + nx * extTop, endY + ny * extTop, s.stroke);
 
-            // 1. Contrast halo for extension & main lines
-            halo.setStrokeWidth(extStroke + baseStroke * 0.85f);
-            canvas.drawLine(startX - nx * extBot, startY - ny * extBot, startX + nx * extTop, startY + ny * extTop, halo);
-            canvas.drawLine(endX - nx * extBot, endY - ny * extBot, endX + nx * extTop, endY + ny * extTop, halo);
-            halo.setStrokeWidth(baseStroke + baseStroke * 0.85f);
-            canvas.drawLine(startX, startY, endX, endY, halo);
+            // 2. Main dimension line
+            s.stroke.setStrokeWidth(baseStroke);
+            canvas.drawLine(startX, startY, endX, endY, s.stroke);
 
-            // 2. Witness / extension lines
-            lineP.setStrokeWidth(extStroke);
-            canvas.drawLine(startX - nx * extBot, startY - ny * extBot, startX + nx * extTop, startY + ny * extTop, lineP);
-            canvas.drawLine(endX - nx * extBot, endY - ny * extBot, endX + nx * extTop, endY + ny * extTop, lineP);
-
-            // 3. Main dimension line
-            lineP.setStrokeWidth(baseStroke);
-            canvas.drawLine(startX, startY, endX, endY, lineP);
-
-            // 4. Filled slim CAD arrowheads at both endpoints
+            // 3. Filled slim CAD arrowheads at both endpoints
             float arrowLen = Math.min(len * 0.36f, Math.max(20f, baseStroke * 4.4f));
             float arrowHalfW = arrowLen * 0.28f;
-            Paint arrowFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-            arrowFill.setStyle(Paint.Style.FILL);
-            arrowFill.setColor(paint.getColor());
+            s.fill.setColor(paint.getColor());
 
-            drawCadArrowhead(canvas, startX, startY, ux, uy, nx, ny, arrowLen, arrowHalfW, arrowFill, halo);
-            drawCadArrowhead(canvas, endX, endY, -ux, -uy, nx, ny, arrowLen, arrowHalfW, arrowFill, halo);
+            drawCadArrowhead(canvas, startX, startY, ux, uy, nx, ny, arrowLen, arrowHalfW, s.fill, s.path);
+            drawCadArrowhead(canvas, endX, endY, -ux, -uy, nx, ny, arrowLen, arrowHalfW, s.fill, s.path);
 
-            // 5. Centered CAD pill badge with crisp typography
+            // 4. Dimension text placed cleanly ABOVE the dimension line (no pill box, no black border)
             if (text != null && !text.isEmpty()) {
                 float midX = (startX + endX) * 0.5f;
                 float midY = (startY + endY) * 0.5f;
@@ -2884,56 +2866,30 @@ public final class ZenPhotoEditor {
                 if (deg > 90f) deg -= 180f;
                 else if (deg < -90f) deg += 180f;
 
-                float textSize = Math.max(22f, paint.getStrokeWidth() * 2.85f);
-                Paint txtP = new Paint(Paint.ANTI_ALIAS_FLAG);
-                txtP.setTypeface(Typeface.DEFAULT_BOLD);
-                txtP.setTextSize(textSize);
-                txtP.setTextAlign(Paint.Align.CENTER);
-                txtP.setColor(Color.WHITE);
+                float textSize = Math.max(24f, paint.getStrokeWidth() * 3.1f);
+                s.text.setTextSize(textSize);
+                s.text.setColor(paint.getColor());
 
-                float textW = txtP.measureText(text);
-                Paint.FontMetrics fm = txtP.getFontMetrics();
-                float textH = fm.descent - fm.ascent;
-                float padH = textSize * 0.52f;
-                float padV = textSize * 0.24f;
-                float pillW = textW + padH * 2f;
-                float pillH = textH + padV * 2f;
-                float radius = pillH * 0.44f;
+                Paint.FontMetrics fm = s.text.getFontMetrics();
+                float gapAboveLine = Math.max(6f, baseStroke * 1.4f);
+                float baseline = midY - baseStroke * 0.5f - gapAboveLine - fm.descent;
 
                 canvas.save();
                 canvas.rotate(deg, midX, midY);
-
-                RectF pill = new RectF(midX - pillW * 0.5f, midY - pillH * 0.5f,
-                    midX + pillW * 0.5f, midY + pillH * 0.5f);
-                Paint pillBg = new Paint(Paint.ANTI_ALIAS_FLAG);
-                pillBg.setStyle(Paint.Style.FILL);
-                pillBg.setColor(0xE011151E);
-                canvas.drawRoundRect(pill, radius, radius, pillBg);
-
-                Paint pillBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
-                pillBorder.setStyle(Paint.Style.STROKE);
-                pillBorder.setStrokeWidth(Math.max(2f, baseStroke * 0.65f));
-                pillBorder.setColor(paint.getColor());
-                canvas.drawRoundRect(pill, radius, radius, pillBorder);
-
-                float baseline = midY - (fm.ascent + fm.descent) * 0.5f;
-                canvas.drawText(text, midX, baseline, txtP);
+                canvas.drawText(text, midX, baseline, s.text);
                 canvas.restore();
             }
         }
 
         private static void drawCadArrowhead(Canvas canvas, float tipX, float tipY,
                 float dirX, float dirY, float nx, float ny, float len, float halfW,
-                Paint fill, Paint halo) {
-            Path head = new Path();
+                Paint fill, Path head) {
+            head.reset();
             head.moveTo(tipX, tipY);
             head.lineTo(tipX + dirX * len + nx * halfW, tipY + dirY * len + ny * halfW);
             head.lineTo(tipX + dirX * (len * 0.84f), tipY + dirY * (len * 0.84f));
             head.lineTo(tipX + dirX * len - nx * halfW, tipY + dirY * len - ny * halfW);
             head.close();
-            Paint oldStyle = new Paint(halo);
-            oldStyle.setStrokeWidth(Math.max(2f, halfW * 0.35f));
-            canvas.drawPath(head, oldStyle);
             canvas.drawPath(head, fill);
         }
 

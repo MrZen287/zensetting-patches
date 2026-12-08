@@ -734,7 +734,9 @@ public final class RecordingLibrary {
 
             LinearLayout header = new LinearLayout(activity);
             header.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            int headerColor = fullScreen ? ZaloUi.foldHeaderColor(activity, dark) : ZaloUi.brandingColor(activity);
+            boolean liquidGlass = fullScreen && app.template.extension.zalo.navigation.ZenLiquidGlass.isActive(activity);
+            int headerColor = liquidGlass ? ZaloUi.surface(activity, dark)
+                : (fullScreen ? ZaloUi.foldHeaderColor(activity, dark) : ZaloUi.brandingColor(activity));
             header.setBackgroundColor(headerColor);
             int controlSize = dp(activity, 48);
             int avatarSize = 58;
@@ -788,8 +790,19 @@ public final class RecordingLibrary {
             }
             header.addView(share, new LinearLayout.LayoutParams(controlSize, controlSize));
             int headerHeight = FoldMessages.settingsHeaderHeight(activity);
-            RecordingHeader libraryHeader = fullScreen ? new RecordingHeader(header, headerColor) : null;
-            View headerRow = libraryHeader == null ? header : libraryHeader;
+            RecordingHeader libraryHeader = (fullScreen && !liquidGlass) ? new RecordingHeader(header, headerColor) : null;
+            final View headerRow;
+            if (liquidGlass) {
+                android.widget.FrameLayout glassHeaderWrap = new android.widget.FrameLayout(activity);
+                app.template.extension.zalo.navigation.ZenLiquidGlass.applyTopGradientBackground(glassHeaderWrap, dark);
+                glassHeaderWrap.addView(header, new android.widget.FrameLayout.LayoutParams(
+                    -1, dp(activity, app.template.extension.zalo.navigation.MessageProfileHeader.AVATAR_SIZE_DP),
+                    android.view.Gravity.CENTER_VERTICAL));
+                app.template.extension.zalo.navigation.ZenLiquidGlass.styleGlassHeaderBar(header, dark);
+                headerRow = glassHeaderWrap;
+            } else {
+                headerRow = libraryHeader == null ? header : libraryHeader;
+            }
             panel.addView(headerRow, new LinearLayout.LayoutParams(-1, fullScreen ? headerHeight : -2));
 
             TextView count = ZaloUi.text(activity, "", dark);
@@ -922,7 +935,11 @@ public final class RecordingLibrary {
 
             LinearLayout peerHeading = new LinearLayout(activity);
             peerHeading.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            peerHeading.setBackgroundColor(headerColor);
+            if (liquidGlass) {
+                app.template.extension.zalo.navigation.ZenLiquidGlass.styleGlassHeaderBar(peerHeading, dark);
+            } else {
+                peerHeading.setBackgroundColor(headerColor);
+            }
             peerHeading.setPaddingRelative(headerStart, 0, rightControlInset, 0);
             android.widget.FrameLayout peerAvatar = new android.widget.FrameLayout(activity);
             LinearLayout.LayoutParams peerAvatarParams = new LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 40));

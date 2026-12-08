@@ -44,8 +44,30 @@ public final class DialogDock extends FrameLayout {
         if (nativeHeight <= 0 && dock.getLayoutParams() != null) nativeHeight = dock.getLayoutParams().height;
         if (nativeHeight <= 0) nativeHeight = Math.round(52 * getResources().getDisplayMetrics().density);
         content = ZenNavigationBar.createDialogDockSurface(activity, dock);
-        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, -1);
-        setMinimumHeight(nativeHeight);
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(activity);
+        setBackgroundColor(app.template.extension.zalo.ui.ZaloUi.surface(activity, dark));
+        setClipChildren(false);
+        setClipToPadding(false);
+        FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(-1, nativeHeight,
+            android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        if (ZenLiquidGlass.isActive(activity)) {
+            float d = getResources().getDisplayMetrics().density;
+            int side = Math.round(16 * d);
+            int bottom = Math.round(12 * d);
+            if (dock.getParent() instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView src
+                    && src.getLayoutParams() instanceof ViewGroup.MarginLayoutParams smp) {
+                placement.leftMargin = smp.leftMargin > 0 ? smp.leftMargin : side;
+                placement.rightMargin = smp.rightMargin > 0 ? smp.rightMargin : side;
+                placement.bottomMargin = smp.bottomMargin > 0 ? smp.bottomMargin : bottom;
+            } else {
+                placement.leftMargin = side;
+                placement.rightMargin = side;
+                placement.bottomMargin = bottom;
+            }
+            setMinimumHeight(nativeHeight + placement.bottomMargin);
+        } else {
+            setMinimumHeight(nativeHeight);
+        }
         addView(content, placement);
     }
 
@@ -78,6 +100,17 @@ public final class DialogDock extends FrameLayout {
             originalParent = (ViewGroup) dock.getParent();
             originalIndex = originalParent.indexOfChild(dock);
             originalParams = dock.getLayoutParams();
+            if (ZenLiquidGlass.isActive(getContext())
+                    && originalParent instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView
+                    && originalParent.getLayoutParams() instanceof ViewGroup.MarginLayoutParams smp
+                    && content.getLayoutParams() instanceof FrameLayout.LayoutParams cp) {
+                cp.height = originalParent.getHeight() > 0 ? originalParent.getHeight() : cp.height;
+                if (smp.leftMargin > 0) cp.leftMargin = smp.leftMargin;
+                if (smp.rightMargin > 0) cp.rightMargin = smp.rightMargin;
+                if (smp.bottomMargin > 0) cp.bottomMargin = smp.bottomMargin;
+                content.setLayoutParams(cp);
+                setMinimumHeight(cp.height + cp.bottomMargin);
+            }
             originalParent.removeView(dock);
             content.addView(dock, new FrameLayout.LayoutParams(-1, -1));
         }

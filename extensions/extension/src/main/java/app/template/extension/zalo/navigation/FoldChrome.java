@@ -155,7 +155,11 @@ final class FoldChrome {
             actionBarWidth = actionBar.getLayoutParams().width;
             actionBarHeight = actionBar.getLayoutParams().height;
             actionBarBackground = actionBar.getBackground();
-            setHeaderBackground(actionBar, new HeaderBackdrop(column));
+            if (!ZenLiquidGlass.isActive(frame.getContext())) {
+                setHeaderBackground(actionBar, new HeaderBackdrop(column));
+            } else {
+                setHeaderBackground(actionBar, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            }
             pagerTranslation = pager.getTranslationY();
         }
         int header = dp(HEADER_HEIGHT_DP);
@@ -651,9 +655,16 @@ final class FoldChrome {
         if (composer.getHeight() <= 0) return;
         composer.getLocationOnScreen(location);
         float composerTop = location[1] - composer.getTranslationY();
-        chat.getLocationOnScreen(location);
-        int bottom = location[1] + chat.getHeight();
-        target = Math.min(target, bottom - composerTop - composer.getHeight());
+        if (!editing && dock != null && dock.isShown() && dock.getHeight() > 0
+                && ZenLiquidGlass.isActive(composer.getContext())) {
+            dock.getLocationOnScreen(location);
+            float dockCenterY = location[1] + dock.getHeight() / 2f;
+            target = dockCenterY - composer.getHeight() / 2f - composerTop;
+        } else {
+            chat.getLocationOnScreen(location);
+            int bottom = location[1] + chat.getHeight();
+            target = Math.min(target, bottom - composerTop - composer.getHeight());
+        }
         if (composer.getTranslationY() != target) composer.setTranslationY(target);
     }
 
@@ -1009,8 +1020,25 @@ final class FoldChrome {
     private void updateStatus(View column, boolean previewOpen) {
         if (Build.VERSION.SDK_INT < 30) return;
         Activity activity = ZaloEnv.activityOf(frame.getContext());
+        if (activity == null) return;
+        if (ZenLiquidGlass.isActive(frame.getContext())) {
+            Window w = activity.getWindow();
+            if (w != null && Build.VERSION.SDK_INT >= 30) {
+                w.setDecorFitsSystemWindows(false);
+            }
+            if (status != null && decor != null) {
+                decor.getOverlay().remove(status);
+                status = null;
+            }
+            if (upperColumnShadow.getAlpha() != 0) upperColumnShadow.setAlpha(0);
+            if (leftPaneHeader != null && leftPaneHeader.getBackground() != null) {
+                leftPaneHeader.setBackgroundColor(Color.TRANSPARENT);
+            }
+            ZenLiquidGlass.applyTransparentSystemBars(activity, ZaloUi.isDarkMode(frame.getContext()));
+            return;
+        }
         WindowInsets insets = frame.getRootWindowInsets();
-        if (activity == null || insets == null
+        if (insets == null
                 || !(activity.getWindow().getDecorView() instanceof ViewGroup)) return;
         int top = insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top;
         if (top <= 0) return;
@@ -1054,6 +1082,14 @@ final class FoldChrome {
         }
         if (window.getStatusBarColor() != Color.TRANSPARENT) {
             window.setStatusBarColor(Color.TRANSPARENT);
+        }
+        if (ZenLiquidGlass.isActive(frame.getContext())) {
+            upperColumnShadow.setAlpha(0);
+            if (window.getStatusBarColor() != Color.TRANSPARENT) {
+                window.setStatusBarColor(Color.TRANSPARENT);
+            }
+            ZenLiquidGlass.applyTransparentSystemBars(activity, ZaloUi.isDarkMode(frame.getContext()));
+            return;
         }
         upperColumnShadow.setBounds(edge, 0, Math.min(edge + dp(5), decor.getWidth()),
             Math.max(top, listTop - decorTop));

@@ -121,6 +121,15 @@ public final class ConversationFolders {
             View container = (View) bar.getParent();
             if (!(container.getParent() instanceof LinearLayout)) return;
             LinearLayout strip = (LinearLayout) container.getParent();
+            if (FloatingFolderTabBar.isRegistered(strip)) {
+                View existingBar = FloatingFolderTabBar.existingTabBar(strip);
+                View existingTabs = FloatingFolderTabBar.existingTabs(strip);
+                if (existingBar instanceof LinearLayout eb && existingTabs instanceof LinearLayout et) {
+                    attachFolderSwipe(screen, eb, et);
+                    updateTabSelection(screen, et);
+                }
+                return;
+            }
             View previous = strip.findViewWithTag(TAB_STRIP);
             if (previous != null) {
                 var existingScroller = (HorizontalScrollView) previous;
@@ -306,16 +315,7 @@ public final class ConversationFolders {
             tabSurfaceView.addView(tabBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
             LinearLayout.LayoutParams dockPlacement = new LinearLayout.LayoutParams(-1, dp(context, 36));
             dockPlacement.gravity = android.view.Gravity.BOTTOM;
-            if (ZenLiquidGlass.isActive(context)) {
-                strip.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-                View backdrop = ZenLiquidGlass.findActivityBackdrop(strip);
-                app.template.extension.zalo.navigation.liquidglass.LiquidGlassView glassStrip =
-                    ZenLiquidGlass.createSurface(context, backdrop, 18f, true);
-                glassStrip.addView(tabDock, new android.widget.FrameLayout.LayoutParams(-1, -1));
-                tabSurfaceView = glassStrip;
-                int marginH = dp(context, 8);
-                dockPlacement.setMargins(marginH, dp(context, 2), marginH, dp(context, 4));
-            }
+            boolean useFloatingGlass = ZenLiquidGlass.isActive(context);
             // The tab surface owns the trailing edge. Any native controls left in the row
             // are measured before it, and the weighted scroller gets the space before the filter.
             strip.setPaddingRelative(strip.getPaddingStart(), strip.getPaddingTop(), 0, 0);
@@ -324,14 +324,20 @@ public final class ConversationFolders {
             for (int index = 0; index < strip.getChildCount(); index++) {
                 strip.getChildAt(index).setVisibility(View.GONE);
             }
-            strip.addView(tabSurfaceView, 0, dockPlacement);
-            int[] avatarPosition = new int[2];
-            int[] tabsPosition = new int[2];
+            if (useFloatingGlass) {
+                strip.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                strip.setMinimumHeight(dp(context, 44));
+                strip.setVisibility(View.INVISIBLE);
+                FloatingFolderTabBar.register(strip, tabDock, tabBar, tabs);
+            } else {
+                strip.addView(tabSurfaceView, 0, dockPlacement);
+            }
             // [Antigravity 2026-12-06] Detach tabBar compact/alignment PreDrawListener on window detach
             android.view.ViewTreeObserver.OnPreDrawListener syncCompact = () -> {
-                boolean compact = app.template.extension.zalo.messages.FoldMessages.isFoldList(tabBar)
-                    && strip.getWidth() > 0
-                    && strip.getWidth() <= dp(context,
+                int barWidth = FloatingFolderTabBar.renderedWidth(strip);
+                boolean compact = app.template.extension.zalo.messages.FoldMessages.isFoldList(strip)
+                    && barWidth > 0
+                    && barWidth <= dp(context,
                         app.template.extension.zalo.messages.FoldMessages.COMPACT_COLUMN_DP + 1);
                 if (all.compactLabel != compact) {
                     all.compactLabel = compact;
@@ -1162,14 +1168,15 @@ public final class ConversationFolders {
         } else {
             glow.setStroke(Math.max(1, dp(context, 1) / 2), (dark ? 0x38000000 : 0x30000000) | rgb);
         }
-        GradientDrawable underline = new GradientDrawable();
-        underline.setColor(accent);
-        float r = dp(context, Math.max(2, radiusDp / 3));
-        underline.setCornerRadii(new float[] {0, 0, 0, 0, r, r, r, r});
+        GradientDrawable bottomBloom = new GradientDrawable(
+            GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[] { (dark ? 0x7A000000 : 0x62000000) | rgb, 0x00000000 | rgb });
+        float r = dp(context, Math.max(4, radiusDp / 2));
+        bottomBloom.setCornerRadii(new float[] {0, 0, 0, 0, r, r, r, r});
         android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
-            new android.graphics.drawable.Drawable[] {glow, underline});
+            new android.graphics.drawable.Drawable[] {glow, bottomBloom});
         layers.setLayerGravity(1, android.view.Gravity.BOTTOM | android.view.Gravity.FILL_HORIZONTAL);
-        layers.setLayerHeight(1, dp(context, 2));
+        layers.setLayerHeight(1, dp(context, 8));
         int insetH = dp(context, Math.max(4, radiusDp / 2));
         layers.setLayerInsetStart(1, insetH);
         layers.setLayerInsetEnd(1, insetH);
@@ -2570,23 +2577,20 @@ public final class ConversationFolders {
                 canvas.clipRect(viewportBounds);
             }
             float bottom = Math.min(host.getHeight(), target.bottom + dp(context, 2));
-            float lineTop = bottom - dp(context, 2);
             int rgb = color & 0x00FFFFFF;
-            int glow = canvas.saveLayer(target.left, target.top, target.right, lineTop, null);
+            int glow = canvas.saveLayer(target.left, target.top, target.right, bottom, null);
             lens.setColor(android.graphics.Color.WHITE);
             lens.setShader(new android.graphics.LinearGradient(0, target.top, 0, bottom,
-                rgb, rgb | 0x60000000, android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRect(target.left, target.top, target.right, lineTop, lens);
+                rgb, rgb | 0x74000000, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRect(target.left, target.top, target.right, bottom, lens);
             lens.setShader(new android.graphics.LinearGradient(target.left, 0, target.right, 0,
                 new int[] {0, android.graphics.Color.WHITE, android.graphics.Color.WHITE, 0}, new float[] {0f, .16f, .84f, 1f},
                 android.graphics.Shader.TileMode.CLAMP));
             lens.setXfermode(glowMask);
-            canvas.drawRect(target.left, target.top, target.right, lineTop, lens);
+            canvas.drawRect(target.left, target.top, target.right, bottom, lens);
             lens.setXfermode(null);
             lens.setShader(null);
             canvas.restoreToCount(glow);
-            lens.setColor(color);
-            canvas.drawRect(target.left, lineTop, target.right, bottom, lens);
             canvas.restoreToCount(clip);
         }
     }

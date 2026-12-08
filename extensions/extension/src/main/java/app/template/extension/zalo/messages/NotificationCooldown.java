@@ -51,6 +51,7 @@ public final class NotificationCooldown {
     public static void apply(int notificationId, Notification notification) {
         try {
             if (notification == null) return;
+            sanitizeOutgoingCallNotification(notification);
             if ((notification.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
             Context context = ZaloEnv.appContext(Patch.NOTIFICATION_COOLDOWN);
             int sec = cooldownSeconds(context);
@@ -98,6 +99,48 @@ public final class NotificationCooldown {
         String lowerCh = channelId.toLowerCase(Locale.ROOT);
         return lowerType.contains("call") || lowerType.contains("voip")
             || lowerCh.contains("call") || lowerCh.contains("voip") || lowerCh.contains("ring");
+    }
+
+    /**
+     * Prevents Zalo's outgoing-call ("Đang gọi / Đang đổ chuông") foreground notification from
+     * vibrating the phone or triggering a phantom "Incoming Call" alert on connected smartwatches.
+     * Real incoming calls (with fullScreenIntent or Answer/Decline actions) are never modified.
+     */
+    static void sanitizeOutgoingCallNotification(Notification notification) {
+        Bundle extras = notification.extras;
+        String type = extras == null ? "" : safe(extras.getString("EXTRA_KEY_TYPE"));
+        String channelId = Build.VERSION.SDK_INT >= 26 ? safe(notification.getChannelId()) : "";
+        if (!isCallNotification(notification, type, channelId)) return;
+        if (notification.fullScreenIntent != null) return;
+        if (notification.actions != null) {
+            for (Notification.Action act : notification.actions) {
+                if (act == null || act.title == null) continue;
+                String label = act.title.toString().toLowerCase(Locale.ROOT);
+                if (label.contains("trả lời") || label.contains("nghe") || label.contains("chấp nhận")
+                        || label.contains("từ chối") || label.contains("answer")
+                        || label.contains("accept") || label.contains("decline")) {
+                    return;
+                }
+            }
+        }
+        String combined = (extractCharSeq(extras, Notification.EXTRA_TITLE) + " "
+            + extractCharSeq(extras, Notification.EXTRA_TEXT) + " "
+            + extractCharSeq(extras, Notification.EXTRA_SUB_TEXT)).toLowerCase(Locale.ROOT);
+        boolean outgoing = combined.contains("đang gọi") || combined.contains("đang đổ chuông")
+            || combined.contains("đang kết nối") || combined.contains("cuộc gọi đi")
+            || combined.contains("calling") || combined.contains("ringing")
+            || combined.contains("connecting") || combined.contains("dialing")
+            || combined.contains("outgoing");
+        if (!outgoing) return;
+
+        notification.flags &= ~Notification.FLAG_INSISTENT;
+        notification.flags |= Notification.FLAG_ONLY_ALERT_ONCE | Notification.FLAG_LOCAL_ONLY;
+        notification.defaults = 0;
+        notification.sound = null;
+        notification.vibrate = null;
+        if (Notification.CATEGORY_CALL.equals(notification.category)) {
+            notification.category = Notification.CATEGORY_SERVICE;
+        }
     }
 
     static boolean isGroupNotification(Notification notification, Bundle extras, String type, String channelId) {

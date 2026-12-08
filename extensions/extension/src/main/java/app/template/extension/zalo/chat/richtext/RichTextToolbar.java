@@ -390,7 +390,7 @@ public final class RichTextToolbar {
                     app.template.extension.zalo.navigation.ZenLiquidGlass.createSurface(
                         context,
                         app.template.extension.zalo.navigation.ZenLiquidGlass.findActivityBackdrop(bar),
-                        20f,
+                        app.template.extension.zalo.navigation.ZenLiquidGlass.CAPSULE_RADIUS_DP,
                         false);
                 glass.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT));

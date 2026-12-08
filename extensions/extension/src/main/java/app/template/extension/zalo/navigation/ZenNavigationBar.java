@@ -87,7 +87,8 @@ public final class ZenNavigationBar {
 
     static ViewGroup createDialogDockSurface(Activity activity, View dock) {
         if (ZenLiquidGlass.isActive(activity)) {
-            return ZenLiquidGlass.createSurface(activity, ZenLiquidGlass.findActivityBackdrop(dock), 22f, false);
+            return ZenLiquidGlass.createSurface(activity, ZenLiquidGlass.findActivityBackdrop(dock),
+                ZenLiquidGlass.CAPSULE_RADIUS_DP, true);
         }
         return new FrameLayout(activity);
     }
@@ -181,7 +182,7 @@ public final class ZenNavigationBar {
     public static int pagerHeight(View frame, int height) {
         Screen screen = SCREENS.get(frame);
         if (screen == null) return LiquidGlassNav.pagerHeight(frame, height);
-        int extra = screen.foldChrome.pagerExtraHeight();
+        int extra = screen.foldChrome.pagerExtraHeight() + screen.coverHeaderOverlap;
         if (screen.dockGlass != null || FoldMessages.isFoldWidth(screen.pager)
                 || FoldMessages.hasFullScreenPhotoEditor(screen.pager)) {
             extra += screen.nativeBarHeight + screen.inset;
@@ -353,17 +354,21 @@ public final class ZenNavigationBar {
                             if (Math.abs(delta) >= 1f) iconGroup.setTranslationY(iconGroup.getTranslationY() + delta);
                         }
                         if (tab == messagesTab[0] && iconGroup != null && reference != null) {
-                            View avatar = dock.getRootView().findViewWithTag("zen_message_header_avatar");
-                            View pager = dock.getRootView().findViewById(id(dock, "pager"));
-                            if (collapse == 0f && avatar != null && avatar.isShown() && pager != null
-                                    && FoldMessages.visibleListColumn(pager, new Rect()) != null) {
-                                avatar.getLocationInWindow(tabPosition);
-                                reference.getLocationInWindow(iconPosition);
-                                float delta = tabPosition[0] + avatar.getWidth() / 2f
-                                    - iconPosition[0] - reference.getWidth() / 2f;
-                                if (Math.abs(delta) >= 1f) iconGroup.setTranslationX(iconGroup.getTranslationX() + delta);
-                            } else if (iconGroup.getTranslationX() != 0f) {
-                                iconGroup.setTranslationX(0f);
+                            if (ZenLiquidGlass.isActive(dock.getContext())) {
+                                if (iconGroup.getTranslationX() != 0f) iconGroup.setTranslationX(0f);
+                            } else {
+                                View avatar = dock.getRootView().findViewWithTag("zen_message_header_avatar");
+                                View pager = dock.getRootView().findViewById(id(dock, "pager"));
+                                if (collapse == 0f && avatar != null && avatar.isShown() && pager != null
+                                        && FoldMessages.visibleListColumn(pager, new Rect()) != null) {
+                                    avatar.getLocationInWindow(tabPosition);
+                                    reference.getLocationInWindow(iconPosition);
+                                    float delta = tabPosition[0] + avatar.getWidth() / 2f
+                                        - iconPosition[0] - reference.getWidth() / 2f;
+                                    if (Math.abs(delta) >= 1f) iconGroup.setTranslationX(iconGroup.getTranslationX() + delta);
+                                } else if (iconGroup.getTranslationX() != 0f) {
+                                    iconGroup.setTranslationX(0f);
+                                }
                             }
                         }
                         if (tab == messagesTab[0] || (messageId != 0 && tab.getId() == messageId)) {
@@ -447,7 +452,8 @@ public final class ZenNavigationBar {
             gear.setImageDrawable(normalCentered);
             boolean[] updateActive = {false};
             Runnable applyUpdateState = () -> {
-                boolean hasUpdate = app.template.extension.zalo.update.ZenReleaseCheck.cached(context) != null;
+                boolean hasUpdate = app.template.extension.zalo.update.ZenReleaseCheck.cached(context) != null
+                    && !app.template.extension.zalo.update.ZenReleaseCheck.isUpdateDotDismissedToday(context);
                 if (updateActive[0] != hasUpdate) {
                     updateActive[0] = hasUpdate;
                     gear.setImageDrawable(hasUpdate ? updateCentered : normalCentered);
@@ -460,8 +466,10 @@ public final class ZenNavigationBar {
             };
             gear.setOnClickListener(source -> {
                 if (gear.isSelected()) return;
+                app.template.extension.zalo.update.ZenReleaseCheck.dismissUpdateDotToday(context);
                 gear.setSelected(true);
                 updateGear.stop();
+                applyUpdateState.run();
                 Runnable reset = () -> {
                     gear.setSelected(false);
                     applyUpdateState.run();
@@ -690,6 +698,8 @@ public final class ZenNavigationBar {
         private final FoldChrome foldChrome;
         private final ColorDrawable timelineDockLine = new ColorDrawable();
         private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView dockGlass;
+        private GlassTabIndicator dockIndicator;
+        private FloatingFolderTabBar.Controller floatingFolderBar;
         private boolean timelineDockLineShown;
         private View previousFoldColumn;
         private boolean foldExitPending;
@@ -698,7 +708,11 @@ public final class ZenNavigationBar {
         private Integer searchHeaderVisibility;
         private ViewTreeObserver observer;
         private int inset;
+        private int coverHeaderOverlap;
         private boolean darkMode;
+        private int targetDockGlassW = -1;
+        private int targetDockGlassLeft = -1;
+        private android.animation.ValueAnimator dockMorphAnim;
 
         Screen(ViewGroup frame, View tab, View pager) {
             this.frame = frame;
@@ -714,23 +728,34 @@ public final class ZenNavigationBar {
         }
 
         void install() {
-            if (ZenLiquidGlass.isActive(frame.getContext()) && tab.getParent() == frame) {
-                int tabIndex = frame.indexOfChild(tab);
-                frame.removeViewAt(tabIndex);
-                float radiusDp = Math.max(22f, (nativeBarHeight / frame.getResources().getDisplayMetrics().density) * 0.5f);
-                dockGlass = ZenLiquidGlass.createSurface(frame.getContext(), pager, radiusDp, true);
-                tab.setBackground(null);
-                tab.setPadding(tab.getPaddingLeft(), 0, tab.getPaddingRight(), 0);
-                dockGlass.addView(tab, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.CENTER_VERTICAL));
-                FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-                int side = dp(frame, 16);
-                glassParams.leftMargin = side;
-                glassParams.rightMargin = side;
-                glassParams.bottomMargin = dp(frame, 12);
-                frame.addView(dockGlass, tabIndex, glassParams);
-                ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
+            if (ZenLiquidGlass.isActive(frame.getContext())) {
+                floatingFolderBar = FloatingFolderTabBar.installOn(frame, pager);
+                if (tab.getParent() instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView existingGlass) {
+                    dockGlass = existingGlass;
+                    dockGlass.setCornerRadius(ZenLiquidGlass.dpf(frame.getContext(), ZenLiquidGlass.CAPSULE_RADIUS_DP));
+                    ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
+                } else if (tab.getParent() == frame) {
+                    int tabIndex = frame.indexOfChild(tab);
+                    frame.removeViewAt(tabIndex);
+                    dockGlass = ZenLiquidGlass.createSurface(frame.getContext(), pager,
+                        ZenLiquidGlass.CAPSULE_RADIUS_DP, true);
+                    tab.setBackground(null);
+                    tab.setPadding(tab.getPaddingLeft(), 0, tab.getPaddingRight(), 0);
+                    dockGlass.addView(tab, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.CENTER_VERTICAL));
+                    FrameLayout.LayoutParams glassParams = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, nativeBarHeight, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                    int side = dp(frame, 16);
+                    glassParams.leftMargin = side;
+                    glassParams.rightMargin = side;
+                    glassParams.bottomMargin = dp(frame, 12);
+                    frame.addView(dockGlass, tabIndex, glassParams);
+                    if (tab instanceof ViewGroup tabGroup) {
+                        int base = darkMode ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
+                        dockIndicator = GlassTabIndicator.attach(dockGlass, tabGroup, pager, base, darkMode);
+                    }
+                    ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
+                }
             }
             if (tab.isAttachedToWindow()) {
                 observer = frame.getViewTreeObserver();
@@ -787,6 +812,9 @@ public final class ZenNavigationBar {
             }
             View header = directChild(frame, id(frame, "zalo_action_bar"));
             if (FoldMessages.hasFullScreenPhotoEditor(pager)) {
+                if (floatingFolderBar != null) {
+                    floatingFolderBar.sync(header, null, false, false, true, currentDarkMode);
+                }
                 updateTimelineDockLine(false, 0);
                 foldChrome.fadeStatusForPhotoEditor();
                 boolean changed = false;
@@ -855,7 +883,9 @@ public final class ZenNavigationBar {
                 int listLeft = location[0];
                 frame.getLocationOnScreen(location);
                 leftMargin = Math.max(0, listLeft - location[0] - frame.getPaddingLeft());
-                width = listColumn.getWidth();
+                int rawWidth = listColumn.getWidth();
+                int visibleW = visibleFoldBounds.width();
+                width = visibleW > 0 ? Math.min(rawWidth, visibleW) : rawWidth;
                 gravity = Gravity.BOTTOM | Gravity.LEFT;
             } else if (foldDock) {
                 width = FoldMessages.listColumnWidth(pager, pager.getWidth());
@@ -869,14 +899,14 @@ public final class ZenNavigationBar {
                 int glassGravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
                 if (listColumn != null) {
                     int pad = listColumn.getWidth() <= dp(frame, 96) ? dp(frame, 4) : dp(frame, 10);
-                    glassWidth = Math.max(dp(frame, 44), width - 2 * pad);
-                    glassLeft = leftMargin + pad;
+                    glassWidth = Math.max(dp(frame, 44), width - 2 * pad) + 4;
+                    glassLeft = Math.max(0, leftMargin + pad - 2);
                     glassRight = 0;
                     glassGravity = Gravity.BOTTOM | Gravity.LEFT;
                 } else if (foldDock) {
                     int pad = dp(frame, 10);
-                    glassWidth = Math.max(dp(frame, 120), width - 2 * pad);
-                    glassLeft = pad;
+                    glassWidth = Math.max(dp(frame, 120), width - 2 * pad) + 4;
+                    glassLeft = Math.max(0, pad - 2);
                     glassRight = 0;
                     glassGravity = Gravity.BOTTOM | Gravity.LEFT;
                 }
@@ -890,9 +920,39 @@ public final class ZenNavigationBar {
                     tab.requestLayout();
                 }
                 if (dockGlass.getLayoutParams() instanceof FrameLayout.LayoutParams gp) {
-                    if (gp.width != glassWidth || gp.height != nativeBarHeight || gp.gravity != glassGravity
+                    boolean canAnimateDock = glassWidth > 0 && gp.width > 0
+                        && gp.gravity == glassGravity
+                        && android.animation.ValueAnimator.areAnimatorsEnabled()
+                        && (Math.abs(gp.width - glassWidth) > 8 || Math.abs(gp.leftMargin - glassLeft) > 8);
+                    if (canAnimateDock && (targetDockGlassW != glassWidth || targetDockGlassLeft != glassLeft)) {
+                        int startW = gp.width;
+                        int startLeft = gp.leftMargin;
+                        final int endW = glassWidth;
+                        final int endLeft = glassLeft;
+                        targetDockGlassW = endW;
+                        targetDockGlassLeft = endLeft;
+                        gp.height = nativeBarHeight;
+                        gp.rightMargin = glassRight;
+                        gp.bottomMargin = glassBottom;
+                        if (dockMorphAnim != null) dockMorphAnim.cancel();
+                        dockMorphAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+                        dockMorphAnim.setDuration(200L);
+                        dockMorphAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(2.2f));
+                        dockMorphAnim.addUpdateListener(va -> {
+                            float f = (float) va.getAnimatedValue();
+                            if (dockGlass.getLayoutParams() instanceof FrameLayout.LayoutParams animLp) {
+                                animLp.width = Math.round(startW + (endW - startW) * f);
+                                animLp.leftMargin = Math.round(startLeft + (endLeft - startLeft) * f);
+                                dockGlass.setLayoutParams(animLp);
+                            }
+                        });
+                        dockMorphAnim.start();
+                    } else if ((dockMorphAnim == null || !dockMorphAnim.isRunning())
+                            && (gp.width != glassWidth || gp.height != nativeBarHeight || gp.gravity != glassGravity
                             || gp.leftMargin != glassLeft || gp.rightMargin != glassRight
-                            || gp.bottomMargin != glassBottom) {
+                            || gp.bottomMargin != glassBottom)) {
+                        targetDockGlassW = glassWidth;
+                        targetDockGlassLeft = glassLeft;
                         gp.width = glassWidth;
                         gp.height = nativeBarHeight;
                         gp.gravity = glassGravity;
@@ -904,6 +964,32 @@ public final class ZenNavigationBar {
                 }
                 if (dockGlass.getVisibility() != tab.getVisibility()) {
                     dockGlass.setVisibility(tab.getVisibility());
+                }
+                if (!foldDock && header != null && header.getHeight() > 0) {
+                    int targetOverlap = header.getHeight();
+                    if (coverHeaderOverlap != targetOverlap) {
+                        coverHeaderOverlap = targetOverlap;
+                        pager.setTranslationY(-coverHeaderOverlap);
+                        frame.requestLayout();
+                    } else if (pager.getTranslationY() != -coverHeaderOverlap) {
+                        pager.setTranslationY(-coverHeaderOverlap);
+                    }
+                    int tabsH = dp(frame, 44);
+                    padScrollableTops(pager, coverHeaderOverlap + tabsH + dp(frame, 6));
+                } else {
+                    if (coverHeaderOverlap != 0) {
+                        coverHeaderOverlap = 0;
+                        pager.setTranslationY(0f);
+                        frame.requestLayout();
+                    }
+                    if (foldDock && listColumn != null) {
+                        int foldTopPad = (header != null && header.getHeight() > 0 ? header.getHeight() : dp(frame, 64))
+                            + dp(frame, 44) + dp(frame, 6);
+                        extendFoldListBehindHeader(listColumn, foldTopPad);
+                    }
+                }
+                if (floatingFolderBar != null) {
+                    floatingFolderBar.sync(header, listColumn, foldDock, hideHeader, false, currentDarkMode);
                 }
                 padScrollableBottoms(listColumn != null ? listColumn : pager, nativeBarHeight + inset + dp(frame, 20));
                 updateTimelineDockLine(false, 0);
@@ -929,11 +1015,83 @@ public final class ZenNavigationBar {
             }
         }
 
+        private static final int EXTENDED_BEHIND_HEADER_TAG = 0x7e0f0541;
+        private static final int INITIAL_TOP_SCROLL_TAG = 0x7e0f0542;
+
+        private static boolean isScrollableList(View view) {
+            if (view == null) return false;
+            if (view instanceof android.widget.AbsListView || view instanceof android.widget.ScrollView) return true;
+            for (Class<?> c = view.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
+                String n = c.getName();
+                if (n.contains("RecyclerView") || n.contains("ListView") || n.contains("NestedScrollView")) return true;
+            }
+            return false;
+        }
+
+        private static void scrollListToTopOnce(View listView) {
+            if (Boolean.TRUE.equals(listView.getTag(INITIAL_TOP_SCROLL_TAG))) return;
+            listView.setTag(INITIAL_TOP_SCROLL_TAG, Boolean.TRUE);
+            try {
+                listView.getClass().getMethod("scrollToPosition", int.class).invoke(listView, 0);
+            } catch (Throwable ignored) {
+                if (listView instanceof android.widget.AbsListView lv) {
+                    lv.setSelection(0);
+                } else {
+                    listView.scrollTo(0, 0);
+                }
+            }
+        }
+
+        private void extendFoldListBehindHeader(View root, int minTopPad) {
+            if (root == null || !root.isShown()) return;
+            if (isScrollableList(root)) {
+                if (root instanceof ViewGroup vg && vg.getClipToPadding()) vg.setClipToPadding(false);
+                if (!Boolean.TRUE.equals(root.getTag(EXTENDED_BEHIND_HEADER_TAG))) {
+                    int top = root.getTop();
+                    if (top > 0 && top <= dp(frame, 140)
+                            && root.getLayoutParams() instanceof ViewGroup.MarginLayoutParams mlp) {
+                        root.setTag(EXTENDED_BEHIND_HEADER_TAG, Boolean.TRUE);
+                        mlp.topMargin -= top;
+                        root.setLayoutParams(mlp);
+                        if (root.getParent() instanceof ViewGroup parent && parent.getClipChildren()) {
+                            parent.setClipChildren(false);
+                        }
+                    }
+                }
+                if (root.getPaddingTop() < minTopPad) {
+                    root.setPadding(root.getPaddingLeft(), minTopPad,
+                        root.getPaddingRight(), root.getPaddingBottom());
+                    scrollListToTopOnce(root);
+                }
+                return;
+            }
+            if (root instanceof ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    extendFoldListBehindHeader(group.getChildAt(i), minTopPad);
+                }
+            }
+        }
+
+        private void padScrollableTops(View view, int minTop) {
+            if (view == null || view.getVisibility() != View.VISIBLE || minTop <= 0) return;
+            if (isScrollableList(view)) {
+                if (view instanceof ViewGroup vg && vg.getClipToPadding()) vg.setClipToPadding(false);
+                if (view.getPaddingTop() < minTop) {
+                    view.setPadding(view.getPaddingLeft(), minTop, view.getPaddingRight(), view.getPaddingBottom());
+                    scrollListToTopOnce(view);
+                }
+                return;
+            }
+            if (view instanceof ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    padScrollableTops(group.getChildAt(i), minTop);
+                }
+            }
+        }
+
         private void padScrollableBottoms(View view, int minBottom) {
             if (view == null || view.getVisibility() != View.VISIBLE) return;
-            String name = view.getClass().getName();
-            if (view instanceof android.widget.AbsListView || view instanceof android.widget.ScrollView
-                    || name.contains("RecyclerView") || name.contains("ListView")) {
+            if (isScrollableList(view)) {
                 if (view instanceof ViewGroup vg && vg.getClipToPadding()) vg.setClipToPadding(false);
                 if (view.getPaddingBottom() < minBottom) {
                     view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), minBottom);

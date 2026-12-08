@@ -123,26 +123,26 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         specStrength = 1.0f;
         saturation = 170f;
         dispersion = 0.12f;
-        // Dark: a faint white glaze. Light: milky white with a hairline; a dark tint there turns the
-        // drop into a muddy grey block over photos.
-        tintRgb = 0xFFFFFF;
-        restAlpha = dark ? 0x30 : 0xA0;
-        liftAlpha = dark ? 0x1C : 0x60;
-        flatTint = dark ? 0x40FFFFFF : 0xC0FFFFFF;
-        hairline = dark ? 0x33FFFFFF : 0x1A000000;
+        // Distinct frosted active-tab lens that pops clearly above the translucent dock in both modes.
+        tintRgb = dark ? 0xDCEBFF : 0xE8F3FF;
+        restAlpha = dark ? 0x4C : 0xCC;
+        liftAlpha = dark ? 0x2C : 0x78;
+        flatTint = dark ? 0x58DCEBFF : 0xDCE8F3FF;
+        hairline = dark ? 0x66FFFFFF : 0x3A0068FF;
 
         nativeDock = "sliding_tabs".equals(resourceName(tabBar));
         blurMode = false;
         drop = new LiquidGlassView(pill.getContext());
+        drop.setCornerRadius(LiquidGlassNav.dpf(pill, ZenLiquidGlass.CAPSULE_RADIUS_DP));
         this.pager = pager;
         drop.setBackdropSource(pager);
         drop.setBackdropBaseColor(baseColor);
         drop.setDynamicBackground(true);
         drop.setPressEffect(false);
         drop.setAdaptiveLens(false);
-        drop.setSaturation(170f);
-        drop.setLensHairline(!dark);
-        if (!dark) drop.setElevation(LiquidGlassNav.dpf(pill, 1.5f));
+        drop.setSaturation(175f);
+        drop.setLensHairline(true);
+        drop.setElevation(LiquidGlassNav.dpf(pill, dark ? 2.5f : 3.5f));
         applyLift(0f);
         drop.setClickable(false);
         drop.setFocusable(false);
@@ -181,8 +181,8 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
         liftRefract = LiquidGlassNav.dpf(pill, Math.max(4f, config.refractDp * 0.55f));
         restBlur = LiquidGlassNav.dpf(pill, Math.max(0f, config.blurDp * 0.55f));
         falloff = 1.28f;
-        specStrength = 0.65f;
-        saturation = 160f;
+        specStrength = 1.15f;
+        saturation = 175f;
         dispersion = Math.max(0f, config.dispersionValue() * 0.40f);
         setDropEnabled(config.drop);
         setDragEnabled(config.drag);
@@ -312,10 +312,38 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 float slotCenter = (index + .5f) * slotWidth;
                 center += extra * slotCenter;
             }
-            if (weight <= 0f) return;
-            float offset = row.getLeft() + tabBar.getLeft();
-            targetWidth = slotWidth;
-            targetLeft = offset + center / weight - targetWidth / 2f;
+            if (weight <= 0f) {
+                // When ZenNavigationBar equalizes tab widths, locate the active tab directly.
+                View selectedTab = null;
+                for (int index = 0; index < count; index++) {
+                    View child = row.getChildAt(index);
+                    if (child.getVisibility() != View.VISIBLE) continue;
+                    if (isTabIconActive(child)) {
+                        selectedTab = child;
+                        break;
+                    }
+                }
+                if (selectedTab == null) {
+                    for (int index = 0; index < count; index++) {
+                        View child = row.getChildAt(index);
+                        if (child.getVisibility() == View.VISIBLE && child.isSelected()) {
+                            selectedTab = child;
+                            break;
+                        }
+                    }
+                }
+                if (selectedTab == null) {
+                    int page = currentPage();
+                    if (page >= 0 && page < count) selectedTab = row.getChildAt(page);
+                }
+                if (selectedTab == null || selectedTab.getWidth() <= 0) return;
+                targetLeft = row.getLeft() + tabBar.getLeft() + selectedTab.getLeft();
+                targetWidth = selectedTab.getWidth();
+            } else {
+                float offset = row.getLeft() + tabBar.getLeft();
+                targetWidth = slotWidth;
+                targetLeft = offset + center / weight - targetWidth / 2f;
+            }
         }
         if (targetWidth <= 0f) return;
 
@@ -680,5 +708,13 @@ final class GlassTabIndicator implements ViewTreeObserver.OnPreDrawListener, Vie
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
             child.layout(l, t, l + w, t + h);
         }
+    }
+
+    private static boolean isTabIconActive(View tab) {
+        try {
+            Object active = tab.getClass().getField("f").get(tab);
+            if (active instanceof View v && v.getVisibility() == View.VISIBLE) return true;
+        } catch (ReflectiveOperationException ignored) { }
+        return false;
     }
 }

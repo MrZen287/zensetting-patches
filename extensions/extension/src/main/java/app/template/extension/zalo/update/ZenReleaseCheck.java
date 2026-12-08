@@ -94,7 +94,24 @@ public final class ZenReleaseCheck {
         public String releasePageUrl() { return releasePageUrl; }
     }
 
+    private static final String UPDATE_DOT_DISMISSED_DAY = "zen_update_dot_dismissed_day";
+
     private ZenReleaseCheck() {}
+
+    public static void dismissUpdateDotToday(Context context) {
+        if (context == null) return;
+        ZenPrefs.of(context).edit().putString(UPDATE_DOT_DISMISSED_DAY, todayKey()).apply();
+    }
+
+    public static boolean isUpdateDotDismissedToday(Context context) {
+        if (context == null) return false;
+        return todayKey().equals(ZenPrefs.of(context).getString(UPDATE_DOT_DISMISSED_DAY, ""));
+    }
+
+    private static String todayKey() {
+        Calendar now = Calendar.getInstance();
+        return now.get(Calendar.YEAR) + ":" + now.get(Calendar.DAY_OF_YEAR);
+    }
 
     public static void check(Context context, boolean manual, BiConsumer<Release, Boolean> callback) {
         if (Looper.myLooper() != Looper.getMainLooper()) {

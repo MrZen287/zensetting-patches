@@ -124,6 +124,7 @@ public final class ZenPrefs {
     public static final String NOTIFICATION_COOLDOWN_GROUP_ONLY = "notification_cooldown_group_only";
     public static final String NOTIFICATION_COOLDOWN_FORCE_GROUPS = "notification_cooldown_force_groups";
     public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
+    public static final String LIQUID_GLASS_CHAT_BUBBLES = "zen_liquid_glass_chat_bubbles";
     public static final String LIQUID_GLASS_BLUR_DP = "liquid_glass_blur_dp";
     public static final String LIQUID_GLASS_REFRACT_DP = "liquid_glass_refract_dp";
     public static final String LIQUID_GLASS_TINT_LIGHT = "liquid_glass_tint_light";

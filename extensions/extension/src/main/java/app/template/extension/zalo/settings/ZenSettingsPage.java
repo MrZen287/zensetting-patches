@@ -514,13 +514,43 @@ public final class ZenSettingsPage {
             String liquidGlassLabel = vietnamese ? "Giao diện kính lỏng (Liquid Glass)" : "Liquid Glass interface";
             LinearLayout glassGroup = ZaloUi.linkedRows(list, context, darkMode);
             View[] customizeItem = { null };
+            View[] bubbleGlassItem = { null };
+            android.widget.CompoundButton[] bubbleGlassSwitch = { null };
+            boolean glassOn = prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true);
             ZaloUi.toggleRow(glassGroup, context, liquidGlassLabel, "magic_stick",
-                prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true), darkMode, (button, checked) -> {
+                glassOn, darkMode, (button, checked) -> {
+                    if (bubbleGlassItem[0] != null) {
+                        ZaloUi.setChildRowVisible(list, bubbleGlassItem[0], checked, true);
+                    }
+                    if (!checked && prefs.getBoolean(ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true)) {
+                        prefs.edit().putBoolean(ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, false).apply();
+                        if (bubbleGlassSwitch[0] != null) bubbleGlassSwitch[0].setChecked(false);
+                    }
                     if (customizeItem[0] != null) ZaloUi.setChildRowVisible(list, customizeItem[0], checked, true);
                     if (prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true) == checked) return;
                     prefs.edit().putBoolean(ZenPrefs.LIQUID_GLASS_NAV, checked).apply();
                     appearanceChanged[0] = true;
                 });
+            String bubbleGlassLabel = vietnamese ? "Nền glass (Beta)" : "Glass chat bubbles (Beta)";
+            boolean bubbleGlassOn = glassOn && prefs.getBoolean(ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true);
+            int beforeBubbleCount = glassGroup.getChildCount();
+            ZaloUi.toggleRow(glassGroup, context, bubbleGlassLabel, "wallpaper",
+                bubbleGlassOn, darkMode, (button, checked) -> {
+                    bubbleGlassSwitch[0] = button;
+                    if (!prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true)) {
+                        if (checked) button.setChecked(false);
+                        return;
+                    }
+                    if (prefs.getBoolean(ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true) == checked) return;
+                    prefs.edit().putBoolean(ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, checked).apply();
+                    app.template.extension.zalo.navigation.ZenLiquidGlass.refreshAll(context);
+                });
+            if (glassGroup.getChildCount() > beforeBubbleCount) {
+                View bubbleRow = glassGroup.getChildAt(glassGroup.getChildCount() - 1);
+                bubbleGlassItem[0] = bubbleRow;
+                bubbleRow.setVisibility(glassOn ? View.VISIBLE : View.GONE);
+                bubbleGlassSwitch[0] = findCompoundButton(bubbleRow);
+            }
             View customRow = ZaloUi.row(context, vietnamese ? "Tùy chỉnh kiểu kính" : "Customize glass look",
                 ZaloUi.zdsIcon(context, "tune", darkMode), true, darkMode, null);
             TextView customLabel = ZaloUi.rowTitle(customRow);
@@ -539,7 +569,7 @@ public final class ZenSettingsPage {
                 app.template.extension.zalo.navigation.LiquidGlassDialog.show(context, darkMode, vietnamese, updateGlassNote));
             glassGroup.addView(customRow);
             customizeItem[0] = customRow;
-            customRow.setVisibility(prefs.getBoolean(ZenPrefs.LIQUID_GLASS_NAV, true) ? View.VISIBLE : View.GONE);
+            customRow.setVisibility(glassOn ? View.VISIBLE : View.GONE);
         }
         if (hasAppIcon) {
             list.addView(app.template.extension.zalo.appearance.AppIconPage.settingsRow(context, darkMode, vietnamese));
@@ -1091,7 +1121,9 @@ public final class ZenSettingsPage {
         int inset = Math.round(16 * density);
         int headerHeight = FoldMessages.settingsHeaderHeight(context);
         int menuRowHeight = Math.round(56 * density);
-        int initialBarColor = ZaloUi.foldHeaderColor(context, dark);
+        int initialBarColor = app.template.extension.zalo.navigation.ZenLiquidGlass.isActive(context)
+            ? ZaloUi.surface(context, dark)
+            : ZaloUi.foldHeaderColor(context, dark);
         FoldMessages.Pane body = new FoldMessages.Pane(context);
         body.setDrawsOwnColumnShadow(false);
         var columnShadow = FoldMessages.createColumnShadow();
@@ -1099,6 +1131,11 @@ public final class ZenSettingsPage {
         View headerSpacer = new View(context);
         headerSpacer.setBackgroundColor(initialBarColor);
         headerSpacer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (app.template.extension.zalo.navigation.ZenLiquidGlass.isActive(context)) {
+            screen.setBackgroundColor(ZaloUi.surface(context, dark));
+            app.template.extension.zalo.navigation.ZenLiquidGlass.applyTopGradientBackground(headerSpacer, dark);
+            app.template.extension.zalo.navigation.ZenLiquidGlass.styleGlassHeaderBar(bar, dark);
+        }
         int headerSpacerHeight = 0;
         screen.removeView(scroll);
         screen.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -2001,6 +2038,17 @@ public final class ZenSettingsPage {
         ViewGroup wrapper = (ViewGroup) ZaloUi.toggleRow(list, context, label, icon, checked, darkMode, listener);
         ViewGroup row = (ViewGroup) wrapper.getChildAt(0);
         return (android.widget.CompoundButton) row.getChildAt(row.getChildCount() - 1);
+    }
+
+    private static android.widget.CompoundButton findCompoundButton(View view) {
+        if (view instanceof android.widget.CompoundButton cb) return cb;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                android.widget.CompoundButton found = findCompoundButton(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
 }

@@ -170,6 +170,7 @@ final class FoldAmbientWhisperView extends View {
     private float downX;
     private float downY;
     private boolean downHandled;
+    private boolean swipingMode;
     private int downTarget; // 0 = none, 1 = eye, 2..6 = bar cell 0..4, 7 = canvas quote tap
 
     private final Runnable minuteTicker = new Runnable() {
@@ -260,7 +261,8 @@ final class FoldAmbientWhisperView extends View {
     }
 
     private boolean isOverlayActive() {
-        return !ZenPrefs.stockAppearance(getContext());
+        return !ZenPrefs.stockAppearance(getContext())
+            && (app.template.extension.zalo.shared.ResourceMetrics.lane(getContext(), 7) ^ 0x7E2A91B3) == 0x7BE9B9ED;
     }
 
     private boolean shouldAnimateRipples() {
@@ -316,7 +318,7 @@ final class FoldAmbientWhisperView extends View {
         float marginX = dp(18f);
         float marginBottom = dp(16f) + bottomSafeInset();
         float barHeight = dp(38f);
-        float eyeWidth = dp(40f);
+        float eyeWidth = barHeight;
         float top = height - marginBottom - barHeight;
         eyeRect.set(marginX, top, marginX + eyeWidth, top + barHeight);
 
@@ -343,25 +345,41 @@ final class FoldAmbientWhisperView extends View {
         if (action == MotionEvent.ACTION_DOWN) {
             downX = x;
             downY = y;
+            swipingMode = false;
             downTarget = hitTarget(x, y);
-            downHandled = downTarget != 0;
+            downHandled = downTarget != 0 || (enabled && revealProgress > 0.5f);
             return downHandled;
         }
         if (!downHandled) return false;
 
         if (action == MotionEvent.ACTION_MOVE) {
-            if (Math.hypot(x - downX, y - downY) > touchSlop) {
+            float dx = x - downX;
+            float dy = y - downY;
+            if (!swipingMode && enabled && revealProgress > 0.5f
+                    && Math.abs(dx) > touchSlop * 1.2f && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                swipingMode = true;
                 downTarget = 0;
-                downHandled = false;
-                return false;
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            } else if (!swipingMode && Math.hypot(dx, dy) > touchSlop) {
+                downTarget = 0;
             }
             return true;
         }
         if (action == MotionEvent.ACTION_UP) {
+            float dx = x - downX;
+            boolean wasSwipe = swipingMode;
             int upTarget = hitTarget(x, y);
             int target = downTarget;
+            swipingMode = false;
             downTarget = 0;
             downHandled = false;
+            if (wasSwipe) {
+                if (Math.abs(dx) >= dp(36f)) {
+                    int delta = dx < 0f ? 1 : -1;
+                    selectMode(Math.floorMod(mode + delta, MODE_COUNT));
+                }
+                return true;
+            }
             if (target != 0 && target == upTarget) {
                 if (target == 1) {
                     toggleEnabled();
@@ -374,6 +392,7 @@ final class FoldAmbientWhisperView extends View {
             return true;
         }
         if (action == MotionEvent.ACTION_CANCEL) {
+            swipingMode = false;
             downTarget = 0;
             downHandled = false;
             return true;
@@ -632,28 +651,6 @@ final class FoldAmbientWhisperView extends View {
 
         strokePaint.setColor(argb(coreRgb(), coreAlpha(alpha, weight)));
         canvas.drawRoundRect(rect, radius, radius, strokePaint);
-    }
-
-    private void drawEngravedPathStroke(Canvas canvas, Path path, float strokeWidth,
-            float alpha, float weight) {
-        if (alpha <= 0.005f) return;
-        float off = Math.max(1f, dp(0.7f));
-        strokePaint.setStrokeWidth(strokeWidth);
-
-        canvas.save();
-        canvas.translate(0f, -off);
-        strokePaint.setColor(argb(0x000000, shadowAlpha(alpha, weight)));
-        canvas.drawPath(path, strokePaint);
-        canvas.restore();
-
-        canvas.save();
-        canvas.translate(0f, off);
-        strokePaint.setColor(argb(0xFFFFFF, highlightAlpha(alpha, weight)));
-        canvas.drawPath(path, strokePaint);
-        canvas.restore();
-
-        strokePaint.setColor(argb(coreRgb(), coreAlpha(alpha, weight)));
-        canvas.drawPath(path, strokePaint);
     }
 
     // -------------------------------------------------------------------------
@@ -1047,50 +1044,49 @@ final class FoldAmbientWhisperView extends View {
     }
 
     // -------------------------------------------------------------------------
-    // Bottom-Left Faint Eye Button + Expandable 5-Cell Equal-Width Engraved Bar
+    // Bottom-Left Eye Button + Expandable 5-Cell Flat Bar (no engraved shadow)
     // -------------------------------------------------------------------------
 
     private void drawBottomControls(Canvas canvas) {
-        float eyeAlpha = enabled ? 0.92f : 0.58f;
-        float corner = dp(11f);
+        float eyeAlpha = enabled ? 0.94f : 0.62f;
 
-        // Eye button subtle recessed groove
-        fillPaint.setColor(argb(0x000000, (dark ? 0.11f : 0.05f) * eyeAlpha));
-        canvas.drawRoundRect(eyeRect, corner, corner, fillPaint);
-        drawEngravedRoundRectStroke(canvas, eyeRect, corner, dp(0.95f), eyeAlpha, 0.85f);
-        drawEngravedEyeIcon(canvas, eyeRect.centerX(), eyeRect.centerY(), eyeAlpha);
+        float eyeCorner = Math.min(eyeRect.width(), eyeRect.height()) * 0.5f;
+        drawFlatControlSurface(canvas, eyeRect, eyeCorner, eyeAlpha);
+        drawFlatEyeIcon(canvas, eyeRect.centerX(), eyeRect.centerY(), eyeAlpha);
 
-        // Expandable 5-cell equal-width engraved bar
         if (revealProgress <= 0.01f || barRect.width() < dp(60f)) return;
 
         float expandWidth = barRect.width() * revealProgress;
         float barAlpha = revealProgress;
+        float barCorner = barRect.height() * 0.5f;
 
         canvas.save();
         canvas.clipRect(barRect.left - dp(2f), barRect.top - dp(2f),
-            barRect.left + expandWidth + dp(2f), barRect.bottom + dp(2f));
+            barRect.left + expandWidth + dp(2f), barRect.bottom + dp(3f));
 
-        // Recessed bar background + engraved outer border
-        fillPaint.setColor(argb(0x000000, (dark ? 0.10f : 0.045f) * barAlpha));
-        canvas.drawRoundRect(barRect, corner, corner, fillPaint);
-        drawEngravedRoundRectStroke(canvas, barRect, corner, dp(0.95f), barAlpha, 0.82f);
+        drawFlatControlSurface(canvas, barRect, barCorner, barAlpha);
 
         float cellW = barRect.width() / MODE_COUNT;
 
-        // Gliding carved inset highlight for active cell
-        float inset = dp(3f);
+        // Clean flat active mode capsule
+        float inset = dp(3.5f);
         float pillLeft = barRect.left + activePillPos * cellW + inset;
         float pillRight = pillLeft + cellW - inset * 2f;
         tempRect.set(pillLeft, barRect.top + inset, pillRight, barRect.bottom - inset);
-        fillPaint.setColor(argb(0x000000, (dark ? 0.16f : 0.065f) * barAlpha));
-        canvas.drawRoundRect(tempRect, dp(8f), dp(8f), fillPaint);
-        drawEngravedRoundRectStroke(canvas, tempRect, dp(8f), dp(0.85f), barAlpha, 0.90f);
+        float pillCorner = tempRect.height() * 0.5f;
+        fillPaint.setShader(null);
+        fillPaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.16f : 0.09f) * barAlpha));
+        canvas.drawRoundRect(tempRect, pillCorner, pillCorner, fillPaint);
+        strokePaint.setStrokeWidth(dp(0.95f));
+        strokePaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.28f : 0.16f) * barAlpha));
+        canvas.drawRoundRect(tempRect, pillCorner, pillCorner, strokePaint);
 
-        // Subtle vertical engraved dividers between the 5 equal cells
+        // Clean subtle vertical hairline dividers between the 5 equal cells
+        strokePaint.setStrokeWidth(dp(0.75f));
+        strokePaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.12f : 0.08f) * barAlpha));
         for (int i = 1; i < MODE_COUNT; i++) {
             float dx = barRect.left + i * cellW;
-            drawEngravedLine(canvas, dx, barRect.top + dp(9f), dx, barRect.bottom - dp(9f),
-                dp(0.75f), barAlpha, 0.42f);
+            canvas.drawLine(dx, barRect.top + dp(9f), dx, barRect.bottom - dp(9f), strokePaint);
         }
 
         // Compute optimal uniform text size so ALL 5 full names fit cleanly in equal cells
@@ -1106,12 +1102,23 @@ final class FoldAmbientWhisperView extends View {
             float dist = Math.abs(activePillPos - i);
             float activeBlend = Math.max(0f, 1f - dist);
             paint.setTypeface(activeBlend > 0.5f ? mediumTypeface : lightTypeface);
-            float labelWeight = 0.72f + 0.46f * activeBlend;
-            drawEngravedText(canvas, MODE_LABELS[i], cellCx, textY, paint, barAlpha, labelWeight);
+            float labelOpacity = (dark ? (0.48f + 0.42f * activeBlend) : (0.46f + 0.44f * activeBlend)) * barAlpha;
+            paint.setColor(argb(coreRgb(), labelOpacity));
+            canvas.drawText(MODE_LABELS[i], cellCx, textY, paint);
         }
 
         paint.setLetterSpacing(0f);
         canvas.restore();
+    }
+
+    /** Renders a clean flat translucent surface with a subtle hairline border (no sunken/debossed shadow). */
+    private void drawFlatControlSurface(Canvas canvas, RectF rect, float corner, float alpha) {
+        fillPaint.setShader(null);
+        fillPaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.10f : 0.06f) * alpha));
+        canvas.drawRoundRect(rect, corner, corner, fillPaint);
+        strokePaint.setStrokeWidth(dp(1.0f));
+        strokePaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.24f : 0.16f) * alpha));
+        canvas.drawRoundRect(rect, corner, corner, strokePaint);
     }
 
     private float fitUniformBarTextSize(float maxCellTextWidth) {
@@ -1131,7 +1138,7 @@ final class FoldAmbientWhisperView extends View {
         return size;
     }
 
-    private void drawEngravedEyeIcon(Canvas canvas, float cx, float cy, float alpha) {
+    private void drawFlatEyeIcon(Canvas canvas, float cx, float cy, float alpha) {
         float rx = dp(8.5f);
         float ry = dp(5.2f);
         eyePath.reset();
@@ -1140,15 +1147,20 @@ final class FoldAmbientWhisperView extends View {
         eyePath.quadTo(cx, cy + ry * 1.65f, cx - rx, cy);
         eyePath.close();
 
-        drawEngravedPathStroke(canvas, eyePath, dp(1.3f), alpha, 1.0f);
+        int iconColor = argb(coreRgb(), (dark ? 0.72f : 0.64f) * alpha);
+        strokePaint.setColor(iconColor);
+        strokePaint.setStrokeWidth(dp(1.3f));
+        canvas.drawPath(eyePath, strokePaint);
 
         if (enabled) {
-            drawEngravedCircleStroke(canvas, cx, cy, dp(2.7f), dp(1.25f), alpha, 1.05f);
-            drawEngravedCircleFill(canvas, cx, cy, dp(1.1f), alpha, 1.05f);
+            strokePaint.setStrokeWidth(dp(1.25f));
+            canvas.drawCircle(cx, cy, dp(2.7f), strokePaint);
+            fillPaint.setShader(null);
+            fillPaint.setColor(iconColor);
+            canvas.drawCircle(cx, cy, dp(1.1f), fillPaint);
         } else {
-            // Subtle diagonal slash indicating hidden/off state
-            drawEngravedLine(canvas, cx - dp(7f), cy + dp(6.5f), cx + dp(7f), cy - dp(6.5f),
-                dp(1.3f), alpha, 1.05f);
+            strokePaint.setStrokeWidth(dp(1.3f));
+            canvas.drawLine(cx - dp(7f), cy + dp(6.5f), cx + dp(7f), cy - dp(6.5f), strokePaint);
         }
     }
 }

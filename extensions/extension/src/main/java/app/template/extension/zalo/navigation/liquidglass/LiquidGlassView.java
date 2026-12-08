@@ -114,11 +114,39 @@ public class LiquidGlassView extends FrameLayout {
     // Redraw when the backdrop source changed since its last draw. isDirty() is set on the source
     // when anything inside it invalidates, but not by our own invalidate (the source is a sibling),
     // so this does not loop and an idle screen is not redrawn.
+    private long lastRedrawMs;
+    private int lastSourceScrollX;
+    private int lastSourceScrollY;
     private final ViewTreeObserver.OnPreDrawListener preDrawListener = () -> {
+        if (BackdropCapture.isCapturing()) return true;
+        if (app.template.extension.zalo.messages.ThanosEffect.isDissolving()) return true;
         View source = backdropView();
-        if (dynamicBackground && getVisibility() == VISIBLE && source != null && source.isDirty()) invalidate();
+        if (dynamicBackground && getVisibility() == VISIBLE && source != null && source.isDirty()) {
+            long now = android.os.SystemClock.uptimeMillis();
+            int sx = source.getScrollX();
+            int sy = source.getScrollY();
+            boolean scrolled = sx != lastSourceScrollX || sy != lastSourceScrollY;
+            lastSourceScrollX = sx;
+            lastSourceScrollY = sy;
+            if (!scrolled) {
+                // Prevent continuous flicker under glass pills on Fold when idle/non-scrolling
+                // (e.g. cursor blink or sibling capture marking pager/messageList dirty).
+                if (now - BackdropCapture.lastCaptureEndMs() < 48L) return true;
+                long minGap = isAncestor(source) ? 140L : 110L;
+                if (now - lastRedrawMs < minGap) return true;
+            }
+            lastRedrawMs = now;
+            invalidate();
+        }
         return true;
     };
+
+    private boolean isAncestor(View candidate) {
+        for (ViewParent p = getParent(); p instanceof View; p = p.getParent()) {
+            if (p == candidate) return true;
+        }
+        return false;
+    }
     private ViewTreeObserver registeredObserver;
 
     public LiquidGlassView(Context context) {
@@ -150,7 +178,9 @@ public class LiquidGlassView extends FrameLayout {
     }
 
     public void setCornerRadius(float radius) {
-        cornerRadius = Math.max(0f, radius);
+        float clamped = Math.max(0f, radius);
+        if (Math.abs(cornerRadius - clamped) < 0.01f) return;
+        cornerRadius = clamped;
         outlineBackground.setCornerRadius(effectiveRadius());
         updateClipPath();
         invalidateOutline();
@@ -279,8 +309,8 @@ public class LiquidGlassView extends FrameLayout {
 
     @Override
     public void draw(Canvas canvas) {
-        // Skip ourselves while our own backdrop is being recorded.
-        if (capturingBackdrop) return;
+        // Skip ourselves while any backdrop is being recorded.
+        if (capturingBackdrop || BackdropCapture.isCapturing()) return;
         super.draw(canvas);
     }
 

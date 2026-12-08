@@ -258,11 +258,12 @@ final class GlassLensRenderer {
      * blur samples real content at the edges. Returns false when the caller should fall back.
      */
     boolean draw(Canvas canvas, LiquidGlassView glass, LensParams params, int margin) {
-        if (shaderBroken || !canvas.isHardwareAccelerated()) return false;
+        if (shaderBroken || !canvas.isHardwareAccelerated() || BackdropCapture.isCapturing()) return false;
         View source = glass.backdropView();
         int width = glass.getWidth();
         int height = glass.getHeight();
-        if (source == null || width <= 0 || height <= 0) return false;
+        if (source == null || !glass.isAttachedToWindow() || !source.isAttachedToWindow()
+                || width <= 0 || height <= 0) return false;
 
         RuntimeShader runtimeShader = shader;
         if (runtimeShader == null) {
@@ -303,19 +304,27 @@ final class GlassLensRenderer {
         // The recording is outset by margin on every side so the blur reads real content, not
         // transparent black, at the glass edges.
         renderNode.setPosition(-margin, -margin, width + margin, height + margin);
-        Canvas recording = renderNode.beginRecording(recordWidth, recordHeight);
+        boolean captured;
         try {
-            if (glass.backdropBaseColor() != 0) recording.drawColor(glass.backdropBaseColor());
-            recording.translate(margin - offsetX, margin - offsetY);
-            glass.setCapturingBackdrop(true);
+            Canvas recording = renderNode.beginRecording(recordWidth, recordHeight);
             try {
-                backdropCapture.draw(recording, source, glass);
+                if (glass.backdropBaseColor() != 0) recording.drawColor(glass.backdropBaseColor());
+                recording.translate(margin - offsetX, margin - offsetY);
+                glass.setCapturingBackdrop(true);
+                try {
+                    captured = backdropCapture.draw(recording, source, glass);
+                } finally {
+                    glass.setCapturingBackdrop(false);
+                }
             } finally {
-                glass.setCapturingBackdrop(false);
+                renderNode.endRecording();
             }
-        } finally {
-            renderNode.endRecording();
+        } catch (IllegalStateException failure) {
+            ZenLog.swallowedOnce(Patch.LIQUID_GLASS_NAVIGATION_BAR, "GlassLensRenderer",
+                "backdrop capture failed, using fallback", failure);
+            return false;
         }
+        if (!captured) return false;
         canvas.drawRenderNode(renderNode);
         return true;
     }

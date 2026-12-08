@@ -52,52 +52,87 @@ import java.util.ArrayList;
 final class BackdropCapture {
     /** Captures in progress (main thread only); above 0 means this draw is inside some glass's capture. */
     private static int depth;
+    private static long lastCaptureEndMs;
 
     private final int[] hostLocation = new int[2];
     private final int[] childLocation = new int[2];
     private final ArrayList<View> nestedHidden = new ArrayList<>();
 
+    static boolean isCapturing() {
+        return depth > 0;
+    }
+
+    static long lastCaptureEndMs() {
+        return lastCaptureEndMs;
+    }
+
     /** Draws {@code source} into {@code canvas} (origin at the source's top-left), skipping {@code glass}. */
-    void draw(Canvas canvas, View source, View glass) {
-        drawLevel(canvas, source, glass);
+    boolean draw(Canvas canvas, View source, View glass) {
+        if (depth > 0) return false;
+        depth++;
+        try {
+            drawLevel(canvas, source, glass);
+            return true;
+        } finally {
+            depth--;
+            if (depth == 0) lastCaptureEndMs = android.os.SystemClock.uptimeMillis();
+        }
     }
 
     private void drawLevel(Canvas canvas, View host, View glass) {
-        View branch = childOnPathTo(host, glass);
-        drawContent(canvas, host, branch != null ? branch : glass);
-        if (branch == null || branch == glass) return;
+        ArrayList<View> descend = collectGlassContainers(host, glass);
+        drawContent(canvas, host, descend);
+        if (descend == null) return;
 
-        host.getLocationOnScreen(hostLocation);
-        branch.getLocationOnScreen(childLocation);
-        float dx = childLocation[0] - hostLocation[0];
-        float dy = childLocation[1] - hostLocation[1];
-        boolean clip = !(host instanceof ViewGroup) || ((ViewGroup) host).getClipChildren();
+        for (int i = 0; i < descend.size(); i++) {
+            View child = descend.get(i);
+            host.getLocationOnScreen(hostLocation);
+            child.getLocationOnScreen(childLocation);
+            float dx = childLocation[0] - hostLocation[0];
+            float dy = childLocation[1] - hostLocation[1];
+            boolean clip = !(host instanceof ViewGroup) || ((ViewGroup) host).getClipChildren();
 
-        int save = canvas.save();
-        if (clip) canvas.clipRect(0f, 0f, host.getWidth(), host.getHeight());
-        canvas.translate(dx, dy);
-        if (clip) canvas.clipRect(0f, 0f, branch.getWidth(), branch.getHeight());
-        drawLevel(canvas, branch, glass);
-        canvas.restoreToCount(save);
+            int save = canvas.save();
+            if (clip) canvas.clipRect(0f, 0f, host.getWidth(), host.getHeight());
+            canvas.translate(dx, dy);
+            if (clip) canvas.clipRect(0f, 0f, child.getWidth(), child.getHeight());
+            drawLevel(canvas, child, glass);
+            canvas.restoreToCount(save);
+        }
     }
 
-    /** Draws {@code host} itself while {@code hidden} is INVISIBLE, so dispatchDraw skips it. */
-    private void drawContent(Canvas canvas, View host, View hidden) {
+    /** Draws {@code host} itself while glass views and containers holding them are INVISIBLE. */
+    private void drawContent(Canvas canvas, View host, ArrayList<View> descend) {
         int save = canvas.save();
-        // setTransitionVisibility only flips the flag; it does not invalidate.
-        hidden.setTransitionVisibility(View.INVISIBLE);
-        boolean nested = depth > 0;
-        if (nested) hideOtherGlass(host, hidden);
-        depth++;
+        int hiddenStart = nestedHidden.size();
+        if (host instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) host;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View child = group.getChildAt(index);
+                if (child instanceof LiquidGlassView && child.getVisibility() == View.VISIBLE) {
+                    child.setTransitionVisibility(View.INVISIBLE);
+                    nestedHidden.add(child);
+                }
+            }
+        }
+        if (descend != null) {
+            for (int i = 0; i < descend.size(); i++) {
+                View child = descend.get(i);
+                if (child.getVisibility() == View.VISIBLE) {
+                    child.setTransitionVisibility(View.INVISIBLE);
+                    nestedHidden.add(child);
+                }
+            }
+        }
         try {
             drawHost(canvas, host);
         } finally {
-            depth--;
-            if (nested) {
-                for (View view : nestedHidden) view.setTransitionVisibility(View.VISIBLE);
-                nestedHidden.clear();
+            for (int index = hiddenStart; index < nestedHidden.size(); index++) {
+                nestedHidden.get(index).setTransitionVisibility(View.VISIBLE);
             }
-            hidden.setTransitionVisibility(View.VISIBLE);
+            while (nestedHidden.size() > hiddenStart) {
+                nestedHidden.remove(nestedHidden.size() - 1);
+            }
             canvas.restoreToCount(save);
         }
     }
@@ -140,29 +175,35 @@ final class BackdropCapture {
         canvas.drawRenderNode(scratch);
     }
 
-    /** Hides the other glass views directly under {@code host}; does not descend into containers. */
-    private void hideOtherGlass(View host, View except) {
-        if (!(host instanceof ViewGroup)) return;
+    /**
+     * Collects direct children of {@code host} that are non-glass ViewGroups containing {@code glass}
+     * or any visible {@link LiquidGlassView}. Drawing {@code host} directly would otherwise emit their
+     * cached {@code RenderNode}s, embedding another glass's {@code RenderNode} and creating a cycle
+     * in RenderThread.
+     */
+    private static ArrayList<View> collectGlassContainers(View host, View glass) {
+        if (!(host instanceof ViewGroup)) return null;
         ViewGroup group = (ViewGroup) host;
+        ArrayList<View> containers = null;
         for (int index = 0; index < group.getChildCount(); index++) {
             View child = group.getChildAt(index);
-            if (child == except || !(child instanceof LiquidGlassView)) continue;
-            if (child.getVisibility() == View.VISIBLE) {
-                child.setTransitionVisibility(View.INVISIBLE);
-                nestedHidden.add(child);
+            if (child == glass || child instanceof LiquidGlassView) {
+                continue;
+            }
+            if (child instanceof ViewGroup && containsGlass((ViewGroup) child, glass)) {
+                if (containers == null) containers = new ArrayList<>(2);
+                containers.add(child);
             }
         }
+        return containers;
     }
 
-    /** The direct child of {@code host} on the path to {@code descendant}, or null when host is not an ancestor. */
-    private static View childOnPathTo(View host, View descendant) {
-        View child = descendant;
-        ViewParent parent = descendant.getParent();
-        while (parent instanceof View) {
-            if (parent == host) return child;
-            child = (View) parent;
-            parent = parent.getParent();
+    private static boolean containsGlass(ViewGroup group, View glass) {
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View child = group.getChildAt(index);
+            if (child == glass || child instanceof LiquidGlassView) return true;
+            if (child instanceof ViewGroup && containsGlass((ViewGroup) child, glass)) return true;
         }
-        return null;
+        return false;
     }
 }

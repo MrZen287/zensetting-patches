@@ -55,14 +55,13 @@ public final class LiquidGlassNav {
     private static final int SIDE_MARGIN_DP = 16;
     private static final int BOTTOM_GAP_DP = 12;
     /** Below maintab_tip_container's 8dp, so tips and showcases still draw over the pill. */
-    private static final int LIGHT_ELEVATION_DP = 4;
+    private static final int LIGHT_ELEVATION_DP = 3;
     /**
-     * Tint alpha over the refracted backdrop (API 31+) at the default coverage. The lens mixes the
-     * tint straight over the backdrop, so anything much above a quarter hides the refraction and
-     * reads as frosted plastic.
+     * Tint alpha over the refracted backdrop (API 31+) at the default coverage. Kept light in
+     * Light Mode so white frosted glass stays bright and translucent instead of turning muddy grey.
      */
     private static final int GLASS_TINT_ALPHA_DARK = 0x48;
-    private static final int GLASS_TINT_ALPHA_LIGHT = 0x60;
+    private static final int GLASS_TINT_ALPHA_LIGHT = 0x34;
     /** Fixed lens shape (not user settings): rim band, refraction profile and colour boost. */
     private static final float LENS_BEVEL_DP = 18f;
     private static final float LENS_FALLOFF = 1.5f;
@@ -127,8 +126,8 @@ public final class LiquidGlassNav {
         public static final int MAX_DISPERSION = 100;
         public static final int DEFAULT_BLUR_DP = 2;
         public static final int DEFAULT_REFRACT_DP = 14;
-        /** 0x60 / 255 and 0x48 / 255, rounded to whole percent. */
-        public static final int DEFAULT_TINT_LIGHT = 38;
+        /** 0x34 / 255 and 0x48 / 255, rounded to whole percent. */
+        public static final int DEFAULT_TINT_LIGHT = 20;
         public static final int DEFAULT_TINT_DARK = 28;
         /** Percent of {@link #FULL_DISPERSION}; 44 % = 0.22. */
         public static final int DEFAULT_DISPERSION = 44;
@@ -140,9 +139,9 @@ public final class LiquidGlassNav {
         public static final int PRESET_BALANCED = 1;
         public static final int PRESET_FROSTED = 2;
         private static final int[][] PRESETS = {
-            { 0, 18, 24, 18, 60 },
+            { 0, 18, 14, 18, 60 },
             { DEFAULT_BLUR_DP, DEFAULT_REFRACT_DP, DEFAULT_TINT_LIGHT, DEFAULT_TINT_DARK, DEFAULT_DISPERSION },
-            { 6, 6, 65, 55, 15 },
+            { 6, 6, 48, 55, 15 },
         };
 
         public int blurDp = DEFAULT_BLUR_DP;
@@ -261,8 +260,8 @@ public final class LiquidGlassNav {
         view.setLensHairline(true);
         view.setElevation(dp(view, LIGHT_ELEVATION_DP));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            view.setOutlineAmbientShadowColor(0x26000000);
-            view.setOutlineSpotShadowColor(0x40000000);
+            view.setOutlineAmbientShadowColor(0x14000000);
+            view.setOutlineSpotShadowColor(0x20000000);
         }
     }
 
@@ -1064,10 +1063,10 @@ public final class LiquidGlassNav {
             }
         }
         if (!resolved) color = dark ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
-        int rgb = color & 0x00FFFFFF;
+        int rgb = dark ? (color & 0x00FFFFFF) : 0x00FFFFFF;
         int lensAlpha = config.tintAlpha(dark);
         int glassAlpha = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? lensAlpha : FLAT_TINT_ALPHA;
-        int hairline = dark ? 0x26FFFFFF : 0x14000000;
+        int hairline = dark ? 0x26FFFFFF : 0x16000000;
         view.setTints((glassAlpha << 24) | rgb, (FLAT_TINT_ALPHA << 24) | rgb, hairline);
         if (Color.alpha(color) == 0) {
             ZenLog.w(Patch.LIQUID_GLASS_NAVIGATION_BAR, TAG, "?BottomNav resolved to a transparent colour");
@@ -1078,7 +1077,7 @@ public final class LiquidGlassNav {
      * The opaque colour behind the pager on screen: the first opaque ColorDrawable background of the
      * frame or an ancestor, else the theme's windowBackground, else an opaque ?BottomNav-like default.
      */
-    private static int baseColor(View frame, Context context) {
+    static int baseColor(View frame, Context context) {
         for (View view = frame; view != null; view = view.getParent() instanceof View ? (View) view.getParent() : null) {
             if (view.getBackground() instanceof ColorDrawable) {
                 int color = ((ColorDrawable) view.getBackground()).getColor();

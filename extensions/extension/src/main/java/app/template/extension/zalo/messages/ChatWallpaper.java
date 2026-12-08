@@ -96,11 +96,13 @@ public final class ChatWallpaper extends Drawable {
         java.util.WeakHashMap<View, Drawable> originalChildBgs = new java.util.WeakHashMap<>();
         Runnable sync = () -> {
             Context ctx = messagesRoot.getContext();
+            boolean glassList = app.template.extension.zalo.navigation.ZenLiquidGlass.isChatBubbleGlassActive(ctx);
             boolean enabled = !ZenPrefs.stockAppearance(ctx)
-                && wallpaper.prefs.getBoolean(ACTIVE, true)
-                && wallpaper.prefs.getBoolean(APPLY_TO_LIST, false);
+                && (glassList || (wallpaper.prefs.getBoolean(ACTIVE, true)
+                    && wallpaper.prefs.getBoolean(APPLY_TO_LIST, false)));
             if (!enabled) {
                 if (messagesRoot.getBackground() == wallpaper) setBackground(messagesRoot, originalRootBg);
+                restoreConversationRowGlass(messagesRoot);
                 for (java.util.Map.Entry<View, Drawable> entry : new java.util.ArrayList<>(originalChildBgs.entrySet())) {
                     View v = entry.getKey();
                     if (v != null && v.getBackground() instanceof android.graphics.drawable.ColorDrawable cd
@@ -111,22 +113,38 @@ public final class ChatWallpaper extends Drawable {
                 originalChildBgs.clear();
             } else {
                 if (messagesRoot.getBackground() != wallpaper) setBackground(messagesRoot, wallpaper);
-                clearListOpaqueSurfaces(messagesRoot, originalChildBgs, 0);
+                clearListOpaqueSurfaces(messagesRoot, originalChildBgs, 0, glassList);
+                if (glassList) {
+                    applyConversationRowGlass(messagesRoot, ZaloUi.isDarkMode(ctx, messagesRoot));
+                } else {
+                    restoreConversationRowGlass(messagesRoot);
+                }
                 wallpaper.invalidateSelf();
             }
         };
         sync.run();
         watch(messagesRoot, wallpaper.prefs, sync);
         View.OnAttachStateChangeListener lifecycle = new View.OnAttachStateChangeListener() {
+            private long lastGlassPassMs;
             private final android.view.ViewTreeObserver.OnPreDrawListener beforeDraw = () -> {
                 wallpaper.syncTheme();
                 Context ctx = messagesRoot.getContext();
+                boolean glassList = app.template.extension.zalo.navigation.ZenLiquidGlass.isChatBubbleGlassActive(ctx);
                 boolean enabled = !ZenPrefs.stockAppearance(ctx)
-                    && wallpaper.prefs.getBoolean(ACTIVE, true)
-                    && wallpaper.prefs.getBoolean(APPLY_TO_LIST, false);
+                    && (glassList || (wallpaper.prefs.getBoolean(ACTIVE, true)
+                        && wallpaper.prefs.getBoolean(APPLY_TO_LIST, false)));
                 if (enabled) {
                     if (messagesRoot.getBackground() != wallpaper) setBackground(messagesRoot, wallpaper);
-                    clearListOpaqueSurfaces(messagesRoot, originalChildBgs, 0);
+                    long now = android.os.SystemClock.uptimeMillis();
+                    if (now - lastGlassPassMs >= 160L) {
+                        lastGlassPassMs = now;
+                        clearListOpaqueSurfaces(messagesRoot, originalChildBgs, 0, glassList);
+                        if (glassList) {
+                            applyConversationRowGlass(messagesRoot, ZaloUi.isDarkMode(ctx, messagesRoot));
+                        } else {
+                            restoreConversationRowGlass(messagesRoot);
+                        }
+                    }
                 } else if (messagesRoot.getBackground() == wallpaper) {
                     sync.run();
                 }
@@ -148,7 +166,8 @@ public final class ChatWallpaper extends Drawable {
         if (messagesRoot.isAttachedToWindow()) lifecycle.onViewAttachedToWindow(messagesRoot);
     }
 
-    private static void clearListOpaqueSurfaces(View view, java.util.WeakHashMap<View, Drawable> saved, int depth) {
+    private static void clearListOpaqueSurfaces(View view, java.util.WeakHashMap<View, Drawable> saved,
+            int depth, boolean glassRowCardsActive) {
         if (!(view instanceof android.view.ViewGroup group) || depth > 5) return;
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
@@ -158,17 +177,19 @@ public final class ChatWallpaper extends Drawable {
             String name = child.getClass().getName();
             if (name.contains("ActionBar") || name.contains("Tab") || name.contains("Header")) continue;
             Drawable bg = child.getBackground();
+            if (bg instanceof ConversationGlassRowDrawable) continue;
             if (bg instanceof android.graphics.drawable.ColorDrawable cd
                     && android.graphics.Color.alpha(cd.getColor()) >= 240) {
                 saved.putIfAbsent(child, bg);
                 setBackground(child, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
             }
-            if (name.contains("RecyclerView") || name.contains("ListView")) {
-                if (child instanceof android.view.ViewGroup listGroup) {
+            if (isScrollableList(child)) {
+                if (!glassRowCardsActive && child instanceof android.view.ViewGroup listGroup) {
                     for (int r = 0; r < listGroup.getChildCount(); r++) {
                         View row = listGroup.getChildAt(r);
                         if (row.isSelected() || row.isActivated()) continue;
                         Drawable rowBg = row.getBackground();
+                        if (rowBg instanceof ConversationGlassRowDrawable) continue;
                         if (rowBg instanceof android.graphics.drawable.ColorDrawable rcd
                                 && android.graphics.Color.alpha(rcd.getColor()) >= 240) {
                             saved.putIfAbsent(row, rowBg);
@@ -178,8 +199,176 @@ public final class ChatWallpaper extends Drawable {
                 }
                 continue;
             }
-            clearListOpaqueSurfaces(child, saved, depth + 1);
+            clearListOpaqueSurfaces(child, saved, depth + 1, glassRowCardsActive);
         }
+    }
+
+    private static boolean isScrollableList(View view) {
+        if (view == null) return false;
+        if (view instanceof android.widget.AbsListView) return true;
+        for (Class<?> c = view.getClass(); c != null && c != View.class; c = c.getSuperclass()) {
+            String n = c.getName();
+            if (n.contains("RecyclerView") || n.contains("ListView")) return true;
+        }
+        return false;
+    }
+
+    private static void applyConversationRowGlass(View root, boolean dark) {
+        applyConversationRowGlass(root, dark, 0);
+    }
+
+    private static void applyConversationRowGlass(View view, boolean dark, int depth) {
+        if (view == null || depth > 6) return;
+        String name = view.getClass().getName();
+        if (name.contains("TabMsgCommonItem") || name.contains("TabMsg") && name.contains("Item")) {
+            styleRowAsGlassCard(view, dark);
+            return;
+        }
+        if (!(view instanceof android.view.ViewGroup group)) return;
+        if (isScrollableList(view)) {
+            if (group.getClipToPadding()) group.setClipToPadding(false);
+            float density = view.getResources().getDisplayMetrics().density;
+            int minRowH = Math.round(44 * density);
+            for (int r = 0; r < group.getChildCount(); r++) {
+                View row = group.getChildAt(r);
+                if (row == null || !row.isShown() || row.getHeight() < minRowH) continue;
+                styleRowAsGlassCard(row, dark);
+            }
+            return;
+        }
+        for (int i = 0; i < group.getChildCount(); i++) {
+            applyConversationRowGlass(group.getChildAt(i), dark, depth + 1);
+        }
+    }
+
+    private static void styleRowAsGlassCard(View row, boolean dark) {
+        float density = row.getResources().getDisplayMetrics().density;
+        boolean selected = row.isSelected() || row.isActivated();
+        Drawable current = row.getBackground();
+        if (current instanceof ConversationGlassRowDrawable card) {
+            card.updateLook(dark, selected);
+        } else {
+            setBackground(row, new ConversationGlassRowDrawable(current, dark, selected, density));
+        }
+        if (row instanceof android.view.ViewGroup rowGroup) {
+            int maxDivH = Math.max(2, Math.round(2 * density));
+            for (int c = 0; c < rowGroup.getChildCount(); c++) {
+                View sub = rowGroup.getChildAt(c);
+                if (sub == null) continue;
+                if (!(sub instanceof android.view.ViewGroup)
+                        && sub.getHeight() > 0 && sub.getHeight() <= maxDivH
+                        && sub.getVisibility() == View.VISIBLE) {
+                    sub.setVisibility(View.INVISIBLE);
+                } else if (sub.getBackground() instanceof android.graphics.drawable.ColorDrawable cd
+                        && android.graphics.Color.alpha(cd.getColor()) >= 200) {
+                    setBackground(sub, new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+                }
+            }
+        }
+    }
+
+    private static void restoreConversationRowGlass(View view) {
+        restoreConversationRowGlass(view, 0);
+    }
+
+    private static void restoreConversationRowGlass(View view, int depth) {
+        if (view == null || depth > 6) return;
+        if (view.getBackground() instanceof ConversationGlassRowDrawable card) {
+            setBackground(view, card.original);
+            return;
+        }
+        if (!(view instanceof android.view.ViewGroup group)) return;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            restoreConversationRowGlass(group.getChildAt(i), depth + 1);
+        }
+    }
+
+    private static final class ConversationGlassRowDrawable extends Drawable {
+        final Drawable original;
+        private boolean dark;
+        private boolean selected;
+        private final float insetH;
+        private final float insetV;
+        private final float radius;
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF rect = new android.graphics.RectF();
+        private int lastW = -1;
+        private int lastH = -1;
+
+        ConversationGlassRowDrawable(Drawable original, boolean dark, boolean selected, float density) {
+            this.original = original;
+            this.dark = dark;
+            this.selected = selected;
+            this.insetH = 10f * density;
+            this.insetV = 4.5f * density;
+            this.radius = 22f * density;
+            rimPaint.setStyle(Paint.Style.STROKE);
+            rimPaint.setStrokeWidth(Math.max(1f, 1.0f * density));
+            applyPalette();
+        }
+
+        void updateLook(boolean dark, boolean selected) {
+            if (this.dark == dark && this.selected == selected) return;
+            this.dark = dark;
+            this.selected = selected;
+            applyPalette();
+            lastW = -1;
+            invalidateSelf();
+        }
+
+        private void applyPalette() {
+            if (dark) {
+                // Ultra-clear crystal dark glass matching reference screenshot
+                fillPaint.setColor(selected ? 0x3A0E4DA4 : 0x200C1420);
+            } else {
+                // Ultra-clear crystal light glass letting custom wallpaper shine through
+                fillPaint.setColor(selected ? 0x5EC8E4FF : 0x42FFFFFF);
+            }
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            int w = b.width();
+            int h = b.height();
+            if (w <= 0 || h <= 0) return;
+            rect.set(b.left + insetH, b.top + insetV, b.right - insetH, b.bottom - insetV);
+            if (rect.width() <= 0 || rect.height() <= 0) return;
+            if (w != lastW || h != lastH) {
+                lastW = w;
+                lastH = h;
+                int topSheen = dark ? 0x22FFFFFF : 0x48FFFFFF;
+                int botSheen = dark ? 0x05FFFFFF : 0x0CFFFFFF;
+                sheenPaint.setShader(new android.graphics.LinearGradient(
+                    rect.left, rect.top, rect.left, rect.bottom,
+                    new int[] { topSheen, botSheen },
+                    new float[] { 0f, 1f },
+                    android.graphics.Shader.TileMode.CLAMP));
+                int rimStart = selected
+                    ? (dark ? 0x8860B5FF : 0x880068FF)
+                    : (dark ? 0x58FFFFFF : 0xB8FFFFFF);
+                int rimMid = selected
+                    ? (dark ? 0x3860B5FF : 0x380068FF)
+                    : (dark ? 0x1EFFFFFF : 0x42FFFFFF);
+                int rimEnd = selected
+                    ? (dark ? 0x6660B5FF : 0x660068FF)
+                    : (dark ? 0x42FFFFFF : 0x88FFFFFF);
+                rimPaint.setShader(new android.graphics.LinearGradient(
+                    rect.left, rect.top, rect.right, rect.bottom,
+                    new int[] { rimStart, rimMid, rimEnd },
+                    new float[] { 0f, 0.5f, 1f },
+                    android.graphics.Shader.TileMode.CLAMP));
+            }
+            canvas.drawRoundRect(rect, radius, radius, fillPaint);
+            canvas.drawRoundRect(rect, radius, radius, sheenPaint);
+            canvas.drawRoundRect(rect, radius, radius, rimPaint);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter colorFilter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private static void install(View list) {
