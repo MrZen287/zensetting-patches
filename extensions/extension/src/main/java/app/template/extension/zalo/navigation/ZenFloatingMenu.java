@@ -392,11 +392,12 @@ final class ZenFloatingMenu {
 
     private void applyTheme() {
         Context ctx = frame.getContext();
-        // High-contrast crisp icon color: medium-dark grey on Light Liquid Glass, bright white on Dark,
+        // High-contrast crisp icon color: deep charcoal-slate on Light Liquid Glass, pure white on Dark,
         // and clean dark slate on Light normal mode.
         int primaryIcon = darkMode
             ? 0xFFFFFFFF
-            : (glassMode ? 0xFF525E6E : 0xFF0E1B2E);
+            : (glassMode ? 0xFF2B3648 : 0xFF0E1B2E);
+        int iconHalo = darkMode ? 0x55000000 : 0x77FFFFFF;
         int solidCircleBg = darkMode ? 0xEE1E2738 : 0xF7FFFFFF;
         int cardFill = glassMode
             ? (darkMode ? 0xD21A2434 : 0xF0FFFFFF)
@@ -404,6 +405,7 @@ final class ZenFloatingMenu {
         int stroke = darkMode ? 0x52FFFFFF : 0x2E000000;
 
         gearDrawable.setColor(primaryIcon);
+        gearDrawable.setHaloColor(iconHalo);
         if (glassMode) {
             fabGlass.setVisibility(View.VISIBLE);
             ZenLiquidGlass.applyLook(fabGlass, ctx);
@@ -710,10 +712,11 @@ final class ZenFloatingMenu {
         return Math.round(dpf(ctx, dp));
     }
 
-    /** Crisp 22dp Lucide-style gear vector icon for the main FAB. */
+    /** Crisp 22dp Lucide-style gear vector icon for the main FAB with contrast halo. */
     private static final class GearIconDrawable extends Drawable {
         private final int sizePx;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
 
         GearIconDrawable(Context ctx) {
@@ -721,11 +724,22 @@ final class ZenFloatingMenu {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
+            haloPaint.setStyle(Paint.Style.STROKE);
+            haloPaint.setStrokeCap(Paint.Cap.ROUND);
+            haloPaint.setStrokeJoin(Paint.Join.ROUND);
+            haloPaint.setColor(0x55000000);
         }
 
         void setColor(int color) {
             if (paint.getColor() != color) {
                 paint.setColor(color);
+                invalidateSelf();
+            }
+        }
+
+        void setHaloColor(int color) {
+            if (haloPaint.getColor() != color) {
+                haloPaint.setColor(color);
                 invalidateSelf();
             }
         }
@@ -741,12 +755,12 @@ final class ZenFloatingMenu {
             float s = Math.min(w, h) / 24f;
             float ox = b.left + (w - 24f * s) * 0.5f;
             float oy = b.top + (h - 24f * s) * 0.5f;
-            paint.setStrokeWidth(2.05f * s);
+            paint.setStrokeWidth(1.55f * s);
+            haloPaint.setStrokeWidth(2.7f * s);
             canvas.save();
             canvas.translate(ox, oy);
             float cx = 12f * s;
             float cy = 12f * s;
-            canvas.drawCircle(cx, cy, 3.2f * s, paint);
             path.reset();
             int teeth = 8;
             float innerR = 6.6f * s;
@@ -771,6 +785,11 @@ final class ZenFloatingMenu {
                 path.lineTo(x3, y3);
             }
             path.close();
+            // Pass 1: subtle contrast halo so gear stays legible over any Liquid Glass backdrop
+            canvas.drawCircle(cx, cy, 3.2f * s, haloPaint);
+            canvas.drawPath(path, haloPaint);
+            // Pass 2: crisp main gear stroke
+            canvas.drawCircle(cx, cy, 3.2f * s, paint);
             canvas.drawPath(path, paint);
             canvas.restore();
         }

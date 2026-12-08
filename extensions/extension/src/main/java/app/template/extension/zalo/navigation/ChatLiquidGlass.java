@@ -71,6 +71,7 @@ public final class ChatLiquidGlass {
         private View composerView;
         private View pinBannerView;
         private View myDocsTabView;
+        private float appliedComposerLift = 0f;
         private View quoteBannerView;
         private View mentionOverlayView;
         private View stickerSuggestView;
@@ -200,6 +201,12 @@ public final class ChatLiquidGlass {
 
         private void sync() {
             if (!ZenLiquidGlass.isActive(context) || FoldMessages.hasFullScreenPhotoEditor(root)) {
+                if (composerView != null && appliedComposerLift != 0f) {
+                    if (Math.abs(composerView.getTranslationY() - appliedComposerLift) <= 1.5f) {
+                        composerView.setTranslationY(0f);
+                    }
+                    appliedComposerLift = 0f;
+                }
                 hide(topGradient);
                 hide(onlineDot);
                 hide(headerGlass);
@@ -344,19 +351,22 @@ public final class ChatLiquidGlass {
                     }
                 }
                 swapVoiceAndEmoji(composerView);
-                // Only float the composer upward when resting at the bottom of the screen.
-                // When the photo gallery drawer or keyboard is open underneath, drop translationY back to 0.
+                // Only float the composer upward when resting at the bottom of the screen,
+                // and never overwrite Zalo's own translationY when a photo picker/drawer is animating.
                 root.getLocationInWindow(rootLoc);
                 composerView.getLocationInWindow(targetLoc);
                 int baseBottomInRoot = (targetLoc[1] - rootLoc[1])
                     - Math.round(composerView.getTranslationY()) + composerView.getHeight();
-                boolean bottomDrawerOpen = root.getHeight() > 0
-                    && (root.getHeight() - baseBottomInRoot) > ZenLiquidGlass.dp(context, 48);
-                float desiredLift = bottomDrawerOpen
-                    ? 0f
-                    : -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 8 : 12);
-                if (Math.abs(composerView.getTranslationY() - desiredLift) > 0.5f) {
-                    composerView.setTranslationY(desiredLift);
+                boolean restingAtBottom = root.getHeight() > 0
+                    && (root.getHeight() - baseBottomInRoot) <= ZenLiquidGlass.dp(context, 24);
+                float desiredLift = restingAtBottom
+                    ? -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 8 : 12)
+                    : 0f;
+                if (Math.abs(appliedComposerLift - desiredLift) > 0.5f) {
+                    if (Math.abs(composerView.getTranslationY() - appliedComposerLift) <= 1.5f) {
+                        composerView.setTranslationY(desiredLift);
+                    }
+                    appliedComposerLift = desiredLift;
                 }
                 syncSplitComposer(composerView, insetH, pillH);
                 syncQuoteReplyBanner(sharedBackdrop, insetH, pillH, runPeriodic, runDiscovery);
@@ -1660,18 +1670,33 @@ public final class ChatLiquidGlass {
             int closeX = rightEdge - circleSize;
             int closeY = barTop + (barH - circleSize) / 2;
 
-            // Keep quote glass layers at 0dp elevation & behind the host's direct child containing quoteBannerView
-            // so quoted avatar & text ALWAYS render cleanly ON TOP of the glass pill.
+            // Keep quote glass layers at 0dp elevation/translationZ & behind the host's direct child
+            // containing quoteBannerView so quoted avatar & text ALWAYS render cleanly ON TOP.
             quoteGlass.setElevation(0f);
-            if (quoteCloseGlass != null) quoteCloseGlass.setElevation(0f);
+            quoteGlass.setTranslationZ(0f);
+            if (quoteCloseGlass != null) {
+                quoteCloseGlass.setElevation(0f);
+                quoteCloseGlass.setTranslationZ(0f);
+            }
+            for (View cur = quoteBannerView; cur != null && cur != host; ) {
+                if (cur instanceof ViewGroup vg) {
+                    if (vg.getClipChildren()) vg.setClipChildren(false);
+                    if (vg.getClipToPadding()) vg.setClipToPadding(false);
+                }
+                android.view.ViewParent p = cur.getParent();
+                cur = p instanceof View pv ? pv : null;
+            }
             View quoteDirectChild = directChildAncestor(host, quoteBannerView);
+            float contentZ = ZenLiquidGlass.dpf(context, 8f);
             if (quoteDirectChild != null) {
-                float contentZ = ZenLiquidGlass.dpf(context, 8f);
                 if (quoteDirectChild.getElevation() < contentZ) quoteDirectChild.setElevation(contentZ);
+                if (quoteDirectChild.getTranslationZ() < contentZ) quoteDirectChild.setTranslationZ(contentZ);
                 if (host.indexOfChild(quoteDirectChild) < host.indexOfChild(quoteGlass)) {
                     quoteDirectChild.bringToFront();
                 }
             }
+            if (quoteBannerView.getElevation() < contentZ) quoteBannerView.setElevation(contentZ);
+            if (quoteBannerView.getTranslationZ() < contentZ) quoteBannerView.setTranslationZ(contentZ);
 
             View closeBtn = findPinEdgeIcon(quoteBannerView, false);
             int mainRight = rightEdge;

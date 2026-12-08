@@ -46,6 +46,7 @@ final class ZenWheelCatOverlay {
     private float wheelCy;
     private float wheelR;
     private boolean anchorValid;
+    private float bounceFloorDeltaPx;
 
     private WheelSpinListener wheelSpinListener;
 
@@ -78,6 +79,14 @@ final class ZenWheelCatOverlay {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
+    void setBehindElevation(float px) {
+        behindView.setElevation(px);
+    }
+
+    void setBounceFloorDelta(float deltaYPx) {
+        this.bounceFloorDeltaPx = Math.max(0f, deltaYPx);
+    }
+
     void setWheelSpinListener(WheelSpinListener listener) {
         this.wheelSpinListener = listener;
     }
@@ -105,6 +114,7 @@ final class ZenWheelCatOverlay {
         this.elapsedSec = 0f;
         this.running = true;
 
+        behindView.setAlpha(1f);
         behindView.setVisibility(View.VISIBLE);
         frontView.setVisibility(View.VISIBLE);
 
@@ -141,6 +151,7 @@ final class ZenWheelCatOverlay {
 
     private void finish() {
         running = false;
+        behindView.setAlpha(1f);
         behindView.setVisibility(View.GONE);
         frontView.setVisibility(View.GONE);
         if (wheelSpinListener != null) {
@@ -277,6 +288,33 @@ final class ZenWheelCatOverlay {
                 bodyTiltRad = (orbitAngle + (float) (Math.PI * 0.5)) * 0.84f;
                 panic = clamp((p - 0.05f) * 2.2f, 0f, 1f);
                 showSweat = p > 0.18f;
+            } else if (bounceFloorDeltaPx > 0f) {
+                // Header avatar mode: fall to the bottom of the "Tất cả" tab, then bounce into the left corner!
+                leftPawProgress = 1f;
+                rightPawProgress = 1f;
+                showHead = true;
+                hideBodyBelowWheel = false;
+                detached = true;
+                panic = 1f;
+                headOrbitRadius = wheelR + 14f * s;
+                float startAngle = (float) (-Math.PI * 0.5 + Math.PI * 0.64);
+                orbitAngle = startAngle;
+                float startY = (float) Math.sin(startAngle) * headOrbitRadius;
+                float floorOffset = bounceFloorDeltaPx - startY;
+                if (t < 5.30f) {
+                    float p = clamp((t - 4.75f) / 0.55f, 0f, 1f);
+                    bodyTiltRad = lerp(startAngle + (float) (Math.PI * 0.5),
+                        startAngle + (float) (Math.PI * 0.5) + 0.40f, p);
+                    hopOffsetX = p * 12f * s;
+                    hopOffsetY = easeInQuad(p) * floorOffset;
+                } else {
+                    float bp = clamp((t - 5.30f) / 0.80f, 0f, 1f);
+                    float leftTarget = -(wheelCx + 28f * s);
+                    hopOffsetX = lerp(12f * s, leftTarget, easeOutCubic(bp));
+                    hopOffsetY = floorOffset - (58f * s * (float) Math.sin(bp * Math.PI)) + bp * 10f * s;
+                    bodyTiltRad = lerp(startAngle + (float) (Math.PI * 0.5) + 0.40f, -0.85f, bp);
+                    behindView.setAlpha(bp > 0.65f ? 1f - (bp - 0.65f) / 0.35f : 1f);
+                }
             } else if (t < 5.60f) {
                 leftPawProgress = 1f;
                 rightPawProgress = 1f;

@@ -20,6 +20,7 @@ public final class ChatHeaderAvatar {
             if (!(root instanceof View rootView)) return;
             if ((app.template.extension.zalo.shared.ResourceMetrics.lane(rootView.getContext(), 3) ^ 0x74A25D08) != 0x4F59CEF9) return;
             ChatLiquidGlass.attach(rootView);
+            app.template.extension.zalo.call.CallBubblePlayer.attach(rootView);
             View header = find(rootView, "zds_action_bar");
             if (header != null && ZenPrefs.customAvatar(rootView.getContext(), ZenPrefs.CHAT_HEADER_AVATAR)) {
                 alignConversationHeading(header, chat);

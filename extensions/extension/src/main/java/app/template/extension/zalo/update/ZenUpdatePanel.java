@@ -35,6 +35,10 @@ public final class ZenUpdatePanel {
     private ZenUpdatePanel() {}
 
     public static void addTo(LinearLayout list, Context context, boolean dark, boolean vi) {
+        addTo(list, context, dark, vi, null);
+    }
+
+    public static void addTo(LinearLayout list, Context context, boolean dark, boolean vi, Runnable onUpToDate) {
         var prefs = ZenPrefs.of(context);
         float d = context.getResources().getDisplayMetrics().density;
 
@@ -82,6 +86,7 @@ public final class ZenUpdatePanel {
                     statusText.setText(formatReleaseHeader(release, vi));
                 } else if (success) {
                     statusText.setText(vi ? "Bạn đang dùng bản Zen mới nhất." : "You are on the latest version.");
+                    if (onUpToDate != null) onUpToDate.run();
                 } else {
                     statusText.setText(vi ? "Chưa kiểm tra được cập nhật. Hãy thử lại." : "Could not check for updates.");
                 }

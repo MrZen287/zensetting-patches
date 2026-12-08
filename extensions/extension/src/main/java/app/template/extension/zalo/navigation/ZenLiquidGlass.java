@@ -261,6 +261,10 @@ public final class ZenLiquidGlass {
         pill.setStroke(Math.max(1, dp(ctx, 1)), darkMode ? 0x44FFFFFF : 0xD8FFFFFF);
         bar.setBackground(pill);
         bar.setElevation(dpf(ctx, 4f));
+        if (bar instanceof ViewGroup vg) {
+            vg.setClipChildren(false);
+            vg.setClipToPadding(false);
+        }
         if (bar.getLayoutParams() instanceof ViewGroup.MarginLayoutParams mlp) {
             int mh = dp(ctx, 10);
             int mv = dp(ctx, 6);

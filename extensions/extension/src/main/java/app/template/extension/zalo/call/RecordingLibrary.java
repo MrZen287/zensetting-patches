@@ -162,7 +162,7 @@ public final class RecordingLibrary {
         return owner.getClass().getField(name).get(owner);
     }
 
-    private static final class Recording {
+    static final class Recording {
         final Uri uri;
         final String title;
         final long added;
@@ -374,6 +374,20 @@ public final class RecordingLibrary {
 
     private static String displayName(String name, String key) {
         return key.isEmpty() ? name.replaceFirst("^ZC-[0-9a-fA-F-]{36}-", "") : name.substring(key.length());
+    }
+
+    static void loadAsync(Context context, java.util.function.Consumer<List<Recording>> callback) {
+        if (Build.VERSION.SDK_INT < 29 || context == null || callback == null) return;
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        IO.execute(() -> {
+            try {
+                List<Recording> rows = query(app, "");
+                main.post(() -> callback.accept(rows));
+            } catch (RuntimeException failure) {
+                ZenLog.swallowedOnce(Patch.CALL_RECORDING, TAG, "Cannot query recordings for chat", failure);
+            }
+        });
     }
 
     public static void openAll(Activity activity, Runnable onDockNavigation) {
@@ -796,7 +810,7 @@ public final class RecordingLibrary {
                 android.widget.FrameLayout glassHeaderWrap = new android.widget.FrameLayout(activity);
                 app.template.extension.zalo.navigation.ZenLiquidGlass.applyTopGradientBackground(glassHeaderWrap, dark);
                 glassHeaderWrap.addView(header, new android.widget.FrameLayout.LayoutParams(
-                    -1, dp(activity, app.template.extension.zalo.navigation.MessageProfileHeader.AVATAR_SIZE_DP),
+                    -1, dp(activity, app.template.extension.zalo.navigation.MessageProfileHeader.AVATAR_SIZE_DP + 8),
                     android.view.Gravity.CENTER_VERTICAL));
                 app.template.extension.zalo.navigation.ZenLiquidGlass.styleGlassHeaderBar(header, dark);
                 headerRow = glassHeaderWrap;
@@ -1241,8 +1255,8 @@ public final class RecordingLibrary {
             android.widget.ScrollView peerScroll = fullScreen ? new android.widget.ScrollView(activity) : null;
             Runnable[] refreshFullScreenPanes = {() -> {}};
             if (fullScreen) {
-                libraryHeader.follow(peerScroll);
-                peerHeader.follow(scroll);
+                if (libraryHeader != null) libraryHeader.follow(peerScroll);
+                if (peerHeader != null) peerHeader.follow(scroll);
                 android.widget.EditText peerSearch = new android.widget.EditText(activity);
                 peerSearch.setSingleLine();
                 peerSearch.setHint("Tìm tên hội thoại");
@@ -1412,8 +1426,8 @@ public final class RecordingLibrary {
                     layoutInitialized[0] = true;
                     split[0] = wide;
                     exitSelection.run();
-                    libraryHeader.setFrosted(wide);
-                    peerHeader.setFrosted(true);
+                    if (libraryHeader != null) libraryHeader.setFrosted(wide);
+                    if (peerHeader != null) peerHeader.setFrosted(true);
                     renderPeers.run();
                     Recording current = conversations.get(currentPeer[0]);
                     peerTitle.setText(current == null ? "Không có bản ghi" : callerLabel(current));
