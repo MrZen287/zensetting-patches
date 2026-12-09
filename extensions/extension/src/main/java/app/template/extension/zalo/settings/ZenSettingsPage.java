@@ -220,15 +220,21 @@ public final class ZenSettingsPage {
             View icon = target.findViewWithTag("zen_rotating_gear");
             View animated = icon != null ? icon : target;
             animated.animate().cancel();
+            animated.setRotation(0f);
             animated.setScaleX(0.86f);
             animated.setScaleY(0.86f);
-            animated.animate()
+            android.view.ViewPropertyAnimator pulse = animated.animate()
                 .scaleX(1f)
                 .scaleY(1f)
-                .rotationBy(60f)
                 .setDuration(180L)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                .start();
+                .setInterpolator(new android.view.animation.DecelerateInterpolator());
+            if (icon != null) {
+                // Absolute rotation that comes back home. rotationBy() accumulated, so every tap left
+                // the floating wheel tilted by another 60 degrees in Liquid Glass mode.
+                pulse.rotation(60f).withEndAction(
+                    () -> animated.animate().rotation(0f).setDuration(160L).start());
+            }
+            pulse.start();
         } catch (RuntimeException ignored) { }
     }
 

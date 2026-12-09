@@ -176,6 +176,7 @@ final class ZenFloatingMenu {
         fabIcon = new ImageView(ctx);
         fabIcon.setScaleType(ImageView.ScaleType.CENTER);
         fabIcon.setImageDrawable(gearDrawable);
+        fabIcon.setTag("zen_rotating_gear");
         fabIcon.setElevation(dpf(ctx, 8f));
         fabContainer.addView(fabIcon, new FrameLayout.LayoutParams(fabPx, fabPx));
 
@@ -560,7 +561,7 @@ final class ZenFloatingMenu {
 
         fabIcon.animate().cancel();
         fabIcon.animate()
-            .rotationBy(210f)
+            .rotation(210f)
             .setDuration(420L)
             .setInterpolator(new OvershootInterpolator(1.7f))
             .start();
@@ -638,7 +639,7 @@ final class ZenFloatingMenu {
 
         fabIcon.animate().cancel();
         fabIcon.animate()
-            .rotationBy(-210f)
+            .rotation(0f)
             .setDuration(320L)
             .setInterpolator(new DecelerateInterpolator(2.0f))
             .start();
@@ -682,6 +683,7 @@ final class ZenFloatingMenu {
     private void collapseImmediate() {
         expanded = false;
         cancelAutoHide();
+        fabIcon.setRotation(0f);
         scrim.animate().cancel();
         scrim.setVisibility(View.GONE);
         for (FrameLayout row : itemRows) {

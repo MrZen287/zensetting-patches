@@ -287,6 +287,7 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
             ImageView icon = new ImageView(ctx);
             icon.setScaleType(ImageView.ScaleType.CENTER);
             icon.setImageDrawable(gearIcon);
+            icon.setTag("zen_rotating_gear");
             gear.addView(icon, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             attachPress(gear, this::toggle, () -> !disposed && progress > 0.5f);
