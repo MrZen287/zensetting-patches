@@ -240,7 +240,7 @@ final class ZenFloatingMenu {
             circle.addView(iconView, new FrameLayout.LayoutParams(miniPx, miniPx));
 
             FrameLayout.LayoutParams circleLp = new FrameLayout.LayoutParams(
-                miniPx, miniPx, Gravity.END | Gravity.CENTER_VERTICAL);
+                miniPx, miniPx, Gravity.START | Gravity.CENTER_VERTICAL);
             circleLp.rightMargin = circleOffsetInRow;
             row.addView(circle, circleLp);
 
@@ -411,7 +411,10 @@ final class ZenFloatingMenu {
             int rowW = Math.max(fabPx, row.getMeasuredWidth());
             if (row.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
                 lp.width = rowW;
-                lp.leftMargin = Math.max(minRowLeft, fabRight - rowW);
+                // The button sits at the dock's left edge, so the rows open to its right and stay on screen.
+                int wanted = fabRight + dp(ctx, 10);
+                lp.leftMargin = Math.min(Math.max(minRowLeft, wanted),
+                    Math.max(minRowLeft, frame.getWidth() - rowW - dp(ctx, 8)));
                 lp.bottomMargin = rowBottom;
                 row.setLayoutParams(lp);
             }
