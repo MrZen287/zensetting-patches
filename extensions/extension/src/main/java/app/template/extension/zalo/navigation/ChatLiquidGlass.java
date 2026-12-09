@@ -72,6 +72,8 @@ public final class ChatLiquidGlass {
         private View pinBannerView;
         private View myDocsTabView;
         private float appliedComposerLift = 0f;
+        /** True while Zalo's photo picker sheet is open over the composer. */
+        private boolean photoPickerOpen;
         private View quoteBannerView;
         private View mentionOverlayView;
         private View stickerSuggestView;
@@ -352,6 +354,23 @@ public final class ChatLiquidGlass {
                     }
                 }
                 swapVoiceAndEmoji(composerView);
+                // The photo picker sheet has no resource id, but it always shows the "Chụp ảnh" camera tile.
+                // While it is open the composer must disappear instead of staying pinned over the sheet.
+                if (runPeriodic) photoPickerOpen = hasShownText(root, "chụp ảnh", 0);
+                float wantAlpha = photoPickerOpen ? 0f : 1f;
+                if (composerView.getAlpha() != wantAlpha) composerView.setAlpha(wantAlpha);
+                // The pill, the mic/gallery circles and the send lens are Zen's own glass layers, so they have
+                // to fade with the composer, otherwise empty white shapes stay pinned over the picker sheet.
+                for (LiquidGlassView layer : new LiquidGlassView[] { composerGlass, emojiGlass, sendGlass }) {
+                    if (layer != null && layer.getAlpha() != wantAlpha) layer.setAlpha(wantAlpha);
+                }
+                if (photoPickerOpen) {
+                    if (appliedComposerLift != 0f) {
+                        composerView.setTranslationY(0f);
+                        appliedComposerLift = 0f;
+                    }
+                    return;
+                }
                 // Only float the composer upward when resting at the bottom of the screen,
                 // and never overwrite Zalo's own translationY when a photo picker/drawer is animating.
                 root.getLocationInWindow(rootLoc);
@@ -570,6 +589,20 @@ public final class ChatLiquidGlass {
             if (view instanceof ViewGroup group) {
                 for (int i = 0; i < group.getChildCount(); i++) collectPickerIds(group.getChildAt(i), out, depth + 1);
             }
+        }
+
+        private static boolean hasShownText(View view, String needle, int depth) {
+            if (view == null || depth > 16 || !view.isShown()) return false;
+            if (view instanceof android.widget.TextView text && text.getText() != null
+                    && text.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(needle)) {
+                return true;
+            }
+            if (view instanceof ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    if (hasShownText(group.getChildAt(i), needle, depth + 1)) return true;
+                }
+            }
+            return false;
         }
 
         private void syncOnlineDot(View header) {
