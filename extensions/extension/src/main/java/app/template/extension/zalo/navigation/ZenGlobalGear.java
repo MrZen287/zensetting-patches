@@ -459,7 +459,9 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
             int stroke = dark ? 0x52FFFFFF : 0x2E000000;
             int blue = dark ? 0xFF4DA3FF : 0xFF0068FF;
             gearBg.setColor(fill);
-            gearBg.setStroke(Math.max(1, dp(ctx, 1)), stroke);
+            // Stock look: a plain filled circle, no ring around it.
+            if (glass) gearBg.setStroke(Math.max(1, dp(ctx, 1)), stroke);
+            else gearBg.setStroke(0, 0);
             gearIcon.setColor(primary);
             gearIcon.setHaloColor(dark ? 0x55000000 : 0x77FFFFFF);
             if (!rowsBuilt) return;
@@ -467,7 +469,8 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
                 if (rows[i] == null) continue;
                 boolean highlighted = i == 2 && glass;
                 rowBgs[i].setColor(fill);
-                rowBgs[i].setStroke(Math.max(1, dp(ctx, 1)), highlighted ? blue : stroke);
+                if (glass) rowBgs[i].setStroke(Math.max(1, dp(ctx, 1)), highlighted ? blue : stroke);
+                else rowBgs[i].setStroke(0, 0);
                 rowIcons[i].setColor(highlighted ? blue : primary);
                 rowLabels[i].setTextColor(dark ? 0xFFF5F8FF : 0xFF142032);
             }
@@ -586,8 +589,53 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
             if (progress >= 0.999f) scheduleHide();
         }
 
+        private View dockView;
+        private int dockBottomMargin = -1;
+
+        /**
+         * Beta 40 drew the gear inside the dock, so it was always in the right place. Anchor this overlay to the
+         * same spot: centre the circle on the dock row at the right edge, in both glass and stock appearance.
+         */
+        private void alignToDock() {
+            if (overlay == null || gear == null || overlay.getHeight() <= 0) return;
+            if (dockView == null || !dockView.isAttachedToWindow() || !dockView.isShown()) {
+                dockView = findDock(parent);
+            }
+            if (dockView == null) return;
+            int[] dockLoc = new int[2];
+            int[] overlayLoc = new int[2];
+            dockView.getLocationOnScreen(dockLoc);
+            overlay.getLocationOnScreen(overlayLoc);
+            int gearSize = gear.getHeight() > 0 ? gear.getHeight() : dp(activity, GEAR_DP);
+            int dockCenterY = dockLoc[1] - overlayLoc[1] + dockView.getHeight() / 2;
+            int bottomMargin = Math.max(dp(activity, 6),
+                overlay.getHeight() - dockCenterY - gearSize / 2);
+            if (bottomMargin == dockBottomMargin) return;
+            dockBottomMargin = bottomMargin;
+            FrameLayout.LayoutParams lp = gear.getLayoutParams() instanceof FrameLayout.LayoutParams frame
+                ? frame : new FrameLayout.LayoutParams(gearSize, gearSize,
+                    android.view.Gravity.BOTTOM | android.view.Gravity.END);
+            lp.bottomMargin = bottomMargin;
+            lp.rightMargin = dp(activity, EDGE_DP);
+            gear.setLayoutParams(lp);
+        }
+
+        private static View findDock(View view) {
+            if (view == null) return null;
+            String name = view.getClass().getName();
+            if (name.endsWith("CustomMainTab")) return view;
+            if (view instanceof android.view.ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View found = findDock(group.getChildAt(i));
+                    if (found != null) return found;
+                }
+            }
+            return null;
+        }
+
         private void probeScroll() {
             if (disposed) return;
+            alignToDock();
             View list = trackedList;
             if (list == null || !list.isAttachedToWindow() || !list.isShown()) {
                 probeFrame++;

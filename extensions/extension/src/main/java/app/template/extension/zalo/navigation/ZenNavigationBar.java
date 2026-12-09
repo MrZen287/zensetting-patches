@@ -138,6 +138,9 @@ public final class ZenNavigationBar {
             }
             if (tab instanceof ViewGroup dock) {
                 watchDockIcons(dock);
+                // Beta 40 put the gear inside the dock itself (always in the right place); re-enable it and stop
+                // relying on the floating overlay.
+                addSettingsGear(dock);
             }
             selectInitialMessages(pager);
             Screen screen = new Screen(frame, tab, pager);
@@ -281,10 +284,9 @@ public final class ZenNavigationBar {
             if (messagesTab[0] == null || messagesTab[0].getParent() == null) {
                 messagesTab[0] = findNativeMessagesTab(dock);
             }
-            View settings = dock.findViewWithTag("zen_dock_settings");
-            if (settings != null && settings.getParent() instanceof ViewGroup settingsParent) {
-                settingsParent.removeView(settings);
-            }
+            // The gear belongs in the dock (beta 40 behaviour): this listener used to strip it every frame while
+            // the floating overlay took over, which also removed Zalo's own "pop" animation on selection.
+            if (dock.findViewWithTag("zen_dock_settings") == null) addSettingsGear(dock);
             boolean settingsSelected = false;
             View selectedTab = selectedNativeTab(dock);
             float density = dock.getResources().getDisplayMetrics().density;
@@ -429,8 +431,20 @@ public final class ZenNavigationBar {
 
     private static void addSettingsGear(ViewGroup dock) {
         if (dock.findViewWithTag("zen_dock_settings") != null) return;
+        // Pick the actual icon row: beta 40 took the first LinearLayout, but newer Zalo builds wrap the tabs in a
+        // vertical container, which pushed the gear above the dock instead of into it.
+        LinearLayout targetRow = null;
         for (int index = 0; index < dock.getChildCount(); index++) {
-            if (!(dock.getChildAt(index) instanceof LinearLayout row)) continue;
+            if (dock.getChildAt(index) instanceof LinearLayout candidate
+                    && candidate.getOrientation() == LinearLayout.HORIZONTAL
+                    && candidate.getChildCount() >= 3) {
+                targetRow = candidate;
+                break;
+            }
+        }
+        if (targetRow == null) return;
+        {
+            LinearLayout row = targetRow;
             Context context = row.getContext();
             android.widget.ImageButton gear = new android.widget.ImageButton(context);
             gear.setTag("zen_dock_settings");
@@ -522,6 +536,12 @@ public final class ZenNavigationBar {
             if (insertIndex < 0) insertIndex = row.getChildCount();
             row.addView(gear, insertIndex, gearLp);
             ensureSettingsBesidePersonal(dock, row, gear);
+            gear.post(() -> {
+                int[] gearLoc = new int[2];
+                int[] rowLoc = new int[2];
+                gear.getLocationOnScreen(gearLoc);
+                row.getLocationOnScreen(rowLoc);
+            });
             return;
         }
     }

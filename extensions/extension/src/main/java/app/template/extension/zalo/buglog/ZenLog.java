@@ -132,9 +132,8 @@ public final class ZenLog {
                     @Override public void onActivityDestroyed(Activity activity) { }
                 });
             }
-            if (mainProcess && context instanceof Application application) {
-                app.template.extension.zalo.navigation.ZenGlobalGear.register(application);
-            }
+            // The floating gear overlay is retired: the gear lives inside the dock again (see
+            // ZenNavigationBar.addSettingsGear), which keeps it in the right place without an extra window layer.
             if (!off && mainProcess) ExitReasons.recordAsync(context);
             hit(Patch.BUG_LOG);
         } catch (Throwable failure) {
