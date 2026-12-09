@@ -831,7 +831,23 @@ public final class MessageProfileHeader {
         if (Math.abs(anchor.getTranslationY() - sy) > 0.5f) anchor.setTranslationY(sy);
     }
 
+    /** Makes a decorative layer invisible to input so the native view underneath receives the tap. */
+    private static void passThrough(View view) {
+        if (view == null) return;
+        if (view.isClickable()) view.setClickable(false);
+        if (view.isFocusable()) view.setFocusable(false);
+        view.setOnClickListener(null);
+        view.setOnTouchListener(null);
+    }
+
     private void applyHeaderPillMorph(int left, int top, int targetW, int pillH) {
+        // Decoration only: every Zen glass shape and glyph must let the touch fall through to Zalo's own views, so
+        // the stock search field keeps handling the tap.
+        passThrough(headerGlass);
+        passThrough(searchGlass);
+        passThrough(qrGlass);
+        passThrough(addGlass);
+        passThrough(searchGlyphView);
         if (targetHeaderGlassW < 0 || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
             targetHeaderGlassW = targetW;
             currentHeaderGlassW = targetW;
