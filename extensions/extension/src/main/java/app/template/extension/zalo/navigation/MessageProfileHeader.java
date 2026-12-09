@@ -98,6 +98,38 @@ public final class MessageProfileHeader {
     View nameView() { return name; }
     boolean isAvatarOnly() { return avatarOnlyMode; }
 
+    /** Widens the glass so it reaches past QR and the "+" button, making the header one bar. */
+    private static void stretchBeyondField(View frame, View glass) {
+        View actionBar = frame;
+        for (int i = 0; i < 5 && actionBar.getParent() instanceof View; i++) {
+            actionBar = (View) actionBar.getParent();
+            if (actionBar.getClass().getName().endsWith("ActionBar")) break;
+        }
+        if (!(actionBar.getClass().getName().endsWith("ActionBar"))) return;
+        android.content.res.Resources res = frame.getResources();
+        String pkg = frame.getContext().getPackageName();
+        View plus = actionBar.findViewById(res.getIdentifier("action_bar_plus_btn", "id", pkg));
+        if (plus == null) return;
+        Runnable stretch = () -> {
+            int[] plusLoc = new int[2];
+            int[] frameLoc = new int[2];
+            plus.getLocationInWindow(plusLoc);
+            frame.getLocationInWindow(frameLoc);
+            // The capsule has to end where the last header button ends, plus a small breathing gap.
+            int right = plusLoc[0] + plus.getWidth()
+                + Math.round(6 * frame.getResources().getDisplayMetrics().density);
+            int width = right - frameLoc[0];
+            if (width <= frame.getWidth()) return;
+            if (!(glass.getLayoutParams() instanceof FrameLayout.LayoutParams params)) return;
+            if (params.width == width) return;
+            params.width = width;
+            glass.setLayoutParams(params);
+        };
+        glass.post(stretch);
+        glass.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> stretch.run());
+        frame.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> stretch.run());
+    }
+
     /**
      * Layer 3: draws the signed-in identity over the bar - a round initial badge plus the account name. Everything
      * here is non-clickable, so a tap still lands on Zalo's own search bar and opens its default search.
@@ -252,6 +284,15 @@ public final class MessageProfileHeader {
         }
         frame.addView(glass, 0, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Layer 4: let the surface run past the search field so one capsule covers the magnifier, the field, QR and
+        // "+". Drawing is allowed outside the field's bounds, and QR/+ are drawn after it, so they stay on top and
+        // keep their own taps.
+        frame.setClipChildren(false);
+        if (frame.getParent() instanceof ViewGroup row) {
+            row.setClipChildren(false);
+            if (row.getParent() instanceof ViewGroup bar) bar.setClipChildren(false);
+        }
+        stretchBeyondField(frame, glass);
         addIdentityOverlay(frame, context, dark);
         dumpHeaderIdentity(frame);
     }
