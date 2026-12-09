@@ -151,8 +151,9 @@ public final class CallBubblePlayer {
             overlay.setClipChildren(false);
             overlay.setClipToPadding(false);
             overlay.setElevation(24f * density);
-            root.addView(overlay, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // Attached only while a call bubble is actually displayed: a match-parent overlay parked on the chat
+            // root re-lays out the column and swallowed taps meant for embedded panes, so the group information
+            // rows ("Ảnh, file, link") closed the pane instead of opening the gallery.
 
             refreshRecordings(true);
             ZenCallPlayback.get().addListener(playbackListener);
@@ -174,6 +175,18 @@ public final class CallBubblePlayer {
             });
         }
 
+        /** Attaches or detaches the bubble overlay, so an idle overlay never sits on top of the chat column. */
+        private void setOverlayAttached(boolean attached) {
+            if (overlay == null || root == null) return;
+            boolean isAttached = overlay.getParent() == root;
+            if (attached && !isAttached) {
+                root.addView(overlay, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            } else if (!attached && isAttached) {
+                root.removeView(overlay);
+            }
+        }
+
         private void refreshRecordings(boolean force) {
             long now = SystemClock.uptimeMillis();
             if (!force && (now - lastLoadMs) < 5000L) return;
@@ -191,6 +204,7 @@ public final class CallBubblePlayer {
         public boolean onPreDraw() {
             if (!root.isAttachedToWindow()) return true;
             if (FoldMessages.hasFullScreenPhotoEditor(root)) {
+                setOverlayAttached(false);
                 hidePoolFrom(0);
                 return true;
             }
@@ -201,9 +215,11 @@ public final class CallBubblePlayer {
                 headerView = findByName(root, "zds_action_bar");
             }
             if (!(messageList instanceof ViewGroup list) || !list.isShown() || recordings.isEmpty()) {
+                setOverlayAttached(false);
                 hidePoolFrom(0);
                 return true;
             }
+            setOverlayAttached(true);
 
             overlay.getLocationInWindow(rootLoc);
             list.getLocationInWindow(viewLoc);
