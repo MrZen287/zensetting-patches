@@ -347,7 +347,7 @@ final class FoldAmbientWhisperView extends View {
     }
 
     private float sp(float value) {
-        return value * scaledDensity;
+        return value * scaledDensity * TEXT_SCALE;
     }
 
     private int bottomSafeInset() {
@@ -639,17 +639,21 @@ final class FoldAmbientWhisperView extends View {
         return (a << 24) | (rgb & 0x00FFFFFF);
     }
 
+    /** Slight legibility bump for every engraved label in the five ambient modes. */
+    private static final float TEXT_SCALE = 1.06f;
+
     private float bevelOffset() {
-        return Math.max(1f, dp(0.85f));
+        // A tighter bevel keeps the glyph edges crisp instead of smearing them.
+        return Math.max(1f, dp(0.7f));
     }
 
     private float shadowAlpha(float alpha, float weight) {
-        float base = dark ? 0.46f : 0.24f;
+        float base = dark ? 0.40f : 0.22f;
         return base * weight * alpha;
     }
 
     private float highlightAlpha(float alpha, float weight) {
-        float base = dark ? 0.14f : 0.50f;
+        float base = dark ? 0.17f : 0.50f;
         return base * weight * alpha;
     }
 
@@ -658,7 +662,7 @@ final class FoldAmbientWhisperView extends View {
     }
 
     private float coreAlpha(float alpha, float weight) {
-        float base = dark ? 0.22f : 0.20f;
+        float base = dark ? 0.32f : 0.28f;
         return base * weight * alpha;
     }
 
