@@ -52,16 +52,16 @@ public final class LiquidGlassNav {
     private LiquidGlassNav() { }
 
     private static final String TAG = "LiquidGlassNav";
-    private static final int SIDE_MARGIN_DP = 16;
-    private static final int BOTTOM_GAP_DP = 12;
+    private static final int SIDE_MARGIN_DP = 18;
+    private static final int BOTTOM_GAP_DP = 14;
     /** Below maintab_tip_container's 8dp, so tips and showcases still draw over the pill. */
-    private static final int LIGHT_ELEVATION_DP = 3;
+    private static final int LIGHT_ELEVATION_DP = 5;
     /**
      * Tint alpha over the refracted backdrop (API 31+) at the default coverage. Kept light in
      * Light Mode so white frosted glass stays bright and translucent instead of turning muddy grey.
      */
-    private static final int GLASS_TINT_ALPHA_DARK = 0x48;
-    private static final int GLASS_TINT_ALPHA_LIGHT = 0x34;
+    private static final int GLASS_TINT_ALPHA_DARK = 0x3A;
+    private static final int GLASS_TINT_ALPHA_LIGHT = 0x26;
     /** Fixed lens shape (not user settings): rim band, refraction profile and colour boost. */
     private static final float LENS_BEVEL_DP = 18f;
     private static final float LENS_FALLOFF = 1.5f;
@@ -124,7 +124,7 @@ public final class LiquidGlassNav {
         public static final int MAX_REFRACT_DP = 24;
         public static final int MAX_TINT = 80;
         public static final int MAX_DISPERSION = 100;
-        public static final int DEFAULT_BLUR_DP = 2;
+        public static final int DEFAULT_BLUR_DP = 5;
         public static final int DEFAULT_REFRACT_DP = 14;
         /** 0x34 / 255 and 0x48 / 255, rounded to whole percent. */
         public static final int DEFAULT_TINT_LIGHT = 20;
@@ -253,15 +253,15 @@ public final class LiquidGlassNav {
 
     /**
      * Light theme: a white pill over white content needs an edge and a soft shadow to read as a
-     * separate layer (the lens rim highlight is white too).
+     * separate layer (the lens rim highlight is white too). Dark theme gets the same treatment with a
+     * deeper shadow so the pill still floats over photos.
      */
     static void applyThemeEdge(LiquidGlassView view, boolean dark) {
-        if (dark) return;
         view.setLensHairline(true);
         view.setElevation(dp(view, LIGHT_ELEVATION_DP));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            view.setOutlineAmbientShadowColor(0x14000000);
-            view.setOutlineSpotShadowColor(0x20000000);
+            view.setOutlineAmbientShadowColor(dark ? 0x40000000 : 0x14000000);
+            view.setOutlineSpotShadowColor(dark ? 0x66000000 : 0x20000000);
         }
     }
 
