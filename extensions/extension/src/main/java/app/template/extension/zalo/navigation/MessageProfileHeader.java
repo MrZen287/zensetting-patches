@@ -303,7 +303,7 @@ public final class MessageProfileHeader {
      * Temporary switch: hand the messages header back to Zalo untouched so its search entry behaves stock.
      * The glass pill is decoration only from here; layers get added back one at a time once this is verified.
      */
-    static final boolean STOCK_HEADER = true;
+    static final boolean STOCK_HEADER = false;
 
     static MessageProfileHeader create(View search, View button, View pager, ViewGroup actionBar, int qrId, int addId, Object mainTab) {
         if (STOCK_HEADER) return null;
