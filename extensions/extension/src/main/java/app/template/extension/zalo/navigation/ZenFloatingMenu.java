@@ -415,11 +415,12 @@ final class ZenFloatingMenu {
 
     private void applyTheme() {
         Context ctx = frame.getContext();
-        // High-contrast crisp icon color: medium-dark grey on Light Liquid Glass, bright white on Dark,
-        // and clean dark slate on Light normal mode.
-        int primaryIcon = darkMode
-            ? 0xFFFFFFFF
-            : (glassMode ? 0xFF525E6E : 0xFF0E1B2E);
+        // Liquid Glass keeps the whole set on one grey so it reads as a single control group; the plain look
+        // keeps the high-contrast white/slate icons.
+        int glassGrey = darkMode ? 0xFFC2CBD8 : 0xFF6A7482;
+        int primaryIcon = glassMode
+            ? glassGrey
+            : (darkMode ? 0xFFFFFFFF : 0xFF0E1B2E);
         int solidCircleBg = darkMode ? 0xEE1E2738 : 0xF7FFFFFF;
         int cardFill = glassMode
             ? (darkMode ? 0xD21A2434 : 0xF0FFFFFF)
@@ -447,8 +448,9 @@ final class ZenFloatingMenu {
         int activeBlue = darkMode ? 0xFF4DA3FF : 0xFF0068FF;
 
         for (int i = 0; i < 4; i++) {
-            boolean highlighted = (i == 2 && isGlassOn);
-            miniIcons[i].setColor(highlighted ? activeBlue : primaryIcon);
+            // In Liquid Glass nothing is tinted: every icon and ring stays the one grey.
+            boolean highlighted = (i == 2 && isGlassOn && !glassMode);
+            miniIcons[i].setColor(primaryIcon);
 
             TextView lbl = itemLabels[i];
             lbl.setTextColor(darkMode ? 0xFFF5F8FF : 0xFF142032);
