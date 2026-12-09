@@ -221,8 +221,9 @@ final class ZenFloatingMenu {
             FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, cardH, Gravity.END | Gravity.CENTER_VERTICAL);
             cardLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-            cardLp.leftMargin = circleOffsetInRow;
+            cardLp.leftMargin = circleOffsetInRow + miniPx + dp(ctx, 6);
             cardLp.rightMargin = 0;
+            cardLp.width = ViewGroup.LayoutParams.MATCH_PARENT;
             row.addView(card, cardLp);
 
             FrameLayout circle = new FrameLayout(ctx);
@@ -246,6 +247,8 @@ final class ZenFloatingMenu {
             circleLp.rightMargin = circleOffsetInRow;
             row.addView(circle, circleLp);
 
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
             attachBouncyPress(row, () -> handleAction(index));
 
             FrameLayout.LayoutParams rowLp = new FrameLayout.LayoutParams(
@@ -410,7 +413,7 @@ final class ZenFloatingMenu {
             row.measure(
                 View.MeasureSpec.makeMeasureSpec(Math.max(fabPx, fabRight - minRowLeft), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(miniPx + dp(ctx, 4), View.MeasureSpec.EXACTLY));
-            int rowW = Math.min(Math.max(fabPx, row.getMeasuredWidth()), dp(ctx, 240));
+            int rowW = dp(ctx, 240);   // fixed width: every circle lands on the same vertical axis
             if (row.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
                 lp.width = rowW;
                 // The button sits at the dock's left edge, so the rows open to its right and stay on screen.
