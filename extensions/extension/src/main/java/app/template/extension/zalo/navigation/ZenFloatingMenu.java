@@ -731,13 +731,12 @@ final class ZenFloatingMenu {
     // Global reveal / retract behaviour: swipe up = recede, pull down = return
     // ---------------------------------------------------------------------
 
-    /** Applies the current reveal progress to the wheel (slide down + fade). */
+    /** Applies the current reveal progress to the wheel (fade only, no slide). */
     private void applyReveal() {
         if (fabContainer == null) return;
         float p = Math.max(0f, Math.min(1f, revealProgress));
         fabContainer.setAlpha(p);
-        float travel = dpf(frame.getContext(), FAB_SIZE_DP + 30) * slideAmount;
-        fabContainer.setTranslationY((1f - p) * travel);
+        if (fabContainer.getTranslationY() != 0f) fabContainer.setTranslationY(0f);
         fabContainer.setClickable(p > 0.5f);
         if (p < 0.9f && expanded) collapseImmediate();
         if (p < 0.9f && catOverlay != null && catOverlay.isRunning()) catOverlay.cancel();
