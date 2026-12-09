@@ -99,6 +99,114 @@ public final class MessageProfileHeader {
     boolean isAvatarOnly() { return avatarOnlyMode; }
 
     /**
+     * Layer 3: draws the signed-in identity over the bar - a round initial badge plus the account name. Everything
+     * here is non-clickable, so a tap still lands on Zalo's own search bar and opens its default search.
+     */
+    private static void addIdentityOverlay(FrameLayout frame, Context context, boolean dark) {
+        String name = selfName(context);
+        if (TextUtils.isEmpty(name)) return;
+        float density = context.getResources().getDisplayMetrics().density;
+
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setClickable(false);
+        row.setFocusable(false);
+        // Start after Zalo's magnifier so the badge never sits on top of it.
+        row.setPadding(Math.round(48 * density), 0, Math.round(8 * density), 0);
+        hideSearchHint(frame);
+
+        TextView badge = new TextView(context);
+        int badgeSize = Math.round(34 * density);
+        android.graphics.drawable.GradientDrawable disk = new android.graphics.drawable.GradientDrawable();
+        disk.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        disk.setColor(dark ? 0xFF2E4C77 : 0xFF2869A6);
+        badge.setBackground(disk);
+        badge.setGravity(Gravity.CENTER);
+        badge.setTextSize(15);
+        badge.setTextColor(0xFFFFFFFF);
+        badge.setText(String.valueOf(name.trim().charAt(name.trim().lastIndexOf(' ') + 1)));
+        badge.setClickable(false);
+        badge.setFocusable(false);
+        row.addView(badge, new LinearLayout.LayoutParams(badgeSize, badgeSize));
+
+        TextView label = new TextView(context);
+        label.setText(name);
+        label.setTextSize(19);
+        label.setTypeface(titleTypeface(context), Typeface.BOLD);
+        label.setTextColor(dark ? 0xFFF3F6FC : 0xFF101B2C);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setClickable(false);
+        label.setFocusable(false);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        labelParams.leftMargin = Math.round(12 * density);
+        row.addView(label, labelParams);
+
+        frame.addView(row, 1, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The placeholder is replaced by the identity, so hide the "Tìm kiếm" hint while it is up. */
+    private static void hideSearchHint(View view) {
+        if (view instanceof android.widget.TextSwitcher switcher) {
+            switcher.setVisibility(View.INVISIBLE);
+            return;
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                hideSearchHint(group.getChildAt(i));
+            }
+        }
+    }
+
+    /** Signed-in account name, read from the same model the stock header uses. */
+    private static String selfName(Context context) {
+        try {
+            ClassLoader loader = context.getClassLoader();
+            Object profile = Class.forName("nsb", false, loader).getField("M").get(null);
+            if (profile == null) return null;
+            Object name = profile.getClass().getField("d").get(profile);
+            return name instanceof String text ? text : null;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            return null;
+        }
+    }
+
+    /** One-shot dump of the stock header so layer 3 can reuse whatever identity views Zalo already has. */
+    private static boolean headerDumped;
+
+    private static void dumpHeaderIdentity(View search) {
+        if (headerDumped) return;
+        headerDumped = true;
+        StringBuilder out = new StringBuilder();
+        View actionBar = search;
+        for (int i = 0; i < 4 && actionBar.getParent() instanceof View; i++) actionBar = (View) actionBar.getParent();
+        collectIdentity(actionBar, out, 0);
+        app.template.extension.zalo.buglog.ZenLog.i(app.template.extension.zalo.buglog.Patch.ZEN_NAVIGATION_BAR,
+            "ZenHeaderIds", out.toString());
+    }
+
+    private static void collectIdentity(View view, StringBuilder out, int depth) {
+        if (view == null || depth > 6) return;
+        String name = "?";
+        try {
+            name = view.getResources().getResourceEntryName(view.getId());
+        } catch (RuntimeException ignored) { }
+        out.append(depth).append(':').append(view.getClass().getSimpleName()).append('#').append(name);
+        if (view instanceof android.widget.TextView tv && tv.getText() != null) {
+            out.append("=\"").append(tv.getText()).append('"');
+        }
+        out.append(" w=").append(view.getWidth()).append(' ');
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectIdentity(group.getChildAt(i), out, depth + 1);
+            }
+        }
+    }
+
+    /**
      * Layer 1: draws a glass surface <em>behind</em> Zalo's own search bar and nothing else. No view is moved, no
      * listener or clickable flag is touched, so the stock search tap keeps working while the look comes back.
      */
@@ -144,6 +252,8 @@ public final class MessageProfileHeader {
         }
         frame.addView(glass, 0, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        addIdentityOverlay(frame, context, dark);
+        dumpHeaderIdentity(frame);
     }
 
     private static final java.util.WeakHashMap<View, Boolean> DECORATED = new java.util.WeakHashMap<>();
