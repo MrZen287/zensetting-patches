@@ -155,7 +155,7 @@ final class ZenFloatingMenu {
                 refreshUpdateBadgeState(true);
                 if (!ambientCatScheduled && !ambientCatPlayed) {
                     ambientCatScheduled = true;
-                    long delayMs = 30_000L + new java.util.Random().nextInt(90_001);
+                    long delayMs = 8_000L + new java.util.Random().nextInt(12_001);
                     fabContainer.postDelayed(ambientCatRunnable, delayMs);
                 }
             }
@@ -463,7 +463,7 @@ final class ZenFloatingMenu {
             return;
         }
         long now = SystemClock.uptimeMillis();
-        if (now - lastTapElapsedMs <= 650L) {
+        if (now - lastTapElapsedMs <= 1200L) {
             tapCount++;
         } else {
             tapCount = 1;

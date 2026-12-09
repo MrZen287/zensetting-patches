@@ -63,7 +63,10 @@ final class ZenWheelCatOverlay {
         stroke.setStrokeJoin(Paint.Join.ROUND);
 
         behindView = new BehindView(ctx);
-        behindView.setElevation(dpf(ctx, 2f));
+        // v2.2.0.1 sat the body/tail 2dp above the frame, which works in the single-column phone layout. In the
+        // Fold two-pane layout the panes render above that, so the cat was drawn underneath and never visible:
+        // keep it just below the paws instead.
+        behindView.setElevation(Math.max(dpf(ctx, 2f), frontElevationPx - dpf(ctx, 1f)));
         behindView.setVisibility(View.GONE);
         behindView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
