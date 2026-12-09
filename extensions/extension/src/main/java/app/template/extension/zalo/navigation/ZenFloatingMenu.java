@@ -336,10 +336,15 @@ final class ZenFloatingMenu {
             lastCenterX = targetCenterX;
             lastBottomMargin = baseBottom;
             if (fabContainer.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
-                int clampedLeft = Math.max(minRowLeft, Math.min(paneRight - fabPx - dp(ctx, 8), targetCenterX - fabPx / 2));
+                // Left margin follows the glass dock's own left edge, so the button lines up with the bar instead of
+                // floating at the pane's right corner.
+                int dockLeft = dockGlassLeft(ctx);
+                int clampedLeft = Math.max(minRowLeft, dockLeft);
                 lp.leftMargin = clampedLeft;
                 lp.bottomMargin = baseBottom;
                 fabContainer.setLayoutParams(lp);
+                // Keep the button above the dock glass now that it sits over the bar.
+                fabContainer.setTranslationZ(dp(ctx, 20));
                 if (catOverlay != null) {
                     float cx = clampedLeft + fabPx * 0.5f;
                     float cy = frame.getHeight() - baseBottom - fabPx * 0.5f;
@@ -501,6 +506,20 @@ final class ZenFloatingMenu {
             return;
         }
         toggle();
+    }
+
+    /** Left edge of the glass dock, measured in the frame's coordinates (16dp when it cannot be found). */
+    private int dockGlassLeft(Context ctx) {
+        View glass = dock != null && dock.getParent() instanceof View parent ? parent : null;
+        if (glass != null) {
+            int[] glassLoc = new int[2];
+            int[] frameLoc = new int[2];
+            glass.getLocationInWindow(glassLoc);
+            frame.getLocationInWindow(frameLoc);
+            int left = glassLoc[0] - frameLoc[0];
+            if (left > 0) return left;
+        }
+        return dp(ctx, 16);
     }
 
     private void toggle() {
