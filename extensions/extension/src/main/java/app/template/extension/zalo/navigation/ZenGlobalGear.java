@@ -300,6 +300,15 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
             overlay.addView(gear, gearLp);
 
             applyTheme();
+            // Large screens can host two activity windows pointing at the same content root, which used to leave
+            // a stray second gear pinned to the far right. Drop any previous overlay before adding this one.
+            for (int i = parent.getChildCount() - 1; i >= 0; i--) {
+                View child = parent.getChildAt(i);
+                if (child != null && "zen_global_gear_overlay".equals(child.getTag())) {
+                    parent.removeView(child);
+                }
+            }
+            overlay.setTag("zen_global_gear_overlay");
             parent.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             probeObserver = parent.getViewTreeObserver();
@@ -439,7 +448,9 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
             boolean glass = ZenPrefs.bool(ctx, ZenPrefs.LIQUID_GLASS_NAV, true)
                 && !ZenPrefs.stockAppearance(ctx);
             int primary = dark ? 0xFFFFFFFF : 0xFF0E1B2E;
-            int fill = dark ? 0xF21E2738 : 0xF7FFFFFF;
+            int fill = glass
+                ? (dark ? 0x8C1E2738 : 0xB8FFFFFF)
+                : (dark ? 0xF21E2738 : 0xF7FFFFFF);
             int stroke = dark ? 0x52FFFFFF : 0x2E000000;
             int blue = dark ? 0xFF4DA3FF : 0xFF0068FF;
             gearBg.setColor(fill);

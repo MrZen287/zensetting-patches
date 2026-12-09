@@ -1567,6 +1567,9 @@ public final class ChatLiquidGlass {
         private void attachComposerClearWatcher(android.widget.EditText edit, View composer) {
             if (Boolean.TRUE.equals(edit.getTag(COMPOSER_WATCHER_TAG))) return;
             edit.setTag(COMPOSER_WATCHER_TAG, Boolean.TRUE);
+            // Zalo repaints an opaque background behind the composer as soon as it takes focus (tap, not just
+            // typing), which killed the glass look. Clear it on focus change and while focused as well.
+            edit.setOnFocusChangeListener((v, hasFocus) -> clearComposerOpaqueContainers(composer));
             edit.addTextChangedListener(new android.text.TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -1574,6 +1577,10 @@ public final class ChatLiquidGlass {
                 }
                 @Override public void afterTextChanged(android.text.Editable s) {
                     clearComposerOpaqueContainers(composer);
+                    // Zalo re-applies its opaque composer background on the next layout passes once typing
+                    // starts, after our synchronous clear, so clear again on the following frames.
+                    composer.postDelayed(() -> clearComposerOpaqueContainers(composer), 90L);
+                    composer.postDelayed(() -> clearComposerOpaqueContainers(composer), 320L);
                 }
             });
         }

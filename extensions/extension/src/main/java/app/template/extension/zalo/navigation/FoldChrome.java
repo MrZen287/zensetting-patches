@@ -68,6 +68,8 @@ final class FoldChrome {
     private final android.graphics.drawable.ColorDrawable stickerGap = new android.graphics.drawable.ColorDrawable();
     private float pickerRestPosition;
     private int pickerLayoutOffset;
+    /** Composer currently faded out because the photo picker was dragged up over it. */
+    private View fadedComposer;
     private final View.OnLayoutChangeListener pickerHostLayout = (view, left, top, right, bottom,
             oldLeft, oldTop, oldRight, oldBottom) -> {
         // A new native layout resets the host bounds. Reapply the Fold offset only once.
@@ -684,7 +686,11 @@ final class FoldChrome {
                 || composer.getHeight() <= 0 || grid.getHeight() <= 0) return;
         composer.getLocationInWindow(location);
         int composerBottom = location[1] + composer.getHeight();
+        int composerTop = location[1];
         grid.getLocationInWindow(location);
+        // Once the picker is pulled up far enough that its grid starts above the composer, fade the composer
+        // away instead of letting the grid slide underneath it.
+        setComposerFaded(composer, location[1] - pickerLayoutOffset < composerTop);
         int offset = Math.min(0, composerBottom - (location[1] - pickerLayoutOffset));
         if (offset != pickerLayoutOffset) {
             dragHost.offsetTopAndBottom(offset - pickerLayoutOffset);
@@ -745,7 +751,27 @@ final class FoldChrome {
         }
     }
 
+    /**
+     * Fades the composer while the photo picker is expanded over it, and restores it when the picker drops back
+     * (or closes). Alpha only: Zalo keeps laying the composer out underneath, so reopening is instant.
+     */
+    private void setComposerFaded(View composer, boolean faded) {
+        if (composer == null) return;
+        if (faded) {
+            if (fadedComposer != null && fadedComposer != composer) fadedComposer.setAlpha(1f);
+            fadedComposer = composer;
+            if (composer.getAlpha() != 0f) composer.setAlpha(0f);
+        } else if (fadedComposer == composer) {
+            fadedComposer = null;
+            if (composer.getAlpha() != 1f) composer.setAlpha(1f);
+        }
+    }
+
     private void restorePhotoPanelPosition() {
+        if (fadedComposer != null) {
+            fadedComposer.setAlpha(1f);
+            fadedComposer = null;
+        }
         if (alignedPhotoPanel != null && photoPanelOffset != 0f) {
             alignedPhotoPanel.setTranslationY(alignedPhotoPanel.getTranslationY() - photoPanelOffset);
         }
@@ -1216,6 +1242,10 @@ final class FoldChrome {
         updateStickerGap(null, null, null);
         updatePickerHeader(null);
         restorePickerHostPosition();
+        if (fadedComposer != null) {
+            fadedComposer.setAlpha(1f);
+            fadedComposer = null;
+        }
         if (listColumn != null) {
             FoldMessages.chatColumnFor(listColumn, 0);
             listColumn = null;
