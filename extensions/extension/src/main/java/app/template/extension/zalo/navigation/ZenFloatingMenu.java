@@ -205,8 +205,7 @@ final class ZenFloatingMenu {
             card.setElevation(dpf(ctx, 3f));
             GradientDrawable cardBg = new GradientDrawable();
             float r = dpf(ctx, 16f);
-            // Rows open to the right of the button, so the curved side belongs on the right edge.
-            cardBg.setCornerRadii(new float[] { 0f, 0f, r, r, r, r, 0f, 0f });
+            cardBg.setCornerRadii(new float[] { r, r, 0f, 0f, 0f, 0f, r, r });
             card.setBackground(cardBg);
 
             TextView label = new TextView(ctx);
@@ -215,16 +214,13 @@ final class ZenFloatingMenu {
             label.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             label.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             label.setSingleLine(true);
-            label.setPadding(dp(ctx, overlapIntoCircle + dp(ctx, 8)), 0, dp(ctx, 14), 0);
+            label.setPadding(dp(ctx, 14), 0, overlapIntoCircle + dp(ctx, 10), 0);
             card.addView(label, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, cardH, Gravity.CENTER_VERTICAL));
 
             FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, cardH, Gravity.END | Gravity.CENTER_VERTICAL);
-            cardLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-            cardLp.leftMargin = circleOffsetInRow + miniPx + dp(ctx, 6);
-            cardLp.rightMargin = 0;
-            cardLp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            cardLp.rightMargin = circleOffsetInRow + overlapIntoCircle;
             row.addView(card, cardLp);
 
             FrameLayout circle = new FrameLayout(ctx);
@@ -244,12 +240,10 @@ final class ZenFloatingMenu {
             circle.addView(iconView, new FrameLayout.LayoutParams(miniPx, miniPx));
 
             FrameLayout.LayoutParams circleLp = new FrameLayout.LayoutParams(
-                miniPx, miniPx, Gravity.START | Gravity.CENTER_VERTICAL);
+                miniPx, miniPx, Gravity.END | Gravity.CENTER_VERTICAL);
             circleLp.rightMargin = circleOffsetInRow;
             row.addView(circle, circleLp);
 
-            row.setClipChildren(false);
-            row.setClipToPadding(false);
             attachBouncyPress(row, () -> handleAction(index));
 
             FrameLayout.LayoutParams rowLp = new FrameLayout.LayoutParams(
@@ -336,21 +330,16 @@ final class ZenFloatingMenu {
         }
         minRowLeft = paneLeft + dp(ctx, 8);
         int targetCenterX = paneRight - dp(ctx, 8 + 20);
-        int baseBottom = resolveDockTopFromFrameBottom(dockHost, dockHeight, bottomInset) + dp(ctx, DOCK_GAP_DP) + dp(ctx, FAB_SIZE_DP);
+        int baseBottom = resolveDockTopFromFrameBottom(dockHost, dockHeight, bottomInset) + dp(ctx, DOCK_GAP_DP);
 
         if (targetCenterX != lastCenterX || baseBottom != lastBottomMargin) {
             lastCenterX = targetCenterX;
             lastBottomMargin = baseBottom;
             if (fabContainer.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
-                // Left margin follows the glass dock's own left edge, so the button lines up with the bar instead of
-                // floating at the pane's right corner.
-                int dockLeft = dockGlassLeft(ctx);
-                int clampedLeft = Math.max(minRowLeft, dockLeft);
+                int clampedLeft = Math.max(minRowLeft, Math.min(paneRight - fabPx - dp(ctx, 8), targetCenterX - fabPx / 2));
                 lp.leftMargin = clampedLeft;
                 lp.bottomMargin = baseBottom;
                 fabContainer.setLayoutParams(lp);
-                // Keep the button above the dock glass now that it sits over the bar.
-                fabContainer.setTranslationZ(dp(ctx, 20));
                 if (catOverlay != null) {
                     float cx = clampedLeft + fabPx * 0.5f;
                     float cy = frame.getHeight() - baseBottom - fabPx * 0.5f;
@@ -414,15 +403,10 @@ final class ZenFloatingMenu {
             row.measure(
                 View.MeasureSpec.makeMeasureSpec(Math.max(fabPx, fabRight - minRowLeft), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(miniPx + dp(ctx, 4), View.MeasureSpec.EXACTLY));
-            int rowW = dp(ctx, 240);   // fixed width: every circle lands on the same vertical axis
+            int rowW = Math.max(fabPx, row.getMeasuredWidth());
             if (row.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
                 lp.width = rowW;
-                // The button sits at the dock's left edge, so the rows open to its right and stay on screen.
-                // Circle centres must line up with the settings button, so the row starts at the button's own left
-                // edge: the circle offset then lands its centre on the same axis as the gear.
-                int wanted = fabLeft;
-                lp.leftMargin = Math.min(Math.max(minRowLeft, wanted),
-                    Math.max(minRowLeft, frame.getWidth() - rowW - dp(ctx, 8)));
+                lp.leftMargin = Math.max(minRowLeft, fabRight - rowW);
                 lp.bottomMargin = rowBottom;
                 row.setLayoutParams(lp);
             }
@@ -517,20 +501,6 @@ final class ZenFloatingMenu {
             return;
         }
         toggle();
-    }
-
-    /** Left edge of the glass dock, measured in the frame's coordinates (16dp when it cannot be found). */
-    private int dockGlassLeft(Context ctx) {
-        View glass = dock != null && dock.getParent() instanceof View parent ? parent : null;
-        if (glass != null) {
-            int[] glassLoc = new int[2];
-            int[] frameLoc = new int[2];
-            glass.getLocationInWindow(glassLoc);
-            frame.getLocationInWindow(frameLoc);
-            int left = glassLoc[0] - frameLoc[0];
-            if (left > 0) return left;
-        }
-        return dp(ctx, 16);
     }
 
     private void toggle() {
