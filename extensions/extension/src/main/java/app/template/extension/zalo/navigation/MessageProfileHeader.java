@@ -98,7 +98,14 @@ public final class MessageProfileHeader {
     View nameView() { return name; }
     boolean isAvatarOnly() { return avatarOnlyMode; }
 
+    /**
+     * Temporary switch: hand the messages header back to Zalo untouched so its search entry behaves stock.
+     * The glass pill is decoration only from here; layers get added back one at a time once this is verified.
+     */
+    static final boolean STOCK_HEADER = true;
+
     static MessageProfileHeader create(View search, View button, View pager, ViewGroup actionBar, int qrId, int addId, Object mainTab) {
+        if (STOCK_HEADER) return null;
         if (!(search instanceof FrameLayout) || !(search.getParent() instanceof LinearLayout)
                 || button == null || button.getParent() != search.getParent() || pager == null) return null;
         try {
@@ -117,12 +124,8 @@ public final class MessageProfileHeader {
         this.mainTab = mainTab;
         openQrScanner = mainTab == null ? null : mainTab.getClass().getMethod("s6");
         searchButton = button;
-        // Zalo paints this entry white for its blue header, which leaves a blank circle on Zen's light glass.
-        // The entry has no click listener of its own; the tap has to reach the search container, which Zen used to
-        // make non-clickable (so the magnifier did nothing). The container stays clickable now, so forward to it.
-        searchButton.setOnClickListener(view -> {
-            runSearch();
-        });
+        // Restored to Zalo's default: no listener override on the entry and the search container keeps its own
+        // clickable flag, so the magnifier behaves exactly like in stock Zalo. The glass is decoration only.
         row = (LinearLayout) search.getParent();
         buttonIndex = row.indexOfChild(button);
         searchClickable = search.isClickable();
@@ -436,6 +439,10 @@ public final class MessageProfileHeader {
         app.template.extension.zalo.navigation.liquidglass.LiquidGlassView pill =
             ZenLiquidGlass.createSurface(context, pager, ZenLiquidGlass.CAPSULE_RADIUS_DP, false);
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // The glass must never take the tap: the native buttons underneath have to receive it.
+        pill.setClickable(false);
+        pill.setFocusable(false);
+        pill.setSoundEffectsEnabled(false);
         if (parent instanceof FrameLayout) {
             parent.addView(pill, index, new FrameLayout.LayoutParams(0, 0));
         } else {
@@ -897,11 +904,6 @@ public final class MessageProfileHeader {
             glyph.setTranslationZ(size(8));
             host.addView(glyph, new FrameLayout.LayoutParams(size(24), size(24)));
             searchGlyphView = glyph;
-            // The bar itself is the search target: tapping the name area opens global search too.
-            if (headerGlass != null) {
-                headerGlass.setClickable(true);
-                headerGlass.setOnClickListener(view -> runSearch());
-            }
         }
         searchGlyphView.setImageDrawable(new MagnifierDrawable(color, 18 * search.getResources().getDisplayMetrics().density));
     }
