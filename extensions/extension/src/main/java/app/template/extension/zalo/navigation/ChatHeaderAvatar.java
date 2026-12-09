@@ -50,7 +50,8 @@ public final class ChatHeaderAvatar {
             app.template.extension.zalo.call.CallBubblePlayer.attach(rootView);
             View header = find(rootView, "zds_action_bar");
             if (header == null) header = find(rootView, "zalo_action_bar");
-            if (header != null && ZenPrefs.customAvatar(rootView.getContext(), ZenPrefs.CHAT_HEADER_AVATAR)) {
+            boolean custom = ZenPrefs.customAvatar(rootView.getContext(), ZenPrefs.CHAT_HEADER_AVATAR);
+            if (header != null && custom) {
                 alignConversationHeading(header, chat);
             }
         } catch (RuntimeException ignored) { }
@@ -83,7 +84,6 @@ public final class ChatHeaderAvatar {
                 break;
             }
         }
-        if (host == null) return;
         FrameLayout parent = host;
         FrameLayout avatar = new FrameLayout(context);
         avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -101,7 +101,10 @@ public final class ChatHeaderAvatar {
         folder.setEllipsize(android.text.TextUtils.TruncateAt.END);
         folder.setVisibility(View.GONE);
         avatar.setElevation(header.getElevation() + density);
+        // The chat header's glass pill is a sibling with its own Z, so match it and stay above it.
+        avatar.setTranslationZ(24f * density);
         folder.setElevation(header.getElevation() + density);
+        folder.setTranslationZ(24f * density);
         parent.addView(avatar, new FrameLayout.LayoutParams(size, size));
         lastAvatar = new java.lang.ref.WeakReference<>(avatar);
         parent.addView(folder, new FrameLayout.LayoutParams(Math.round(140 * density), -2));
@@ -120,7 +123,7 @@ public final class ChatHeaderAvatar {
             }
             View title = headerButton(header, "getMiddleTitleItem");
             View subtitle = headerButton(header, "getMiddleSubTitleItem");
-            boolean shown = header.isShown() && title != null && title.isShown();
+            boolean shown = header.isShown() && (title == null || title.isShown());
             avatar.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
             if (!shown && folder.getVisibility() != View.GONE) folder.setVisibility(View.GONE);
             if (!shown) return true;
