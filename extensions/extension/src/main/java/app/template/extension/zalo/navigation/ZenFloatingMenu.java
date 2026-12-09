@@ -943,16 +943,132 @@ final class ZenFloatingMenu {
         return Math.round(dpf(ctx, dp));
     }
 
-    /** The Ami cat bundled with Zen, shown as the floating menu button. */
+    /** The Ami cat face, drawn as a vector so it stays sharp inside the FAB. */
     private static Drawable loadCatIcon(Context ctx) {
-        try (java.io.InputStream input = ctx.getAssets().open("zen_lazy_cat.jpg")) {
-            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(input);
-            if (bitmap == null) return null;
-            return new android.graphics.drawable.BitmapDrawable(ctx.getResources(), bitmap);
-        } catch (java.io.IOException | RuntimeException failure) {
-            return null;
-        }
+        return new AmiCatFaceDrawable();
     }
+
+    /** Compact Ami head + ears + stripes, same palette as {@link ZenWheelCatOverlay}. */
+    private static final class AmiCatFaceDrawable extends Drawable {
+        private static final int WHITE = 0xFFFFFFFF;
+        private static final int HOOD = 0xFFA3988C;
+        private static final int STRIPE = 0xFF3E2D24;
+        private static final int OUTLINE = 0xFF2A221E;
+        private static final int NOSE = 0xFFE58C8C;
+
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final android.graphics.RectF oval = new android.graphics.RectF();
+
+        AmiCatFaceDrawable() {
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeJoin(Paint.Join.ROUND);
+            stroke.setStrokeCap(Paint.Cap.ROUND);
+            stroke.setColor(OUTLINE);
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            float s = Math.min(bounds.width(), bounds.height()) / 100f;
+            if (s <= 0f) return;
+            int save = canvas.save();
+            canvas.translate(bounds.exactCenterX(), bounds.exactCenterY());
+            stroke.setStrokeWidth(4.2f * s);
+
+            // Ears
+            for (int side = -1; side <= 1; side += 2) {
+                canvas.save();
+                canvas.translate(side * 24f * s, -30f * s);
+                canvas.rotate(side * 12f);
+                path.reset();
+                path.moveTo(-13f * s, 10f * s);
+                path.lineTo(0f, -18f * s);
+                path.lineTo(13f * s, 10f * s);
+                path.close();
+                fill.setColor(side == 1 ? 0xFFEDEAE6 : HOOD);
+                canvas.drawPath(path, fill);
+                canvas.drawPath(path, stroke);
+                canvas.restore();
+            }
+
+            // Head
+            oval.set(-36f * s, -30f * s, 36f * s, 30f * s);
+            fill.setColor(WHITE);
+            canvas.drawOval(oval, fill);
+            canvas.save();
+            Path clip = new Path();
+            clip.addOval(oval, Path.Direction.CW);
+            canvas.clipPath(clip);
+            path.reset();
+            path.moveTo(-42f * s, -4f * s);
+            path.quadTo(-18f * s, 2f * s, 0f, -7f * s);
+            path.quadTo(18f * s, -14f * s, 42f * s, -3f * s);
+            path.lineTo(42f * s, -40f * s);
+            path.lineTo(-42f * s, -40f * s);
+            path.close();
+            fill.setColor(HOOD);
+            canvas.drawPath(path, fill);
+            fill.setColor(STRIPE);
+            float[] stripeX = {-14f, -3f, 8f};
+            float[] stripeW = {6f, 6.5f, 5.5f};
+            for (int i = 0; i < 3; i++) {
+                oval.set(stripeX[i] * s, -34f * s, (stripeX[i] + stripeW[i]) * s, -12f * s);
+                canvas.drawOval(oval, fill);
+            }
+            canvas.restore();
+
+            // Eyes
+            fill.setColor(OUTLINE);
+            canvas.drawOval(new android.graphics.RectF(-22f * s, -6f * s, -9f * s, 3f * s), fill);
+            canvas.drawOval(new android.graphics.RectF(9f * s, -6f * s, 22f * s, 3f * s), fill);
+            fill.setColor(0x66FFFFFF);
+            canvas.drawOval(new android.graphics.RectF(-19f * s, -5f * s, -14f * s, 0f * s), fill);
+            canvas.drawOval(new android.graphics.RectF(12f * s, -5f * s, 17f * s, 0f * s), fill);
+
+            // Nose + mouth
+            path.reset();
+            path.moveTo(-4f * s, 8f * s);
+            path.lineTo(4f * s, 8f * s);
+            path.lineTo(0f, 14f * s);
+            path.close();
+            fill.setColor(NOSE);
+            canvas.drawPath(path, fill);
+            stroke.setStrokeWidth(3f * s);
+            path.reset();
+            path.moveTo(0f, 14f * s);
+            path.lineTo(0f, 18f * s);
+            path.moveTo(0f, 18f * s);
+            path.quadTo(-6f * s, 24f * s, -12f * s, 20f * s);
+            path.moveTo(0f, 18f * s);
+            path.quadTo(6f * s, 24f * s, 12f * s, 20f * s);
+            canvas.drawPath(path, stroke);
+
+            // Whiskers
+            for (int side = -1; side <= 1; side += 2) {
+                path.reset();
+                path.moveTo(side * 20f * s, 12f * s);
+                path.lineTo(side * 44f * s, 6f * s);
+                path.moveTo(side * 20f * s, 17f * s);
+                path.lineTo(side * 44f * s, 20f * s);
+                canvas.drawPath(path, stroke);
+            }
+            canvas.restoreToCount(save);
+        }
+
+        @Override public void setAlpha(int alpha) {
+            fill.setAlpha(alpha);
+            stroke.setAlpha(alpha);
+        }
+
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) {
+            fill.setColorFilter(filter);
+            stroke.setColorFilter(filter);
+        }
+
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
 
     /** Fills its bounds with a circular, centre-cropped bitmap. */
     private static final class CircleBitmapDrawable extends Drawable {
