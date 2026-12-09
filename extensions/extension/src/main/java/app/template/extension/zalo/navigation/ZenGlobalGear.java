@@ -284,8 +284,10 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
 
             gear = new FrameLayout(ctx);
             gear.setBackground(gearBg);
-            gearElevation = dpf(ctx, 10f);
-            gear.setElevation(gearElevation);
+            // No drop shadow: the glass circle carries the look on its own.
+            gearElevation = 0f;
+            gear.setElevation(0f);
+            gear.setTranslationZ(0f);
             gear.setContentDescription("Menu Zen");
             ImageView icon = new ImageView(ctx);
             icon.setScaleType(ImageView.ScaleType.CENTER);
@@ -403,7 +405,7 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
                 GradientDrawable background = new GradientDrawable();
                 background.setCornerRadius(dpf(ctx, ROW_HEIGHT_DP / 2f));
                 row.setBackground(background);
-                row.setElevation(dpf(ctx, 9f));
+                row.setElevation(0f);
                 row.setVisibility(View.GONE);
 
                 LinearLayout content = new LinearLayout(ctx);
