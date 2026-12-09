@@ -330,7 +330,7 @@ final class ZenFloatingMenu {
         }
         minRowLeft = paneLeft + dp(ctx, 8);
         int targetCenterX = paneRight - dp(ctx, 8 + 20);
-        int baseBottom = resolveDockTopFromFrameBottom(dockHost, dockHeight, bottomInset) + dp(ctx, DOCK_GAP_DP);
+        int baseBottom = resolveDockTopFromFrameBottom(dockHost, dockHeight, bottomInset) + dp(ctx, DOCK_GAP_DP) + dp(ctx, FAB_SIZE_DP);
 
         if (targetCenterX != lastCenterX || baseBottom != lastBottomMargin) {
             lastCenterX = targetCenterX;
