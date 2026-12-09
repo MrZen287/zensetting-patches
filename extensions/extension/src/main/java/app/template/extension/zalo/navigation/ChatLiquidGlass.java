@@ -74,6 +74,9 @@ public final class ChatLiquidGlass {
         private float appliedComposerLift = 0f;
         /** True while Zalo's photo picker sheet is open over the composer. */
         private boolean photoPickerOpen;
+    private boolean pickerComposerHidden;
+    private int pickerHideStreak;
+    private int composerVisibilityBeforePicker = View.VISIBLE;
         private View quoteBannerView;
         private View mentionOverlayView;
         private View stickerSuggestView;
@@ -358,19 +361,45 @@ public final class ChatLiquidGlass {
                 // The photo picker sheet has no resource id, but it always shows the "Chụp ảnh" camera tile.
                 // While it is open the composer must disappear instead of staying pinned over the sheet.
                 if (runPeriodic) photoPickerOpen = hasShownText(root, "chụp ảnh", 0);
-                float wantAlpha = photoPickerOpen ? 0f : 1f;
+                // The full-screen gallery is a separate screen, so the chat loses window focus while it is up;
+                // without this the composer keeps floating over the photo grid.
+                boolean pickerOnTop = photoPickerOpen || !root.hasWindowFocus();
+                float wantAlpha = pickerOnTop ? 0f : 1f;
                 if (composerView.getAlpha() != wantAlpha) composerView.setAlpha(wantAlpha);
                 // The pill, the mic/gallery circles and the send lens are Zen's own glass layers, so they have
                 // to fade with the composer, otherwise empty white shapes stay pinned over the picker sheet.
                 for (LiquidGlassView layer : new LiquidGlassView[] { composerGlass, emojiGlass, sendGlass }) {
                     if (layer != null && layer.getAlpha() != wantAlpha) layer.setAlpha(wantAlpha);
                 }
-                if (photoPickerOpen) {
+                if (pickerOnTop) {
+                    // Fading the composer to alpha 0 left its row empty, and the root's pale background showed
+                    // through as a band above the picker sheet. Collapse the row instead so the message list
+                    // reaches the sheet. Wait for two syncs so the sheet's slide-in does not make it flash.
+                    if (!pickerComposerHidden) {
+                        pickerHideStreak++;
+                        if (pickerHideStreak >= 2) {
+                            pickerComposerHidden = true;
+                            composerVisibilityBeforePicker = composerView.getVisibility();
+                            composerView.setVisibility(View.GONE);
+                            for (LiquidGlassView layer : new LiquidGlassView[] { composerGlass, emojiGlass, sendGlass }) {
+                                if (layer != null) layer.setVisibility(View.GONE);
+                            }
+                        }
+                    }
                     if (appliedComposerLift != 0f) {
                         composerView.setTranslationY(0f);
                         appliedComposerLift = 0f;
                     }
                     return;
+                }
+                pickerHideStreak = 0;
+                if (pickerComposerHidden) {
+                    pickerComposerHidden = false;
+                    composerView.setVisibility(composerVisibilityBeforePicker == View.GONE
+                        ? View.VISIBLE : composerVisibilityBeforePicker);
+                    for (LiquidGlassView layer : new LiquidGlassView[] { composerGlass, emojiGlass, sendGlass }) {
+                        if (layer != null && layer.getVisibility() != View.VISIBLE) layer.setVisibility(View.VISIBLE);
+                    }
                 }
                 // Only float the composer upward when resting at the bottom of the screen,
                 // and never overwrite Zalo's own translationY when a photo picker/drawer is animating.
