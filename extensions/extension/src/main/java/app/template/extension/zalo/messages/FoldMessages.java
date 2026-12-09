@@ -1083,7 +1083,7 @@ public final class FoldMessages {
                     || pane.getWindowToken() != source.getWindowToken()) continue;
             String detailType = pane.rightDetail.getClass().getName();
             if (!TIMELINE.equals(detailType) && !DISCOVERY.equals(detailType) && !pane.hasSocialTab()) continue;
-            if (false && ThanosEffect.animateSurface(pane.chat, () -> {})) {
+            if (ThanosEffect.animateSurface(pane.chat, () -> {})) {
                 continuation.run();
                 return true;
             }
@@ -4384,7 +4384,7 @@ public final class FoldMessages {
             // [Antigravity 2026-12-06] Trigger Thanos disintegration when new right-pane content replaces Discovery/Timeline
             if (!openingDockDetail && previous != null && isVisibleSplit() && chat.getChildCount() > 0) {
                 String prevName = previous.getClass().getName();
-                if (false && (DISCOVERY.equals(prevName) || TIMELINE.equals(prevName))
+                if ((DISCOVERY.equals(prevName) || TIMELINE.equals(prevName))
                         && ThanosEffect.isEnabled(getContext())) {
                     ThanosEffect.animateBackSurface(chat);
                 }

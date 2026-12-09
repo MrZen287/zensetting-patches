@@ -72,7 +72,9 @@ public final class ThanosEffect {
     private ThanosEffect() {}
 
     public static boolean isEnabled(Context context) {
-        return !ZenPrefs.stockAppearance(context);
+        // v2.2.0.1 exposed the dissolve through the appearance switch only; read the option so it also works in
+        // the stock look instead of silently disappearing there.
+        return context != null && ZenPrefs.bool(context, ZenPrefs.THANOS_EFFECT, true);
     }
 
     public static boolean isHapticEnabled(Context context) {

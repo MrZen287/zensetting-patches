@@ -156,7 +156,10 @@ public final class ZenPrefs {
     private static void restoreAvatarDefault(Context context) {
         android.content.SharedPreferences prefs = of(context);
         if (prefs.getBoolean("avatar_pref_restored", false)) return;
-        prefs.edit().putBoolean(CHAT_HEADER_AVATAR, true).putBoolean("avatar_pref_restored", true).apply();
+        prefs.edit().putBoolean(CHAT_HEADER_AVATAR, true)
+            .putBoolean(THANOS_EFFECT, true)
+            .putBoolean(THANOS_HAPTIC, true)
+            .putBoolean("avatar_pref_restored", true).apply();
     }
 
     static void enableStockAppearance(Context context) {
@@ -212,6 +215,8 @@ public final class ZenPrefs {
                 return !ofStockAppearance(context)
                     && (context == null || of(context).getBoolean(FOLD_MESSAGES, true));
             case THANOS_EFFECT:
+                // v2.2.0.1 had no special case here, so the dissolve stayed available even in the stock look.
+                return context == null || of(context).getBoolean(THANOS_EFFECT, true);
             case CUSTOM_AVATAR:
             case MESSAGES_AVATAR:
                 return !ofStockAppearance(context);
