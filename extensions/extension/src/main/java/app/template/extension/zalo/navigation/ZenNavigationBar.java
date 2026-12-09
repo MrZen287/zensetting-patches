@@ -206,7 +206,11 @@ public final class ZenNavigationBar {
         MessageProfileHeader profile = MessageProfileHeader.create(search,
             actionBar.findViewById(id(actionBar, "action_bar_search_btn")), pager, actionBar,
             id(actionBar, "action_bar_qrcode"), id(actionBar, "action_bar_plus_btn"), mainTab);
-        if (profile == null) return;
+        if (profile == null) {
+            // Stock header: still allow the decoration-only layer behind Zalo's own search bar.
+            MessageProfileHeader.decorateSearchBar(search);
+            return;
+        }
         ViewTreeObserver.OnPreDrawListener updateProfile = () -> {
             profile.update();
             return true;

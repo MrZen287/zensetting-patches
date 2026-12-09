@@ -99,6 +99,39 @@ public final class MessageProfileHeader {
     boolean isAvatarOnly() { return avatarOnlyMode; }
 
     /**
+     * Layer 1: draws a glass surface <em>behind</em> Zalo's own search bar and nothing else. No view is moved, no
+     * listener or clickable flag is touched, so the stock search tap keeps working while the look comes back.
+     */
+    static void decorateSearchBar(View search) {
+        if (search == null) return;
+        Context context = search.getContext();
+        if (!ZenLiquidGlass.isActive(context)) return;
+        // Zalo's search entry is a FrameLayout, so the glass can live inside it: no sibling is added, nothing in
+        // the header is re-measured and no layout params of another container are touched.
+        if (!(search instanceof FrameLayout frame)) return;
+        if (DECORATED.containsKey(search)) return;
+        DECORATED.put(search, Boolean.TRUE);
+
+        View backdrop = ZenScrolls.findScrollable(search.getRootView());
+        app.template.extension.zalo.navigation.liquidglass.LiquidGlassView glass;
+        try {
+            glass = ZenLiquidGlass.createSurface(context, backdrop != null ? backdrop : frame,
+                ZenLiquidGlass.CAPSULE_RADIUS_DP, false);
+        } catch (RuntimeException | LinkageError failure) {
+            return;
+        }
+        if (glass == null) return;
+        glass.setClickable(false);
+        glass.setFocusable(false);
+        glass.setSoundEffectsEnabled(false);
+        glass.setElevation(0f);
+        frame.addView(glass, 0, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private static final java.util.WeakHashMap<View, Boolean> DECORATED = new java.util.WeakHashMap<>();
+
+    /**
      * Temporary switch: hand the messages header back to Zalo untouched so its search entry behaves stock.
      * The glass pill is decoration only from here; layers get added back one at a time once this is verified.
      */
