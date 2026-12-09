@@ -117,12 +117,11 @@ public final class MessageProfileHeader {
         this.mainTab = mainTab;
         openQrScanner = mainTab == null ? null : mainTab.getClass().getMethod("s6");
         searchButton = button;
-        // Zalo paints this entry white for its blue header, which leaves a blank circle on Zen's light glass,
-        // and the tap only reached the search container that Zen makes non-clickable.
+        // Zalo paints this entry white for its blue header, which leaves a blank circle on Zen's light glass.
+        // The entry has no click listener of its own; the tap has to reach the search container, which Zen used to
+        // make non-clickable (so the magnifier did nothing). The container stays clickable now, so forward to it.
         searchButton.setOnClickListener(view -> {
-            try {
-                search.performClick();
-            } catch (RuntimeException ignored) { }
+            runSearch();
         });
         row = (LinearLayout) search.getParent();
         buttonIndex = row.indexOfChild(button);
@@ -920,11 +919,10 @@ public final class MessageProfileHeader {
     }
 
     private void runSearch() {
-        // Global search first: the whole header bar is a single search affordance now.
-        View anchor = actionBar != null ? actionBar : search;
-        if (anchor != null && ChatHeaderSearch.openGlobalSearch(anchor.getRootView(), anchor)) return;
-        // Zalo's tab screen handles its own header buttons in MainTabView.onClick(View): that is what opens the
-        // universal search, so hand the click to the native handler instead of the (inert) search container.
+        // Zalo opens its search from the container's own touch handling, so a synthetic DOWN/UP on it is the most
+        // faithful way to reproduce a real tap (performClick alone did nothing).
+        if (tapSearchContainer()) return;
+        // Fall back to the tab screen, which routes its header buttons in MainTabView.onClick(View).
         Object handler = mainTab;
         if (!(handler instanceof android.view.View.OnClickListener)) handler = mainTabSingleton();
         if (handler instanceof android.view.View.OnClickListener listener) {
@@ -940,6 +938,28 @@ public final class MessageProfileHeader {
             search.setClickable(true);
             search.performClick();
         } catch (RuntimeException ignored) { }
+    }
+
+    /** Sends a real DOWN/UP pair into Zalo's search container and reports whether it was consumed. */
+    private boolean tapSearchContainer() {
+        if (search == null || !search.isShown() || search.getWidth() <= 0) return false;
+        long now = android.os.SystemClock.uptimeMillis();
+        float x = search.getWidth() / 2f;
+        float y = search.getHeight() / 2f;
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 40,
+            android.view.MotionEvent.ACTION_UP, x, y, 0);
+        try {
+            boolean handled = search.dispatchTouchEvent(down);
+            handled |= search.dispatchTouchEvent(up);
+            return handled;
+        } catch (RuntimeException failure) {
+            return false;
+        } finally {
+            down.recycle();
+            up.recycle();
+        }
     }
 
     /** {@code MainTabView.A6()} is the static singleton accessor; used when the header was built without it. */
@@ -1024,7 +1044,7 @@ public final class MessageProfileHeader {
         identity.setClipChildren(!enabled);
         identity.setClipToPadding(!enabled);
         prompts.setVisibility(enabled ? View.INVISIBLE : View.VISIBLE);
-        search.setClickable(!enabled && searchClickable);
+        search.setClickable(searchClickable);
         identity.setVisibility(enabled ? View.VISIBLE : View.GONE);
     }
 
