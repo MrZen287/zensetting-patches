@@ -732,6 +732,7 @@ public final class ZenNavigationBar {
             if (!ZenPrefs.stockAppearance(frame.getContext())) {
                 floatingFolderBar = FloatingFolderTabBar.installOn(frame, pager);
             }
+            app.template.extension.zalo.update.ZenDailyUpdater.onMainScreenAttached(frame);
             if (ZenLiquidGlass.isDockGlassActive(frame.getContext())) {
                 if (tab.getParent() instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView existingGlass) {
                     dockGlass = existingGlass;

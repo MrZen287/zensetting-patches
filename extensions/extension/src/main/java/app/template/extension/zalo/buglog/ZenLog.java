@@ -109,6 +109,9 @@ public final class ZenLog {
             appContext = context;
             processName = currentProcessName(context);
             mainProcess = processName == null || processName.equals(context.getPackageName());
+            if (mainProcess) {
+                app.template.extension.zalo.update.ZenHotfixLoader.installAtBoot(context);
+            }
             String suffix = mainProcess || processName == null || !processName.contains(":")
                 ? "" : "-" + processName.substring(processName.indexOf(':') + 1).replaceAll("[^A-Za-z0-9_]", "_");
             detailed = ZenPrefs.bool(context, ZenPrefs.BUG_LOG_DETAILED, false);
