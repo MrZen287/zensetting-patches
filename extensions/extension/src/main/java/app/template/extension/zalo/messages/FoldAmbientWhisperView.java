@@ -458,20 +458,18 @@ final class FoldAmbientWhisperView extends View {
         return 0;
     }
 
-    /** Cycles modes on tap (0..4 -> Off -> 0) with a gentle water-surface emergence & ripple effect. */
+    /** One tap switches the ambient view on or off; the five modes are changed by swiping instead. */
     private void onInfoButtonTap() {
         triggerWaterRipple();
         if (!enabled) {
-            mode = MODE_CLOCK;
-            displayedMode = MODE_CLOCK;
-            activePillPos = mode;
-            prefs.edit().putInt(PREF_MODE, mode).apply();
-            toggleEnabled();
-        } else if (mode < MODE_COUNT - 1) {
-            selectMode(mode + 1);
-        } else {
-            toggleEnabled();
+            // Come back on the mode that was showing last time, not forced back to the clock.
+            int restored = clampMode(mode);
+            mode = restored;
+            displayedMode = restored;
+            activePillPos = restored;
+            prefs.edit().putInt(PREF_MODE, restored).apply();
         }
+        toggleEnabled();
     }
 
     private void triggerWaterRipple() {
