@@ -75,6 +75,7 @@ public final class ChatLiquidGlass {
         /** True while Zalo's photo picker sheet is open over the composer. */
         private boolean photoPickerOpen;
     private boolean pickerComposerHidden;
+    private View pickerDrawer;
     private int pickerHideStreak;
     private int composerVisibilityBeforePicker = View.VISIBLE;
         private View quoteBannerView;
@@ -361,9 +362,15 @@ public final class ChatLiquidGlass {
                 // The photo picker sheet has no resource id, but it always shows the "Chụp ảnh" camera tile.
                 // While it is open the composer must disappear instead of staying pinned over the sheet.
                 if (runPeriodic) photoPickerOpen = hasShownText(root, "chụp ảnh", 0);
+                // The picker lives in the chat's right drawer, which is INVISIBLE while closed. Its visibility
+                // covers both the sheet and the expanded, full-screen gallery where the camera tile is gone.
+                if (pickerDrawer == null || !pickerDrawer.isAttachedToWindow()) {
+                    pickerDrawer = find(root, "chat_right_drawer_layout");
+                }
+                boolean drawerShown = pickerDrawer != null && pickerDrawer.isShown();
                 // The full-screen gallery is a separate screen, so the chat loses window focus while it is up;
                 // without this the composer keeps floating over the photo grid.
-                boolean pickerOnTop = photoPickerOpen || !root.hasWindowFocus();
+                boolean pickerOnTop = photoPickerOpen || drawerShown || !root.hasWindowFocus();
                 float wantAlpha = pickerOnTop ? 0f : 1f;
                 if (composerView.getAlpha() != wantAlpha) composerView.setAlpha(wantAlpha);
                 // The pill, the mic/gallery circles and the send lens are Zen's own glass layers, so they have
