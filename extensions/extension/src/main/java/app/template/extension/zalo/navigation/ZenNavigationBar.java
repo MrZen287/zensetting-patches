@@ -86,7 +86,7 @@ public final class ZenNavigationBar {
     }
 
     static ViewGroup createDialogDockSurface(Activity activity, View dock) {
-        if (ZenLiquidGlass.isActive(activity)) {
+        if (ZenLiquidGlass.isDockGlassActive(activity)) {
             return ZenLiquidGlass.createSurface(activity, ZenLiquidGlass.findActivityBackdrop(dock),
                 ZenLiquidGlass.CAPSULE_RADIUS_DP, true);
         }
@@ -354,7 +354,7 @@ public final class ZenNavigationBar {
                             if (Math.abs(delta) >= 1f) iconGroup.setTranslationY(iconGroup.getTranslationY() + delta);
                         }
                         if (tab == messagesTab[0] && iconGroup != null && reference != null) {
-                            if (ZenLiquidGlass.isActive(dock.getContext())) {
+                            if (ZenLiquidGlass.isDockGlassActive(dock.getContext())) {
                                 if (iconGroup.getTranslationX() != 0f) iconGroup.setTranslationX(0f);
                             } else {
                                 View avatar = dock.getRootView().findViewWithTag("zen_message_header_avatar");
@@ -729,8 +729,10 @@ public final class ZenNavigationBar {
         }
 
         void install() {
-            if (ZenLiquidGlass.isActive(frame.getContext())) {
+            if (!ZenPrefs.stockAppearance(frame.getContext())) {
                 floatingFolderBar = FloatingFolderTabBar.installOn(frame, pager);
+            }
+            if (ZenLiquidGlass.isDockGlassActive(frame.getContext())) {
                 if (tab.getParent() instanceof app.template.extension.zalo.navigation.liquidglass.LiquidGlassView existingGlass) {
                     dockGlass = existingGlass;
                     dockGlass.setCornerRadius(ZenLiquidGlass.dpf(frame.getContext(), ZenLiquidGlass.CAPSULE_RADIUS_DP));
@@ -758,7 +760,7 @@ public final class ZenNavigationBar {
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
             }
-            floatingMenu = new ZenFloatingMenu(frame, pager, tab);
+            floatingMenu = null;
             if (floatingFolderBar != null) {
                 floatingFolderBar.setOnPagerScroll(this::syncFloatingMenuNow);
             } else if (pager != null) {

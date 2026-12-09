@@ -36,10 +36,7 @@ public final class ChatAvatarComet {
     }
 
     private static void draw(View view, Canvas canvas) {
-        float center = Math.round(28 * view.getResources().getDisplayMetrics().density) / 2f;
-        if (drawRing(view, canvas, center, center, center, ENABLED) && view.isAttachedToWindow()) {
-            view.postInvalidateOnAnimation();
-        }
+        // Avatar border disabled on Zen Fold branch.
     }
 
     private static final WeakHashMap<Object, WeakReference<View>> LIST_AVATARS = new WeakHashMap<>();
@@ -49,14 +46,7 @@ public final class ChatAvatarComet {
     }
 
     public static void drawListAvatar(Object avatar, Canvas canvas, int width, int height) {
-        WeakReference<View> reference = LIST_AVATARS.get(avatar);
-        View row = reference == null ? null : reference.get();
-        if (row == null) return;
-        float x = width / 2f;
-        float y = height / 2f;
-        if (drawRing(row, canvas, x, y, Math.min(x, y), LIST_ENABLED) && row.isAttachedToWindow()) {
-            row.postInvalidateDelayed(32);
-        }
+        // Avatar border disabled on Zen Fold branch.
     }
 
     public static boolean isEnabled(SharedPreferences prefs) {

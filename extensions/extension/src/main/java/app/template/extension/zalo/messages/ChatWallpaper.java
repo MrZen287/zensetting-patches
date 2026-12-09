@@ -442,6 +442,78 @@ public final class ChatWallpaper extends Drawable {
             && !prefs.getBoolean(PATTERN, true);
     }
 
+    /** Inline wallpaper switches for Zen Settings 4.1 (Built-in Telegram + Custom image). */
+    public static void addInlineOptions(LinearLayout list, Context context, boolean dark, boolean vietnamese) {
+        SharedPreferences prefs = ZenPrefs.of(context);
+        boolean active = prefs.getBoolean(ACTIVE, true);
+        String currentMode = prefs.getString(MODE, TELEGRAM);
+        boolean isCustom = CUSTOM.equals(currentMode);
+
+        LinearLayout group = ZaloUi.linkedRows(list, context, dark);
+        LinearLayout sub = new LinearLayout(context);
+        sub.setOrientation(LinearLayout.VERTICAL);
+
+        ZaloUi.toggleRow(group, context, vietnamese ? "Đổi nền tin nhắn" : "Chat wallpaper", "wallpaper",
+            active, dark, (button, checked) -> {
+                prefs.edit().putBoolean(ACTIVE, checked).apply();
+                if (checked && !prefs.contains(MODE)) {
+                    prefs.edit().putString(MODE, TELEGRAM).putBoolean(PATTERN, true).apply();
+                }
+                sub.setVisibility(checked ? View.VISIBLE : View.GONE);
+            });
+
+        android.widget.CompoundButton[] builtInSw = { null };
+        android.widget.CompoundButton[] customSw = { null };
+        boolean[] syncing = { false };
+
+        View builtInRow = ZaloUi.toggleRow(sub, context,
+            vietnamese ? "Dùng nền có sẵn (Telegram)" : "Built-in wallpaper (Telegram)",
+            "wallpaper", !isCustom, dark, (button, checked) -> {
+                if (syncing[0]) return;
+                syncing[0] = true;
+                if (checked) {
+                    prefs.edit().putString(MODE, TELEGRAM).putBoolean(PATTERN, true).apply();
+                    if (customSw[0] != null) customSw[0].setChecked(false);
+                } else {
+                    prefs.edit().putString(MODE, CUSTOM).apply();
+                    if (customSw[0] != null) customSw[0].setChecked(true);
+                }
+                syncing[0] = false;
+            });
+        builtInSw[0] = findSwitch(builtInRow);
+
+        View customRow = ZaloUi.toggleRow(sub, context,
+            vietnamese ? "Chọn ảnh tùy chỉnh" : "Custom image",
+            "wallpaper", isCustom, dark, (button, checked) -> {
+                if (syncing[0]) return;
+                syncing[0] = true;
+                if (checked) {
+                    prefs.edit().putString(MODE, CUSTOM).apply();
+                    if (builtInSw[0] != null) builtInSw[0].setChecked(false);
+                    FoldArtworkPicker.pick(context);
+                } else {
+                    prefs.edit().putString(MODE, TELEGRAM).putBoolean(PATTERN, true).apply();
+                    if (builtInSw[0] != null) builtInSw[0].setChecked(true);
+                }
+                syncing[0] = false;
+            });
+        customSw[0] = findSwitch(customRow);
+
+        sub.setVisibility(active ? View.VISIBLE : View.GONE);
+        group.addView(sub);
+    }
+
+    private static android.widget.CompoundButton findSwitch(View view) {
+        if (view instanceof android.widget.CompoundButton cb) return cb;
+        if (view instanceof android.view.ViewGroup vg) {
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                android.widget.CompoundButton found = findSwitch(vg.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     public static void addOptions(LinearLayout list, Context context, boolean dark, boolean vietnamese) {
         SharedPreferences prefs = ZenPrefs.of(context);
         LinearLayout options = new LinearLayout(context);

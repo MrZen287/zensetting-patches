@@ -256,9 +256,10 @@ public final class OnlineStatus {
     public static int mapOnlineState(int state) {
         Context context = ZaloEnv.appContext(Patch.VIEW_ONLINE_STATUS_PRIVATELY);
         boolean hidden = isOnlineHidden();
-        int mapped = state;
+        int mode = ZenPrefs.integer(context, ZenPrefs.ONLINE_STATUS_MODE, 1);
+        int mapped = (mode == 1 && state == 103 && hidden) ? 102 : state;
         ZenLog.d(Patch.VIEW_ONLINE_STATUS_PRIVATELY, "OnlineStatus", "socketState=" + state + " mapped=" + mapped
-            + " hidden=" + hidden + " contextAvailable=" + (context != null));
+            + " hidden=" + hidden + " mode=" + mode + " contextAvailable=" + (context != null));
         return mapped;
     }
 

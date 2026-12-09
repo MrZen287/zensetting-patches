@@ -323,7 +323,7 @@ public final class MessageProfileHeader {
                     showProfileHeader = false;
                 }
             }
-            boolean glassActive = ZenLiquidGlass.isActive(context);
+            boolean glassActive = ZenLiquidGlass.isMessagesGlassActive(context);
             int targetNameColor = glassActive
                 ? app.template.extension.zalo.ui.ZaloUi.primaryText(context,
                     app.template.extension.zalo.ui.ZaloUi.isDarkMode(context))
@@ -385,7 +385,7 @@ public final class MessageProfileHeader {
 
     private void updateHeaderBackground(boolean enabled) {
         Context context = actionBar.getContext();
-        if (ZenLiquidGlass.isActive(context)) {
+        if (ZenLiquidGlass.isMessagesGlassActive(context)) {
             android.graphics.drawable.Drawable currentBg = actionBar.getBackground();
             if (currentBg != null && !(currentBg instanceof android.graphics.drawable.ColorDrawable cd && cd.getColor() == Color.TRANSPARENT)) {
                 FoldChrome.setHeaderBackground(actionBar, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
@@ -898,21 +898,11 @@ public final class MessageProfileHeader {
     }
 
     private void scheduleNextAvatarCat() {
-        if (avatarCatScheduled || avatarSlot == null || !avatarSlot.isAttachedToWindow()) return;
-        avatarCatScheduled = true;
-        long delayMs = 30_000L + avatarCatRandom.nextInt(70_001);
-        avatarSlot.postDelayed(avatarCatRunnable, delayMs);
+        // Ami cat disabled on public release
     }
 
     private void ensureAvatarCat() {
-        if (avatarCat != null || actionBar == null || !(actionBar.getParent() instanceof ViewGroup parent)) return;
-        Context ctx = actionBar.getContext();
-        float frontZ = Math.max(actionBar.getElevation(), ZenLiquidGlass.dpf(ctx, 6f)) + ZenLiquidGlass.dpf(ctx, 4f);
-        avatarCat = new ZenWheelCatOverlay(parent, frontZ);
-        avatarCat.setBounceFloorDelta(ZenLiquidGlass.dpf(ctx, 64f));
-        avatarCat.setWheelSpinListener(deg -> {
-            if (avatarSlot != null) avatarSlot.setRotation(deg);
-        });
+        // Ami cat disabled on public release
     }
 
     private void syncAvatarCatAnchor() {

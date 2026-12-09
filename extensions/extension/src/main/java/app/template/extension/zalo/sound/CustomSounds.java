@@ -38,6 +38,7 @@ public final class CustomSounds extends Fragment {
 
     private static File selectedFile(Context context, String kind) {
         if (context == null || !validKind(kind)) return null;
+        if (!ZenPrefs.bool(context, ZenPrefs.CUSTOM_SOUNDS_ENABLED, true)) return null;
         String name = ZenPrefs.of(context).getString(kind, null);
         if (name == null || (!name.startsWith("zen-sound-") && !name.startsWith("nezumi-sound-")) || name.contains("/")) return null;
         File file = new File(context.getFilesDir(), name);

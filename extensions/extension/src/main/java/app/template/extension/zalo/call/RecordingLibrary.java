@@ -892,8 +892,7 @@ public final class RecordingLibrary {
                             Runnable switchTab = () -> {
                                 if (!dock.swipeToTab(direction)) detail.setAlpha(1f);
                             };
-                            boolean dissolving = split[0] && currentPeer[0] != null
-                                && app.template.extension.zalo.messages.ThanosEffect.animateSurface(detail, switchTab);
+                            boolean dissolving = false;
                             if (dissolving) detail.setAlpha(0f);
                             if (dissolving || dock.swipeToTab(direction)) {
                                 var cancel = android.view.MotionEvent.obtain(event);
@@ -1127,6 +1126,15 @@ public final class RecordingLibrary {
                 metaParams.topMargin = dp(activity, 3);
                 infoCol.addView(metaLine, metaParams);
 
+                WaveformSeekBar waveBar = null;
+                if (!row.isVideo()) {
+                    waveBar = new WaveformSeekBar(activity, row.title.hashCode() ^ (int) row.added,
+                        chatPalette.playAccent, chatPalette.chatSubtext);
+                    LinearLayout.LayoutParams waveParams = new LinearLayout.LayoutParams(-1, dp(activity, 24));
+                    waveParams.topMargin = dp(activity, 5);
+                    infoCol.addView(waveBar, waveParams);
+                }
+
                 LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(0, -2, 1);
                 bubble.addView(infoCol, infoParams);
 
@@ -1185,6 +1193,13 @@ public final class RecordingLibrary {
                 playButton.setOnLongClickListener(enterSelection);
 
                 String fullDate = dayText + " · " + timeClock;
+                final WaveformSeekBar bubbleWave = waveBar;
+                if (bubbleWave != null) {
+                    bubbleWave.setOnSeekListener((ratio, fromUser) -> {
+                        if (selectionBar.getVisibility() == View.VISIBLE) return;
+                        playback.seekOrPlay(row, bubble, playButton, bubbleWave, fullDate, outgoing, ratio);
+                    });
+                }
                 View.OnClickListener onBubbleClick = view -> {
                     if (selectionBar.getVisibility() == View.VISIBLE) {
                         choice.toggle();
@@ -1192,7 +1207,7 @@ public final class RecordingLibrary {
                         playback.close();
                         showVideo(activity, row);
                     } else {
-                        playback.toggle(row, bubble, playButton, fullDate, outgoing);
+                        playback.toggle(row, bubble, playButton, bubbleWave, fullDate, outgoing);
                     }
                 };
                 rowLine.setOnClickListener(onBubbleClick);
@@ -1457,13 +1472,7 @@ public final class RecordingLibrary {
                 } else if (fullScreen && currentPeer[0] != null) {
                     detail.clearAnimation();
                     if (split[0]) {
-                        if (app.template.extension.zalo.messages.ThanosEffect.isEnabled(activity)) {
-                            app.template.extension.zalo.messages.ThanosEffect.animateBackSurface(detail);
-                            swipeDetail.setDetailVisible(false);
-                            clearDetail[0].run();
-                        } else {
-                            swipeDetail.closeDetail();
-                        }
+                        swipeDetail.closeDetail();
                     } else {
                         clearDetail[0].run();
                     }
@@ -1696,18 +1705,145 @@ public final class RecordingLibrary {
         }
     }
 
+    private static final class WaveformSeekBar extends View {
+        interface OnSeekListener {
+            void onSeek(float ratio, boolean fromUser);
+        }
+
+        private static final int BAR_COUNT = 26;
+        private final float[] heights = new float[BAR_COUNT];
+        private final android.graphics.Paint activePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint trackPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint thumbPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint thumbRimPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF barRect = new android.graphics.RectF();
+        private final float density;
+        private float progress;
+        private boolean dragging;
+        private OnSeekListener listener;
+
+        WaveformSeekBar(Context context, int seed, int accentColor, int mutedColor) {
+            super(context);
+            this.density = context.getResources().getDisplayMetrics().density;
+            java.util.Random rng = new java.util.Random(seed);
+            for (int i = 0; i < BAR_COUNT; i++) {
+                float env = 0.65f + 0.35f * (float) Math.sin((i / (float) (BAR_COUNT - 1)) * Math.PI);
+                heights[i] = Math.max(0.24f, Math.min(1f, (0.30f + rng.nextFloat() * 0.70f) * env));
+            }
+            activePaint.setColor(accentColor);
+            trackPaint.setColor((mutedColor & 0x00FFFFFF) | 0x4D000000);
+            thumbPaint.setColor(accentColor);
+            thumbRimPaint.setColor(0xFFFFFFFF);
+            thumbRimPaint.setStyle(android.graphics.Paint.Style.STROKE);
+            thumbRimPaint.setStrokeWidth(1.5f * density);
+            setClickable(true);
+            setFocusable(false);
+        }
+
+        void setOnSeekListener(OnSeekListener listener) {
+            this.listener = listener;
+        }
+
+        void setProgress(float value) {
+            float clamped = Math.max(0f, Math.min(1f, value));
+            if (Math.abs(progress - clamped) > 0.002f) {
+                progress = clamped;
+                invalidate();
+            }
+        }
+
+        boolean isDragging() { return dragging; }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent event) {
+            float pad = 6f * density;
+            float usable = Math.max(1f, getWidth() - pad * 2f);
+            float ratio = Math.max(0f, Math.min(1f, (event.getX() - pad) / usable));
+            switch (event.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> {
+                    dragging = true;
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    setProgress(ratio);
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    if (dragging) setProgress(ratio);
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_UP -> {
+                    if (dragging) {
+                        dragging = false;
+                        setProgress(ratio);
+                        if (listener != null) listener.onSeek(ratio, true);
+                    }
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_CANCEL -> {
+                    dragging = false;
+                    return true;
+                }
+            }
+            return super.onTouchEvent(event);
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth();
+            float h = getHeight();
+            if (w <= 0f || h <= 0f) return;
+            float pad = 6f * density;
+            float usableW = Math.max(1f, w - pad * 2f);
+            float maxBarH = Math.max(6f * density, h - 6f * density);
+            float cy = h * 0.5f;
+            float step = usableW / BAR_COUNT;
+            float barW = Math.max(1.8f * density, Math.min(2.6f * density, step * 0.56f));
+            float thumbX = pad + progress * usableW;
+
+            for (int i = 0; i < BAR_COUNT; i++) {
+                float bx = pad + i * step + (step - barW) * 0.5f;
+                float bh = maxBarH * heights[i];
+                barRect.set(bx, cy - bh * 0.5f, bx + barW, cy + bh * 0.5f);
+                boolean played = (bx + barW * 0.5f) <= thumbX;
+                canvas.drawRoundRect(barRect, barW * 0.5f, barW * 0.5f, played ? activePaint : trackPaint);
+            }
+
+            float thumbR = (dragging ? 6.5f : 5.2f) * density;
+            canvas.drawCircle(thumbX, cy, thumbR, thumbPaint);
+            canvas.drawCircle(thumbX, cy, thumbR, thumbRimPaint);
+        }
+    }
+
     private static final class InlinePlayback {
         private final Activity activity;
+        private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         private MediaPlayer player;
         private View bubble;
         private Drawable glow;
         private Button button;
+        private WaveformSeekBar waveBar;
         private String date;
         private boolean prepared;
+        private float pendingSeekRatio = -1f;
+
+        private final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (player == null || !prepared || waveBar == null) return;
+                try {
+                    if (player.isPlaying()) {
+                        int dur = Math.max(1, player.getDuration());
+                        if (!waveBar.isDragging()) {
+                            waveBar.setProgress(player.getCurrentPosition() / (float) dur);
+                        }
+                        main.postDelayed(this, 50L);
+                    }
+                } catch (IllegalStateException ignored) { }
+            }
+        };
 
         InlinePlayback(Activity activity) { this.activity = activity; }
 
-        void toggle(Recording recording, View target, Button control, String label, boolean outgoing) {
+        void toggle(Recording recording, View target, Button control, WaveformSeekBar wave, String label, boolean outgoing) {
             if (bubble == target) {
                 if (!prepared) return;
                 try {
@@ -1717,10 +1853,33 @@ public final class RecordingLibrary {
                 } catch (RuntimeException failure) { failed(); }
                 return;
             }
+            startPlayback(recording, target, control, wave, label, outgoing, -1f);
+        }
+
+        void seekOrPlay(Recording recording, View target, Button control, WaveformSeekBar wave, String label, boolean outgoing, float ratio) {
+            if (bubble == target && prepared && player != null) {
+                try {
+                    int dur = Math.max(1, player.getDuration());
+                    player.seekTo(Math.round(ratio * dur));
+                    if (wave != null) wave.setProgress(ratio);
+                    if (!player.isPlaying()) {
+                        player.start();
+                        updatePlaying(true);
+                    }
+                } catch (RuntimeException failure) { failed(); }
+                return;
+            }
+            startPlayback(recording, target, control, wave, label, outgoing, ratio);
+        }
+
+        private void startPlayback(Recording recording, View target, Button control, WaveformSeekBar wave,
+                String label, boolean outgoing, float seekRatio) {
             close();
             bubble = target;
             button = control;
+            waveBar = wave;
             date = label;
+            pendingSeekRatio = seekRatio;
             glow = playbackGlow(activity, outgoing);
             try {
                 player = new MediaPlayer();
@@ -1730,6 +1889,12 @@ public final class RecordingLibrary {
                     if (ready != player) return;
                     prepared = true;
                     try {
+                        if (pendingSeekRatio >= 0f) {
+                            int dur = Math.max(1, ready.getDuration());
+                            ready.seekTo(Math.round(pendingSeekRatio * dur));
+                            if (waveBar != null) waveBar.setProgress(pendingSeekRatio);
+                            pendingSeekRatio = -1f;
+                        }
                         ready.start();
                         updatePlaying(true);
                     } catch (RuntimeException failure) { failed(); }
@@ -1748,6 +1913,8 @@ public final class RecordingLibrary {
             button.setActivated(playing);
             button.invalidate();
             button.setContentDescription((playing ? "Tạm dừng bản ghi " : "Nghe bản ghi ") + date);
+            main.removeCallbacks(tick);
+            if (playing) main.post(tick);
         }
 
         private void failed() {
@@ -1756,11 +1923,17 @@ public final class RecordingLibrary {
         }
 
         void close() {
+            main.removeCallbacks(tick);
             if (player != null) {
                 player.release();
                 player = null;
             }
             prepared = false;
+            pendingSeekRatio = -1f;
+            if (waveBar != null) {
+                waveBar.setProgress(0f);
+                waveBar = null;
+            }
             if (bubble != null) {
                 updatePlaying(false);
                 bubble = null;

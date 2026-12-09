@@ -104,8 +104,12 @@ public final class FloatingFolderTabBar {
         private final int[] frameLoc = new int[2];
         private final int[] targetLoc = new int[2];
         private LiquidGlassView glass;
+        private FrameLayout solidBar;
+        private android.graphics.drawable.GradientDrawable solidBg;
+        private android.graphics.drawable.ColorDrawable solidDivider;
         private Entry bound;
         private boolean darkMode;
+        private Boolean lastSolidDark;
         private View lastHeader;
         private View lastListColumn;
         private boolean lastFoldDock;
@@ -120,7 +124,7 @@ public final class FloatingFolderTabBar {
             if (pager != null) {
                 pager.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
                     if (sx != osx) {
-                        if (glass != null) {
+                        if (glass != null || solidBar != null) {
                             sync(lastHeader, lastListColumn, lastFoldDock, lastHideForSearch, lastPhotoEditorOpen, darkMode);
                         }
                         if (onPagerScroll != null) onPagerScroll.run();
@@ -137,33 +141,74 @@ public final class FloatingFolderTabBar {
             if (entry == null || entry == bound) return;
             bound = entry;
             Context ctx = frame.getContext();
-            if (glass == null) {
-                glass = ZenLiquidGlass.createSurface(ctx, pager, ZenLiquidGlass.CAPSULE_RADIUS_DP, true);
-                glass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                glass.setElevation(ZenLiquidGlass.dpf(ctx, 8f));
-                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(0, ZenLiquidGlass.dp(ctx, BAR_HEIGHT_DP),
-                    Gravity.TOP | Gravity.LEFT);
-                frame.addView(glass, lp);
-            } else {
-                glass.removeAllViews();
-            }
+            boolean glassActive = ZenLiquidGlass.isMessagesGlassActive(ctx);
+            ViewGroup host = ensureHost(ctx, glassActive);
+            host.removeAllViews();
             if (entry.content.getParent() instanceof ViewGroup oldParent) {
                 oldParent.removeView(entry.content);
             }
-            glass.addView(entry.content, new FrameLayout.LayoutParams(
+            host.addView(entry.content, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            // Collapse original strip height to 1px while keeping INVISIBLE so list extends behind the floating bar
-            // and getLocationInWindow still tracks ViewPager horizontal page position accurately.
+            syncStripSpacer(entry, ctx, glassActive);
+        }
+
+        private ViewGroup ensureHost(Context ctx, boolean glassActive) {
+            if (glassActive) {
+                if (solidBar != null && solidBar.getVisibility() != View.GONE) solidBar.setVisibility(View.GONE);
+                if (glass == null) {
+                    glass = ZenLiquidGlass.createSurface(ctx, pager, ZenLiquidGlass.CAPSULE_RADIUS_DP, true);
+                    glass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    glass.setElevation(ZenLiquidGlass.dpf(ctx, 8f));
+                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(0, ZenLiquidGlass.dp(ctx, BAR_HEIGHT_DP),
+                        Gravity.TOP | Gravity.LEFT);
+                    frame.addView(glass, lp);
+                }
+                return glass;
+            }
+            if (glass != null && glass.getVisibility() != View.GONE) glass.setVisibility(View.GONE);
+            if (solidBar == null) {
+                solidBar = new FrameLayout(ctx);
+                solidBar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                solidBar.setElevation(ZenLiquidGlass.dpf(ctx, 2f));
+                solidBg = new android.graphics.drawable.GradientDrawable();
+                solidDivider = new android.graphics.drawable.ColorDrawable();
+                android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[] { solidBg, solidDivider });
+                int divH = Math.max(1, ZenLiquidGlass.dp(ctx, 1));
+                layers.setLayerGravity(1, Gravity.BOTTOM);
+                layers.setLayerHeight(1, divH);
+                solidBar.setBackground(layers);
+                applySolidStyle(ctx, darkMode);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(0, ZenLiquidGlass.dp(ctx, BAR_HEIGHT_DP),
+                    Gravity.TOP | Gravity.LEFT);
+                frame.addView(solidBar, lp);
+            }
+            return solidBar;
+        }
+
+        private void applySolidStyle(Context ctx, boolean dark) {
+            if (solidBg == null || solidDivider == null) return;
+            lastSolidDark = dark;
+            solidBg.setColor(ZaloUi.surface(ctx, dark));
+            solidDivider.setColor(dark ? 0x1FFFFFFF : 0x16000000);
+            if (solidBar != null) solidBar.invalidate();
+        }
+
+        private static void syncStripSpacer(Entry entry, Context ctx, boolean glassActive) {
+            // Keep original strip INVISIBLE so getLocationInWindow still tracks ViewPager horizontal page position.
+            // In Liquid Glass mode collapse to 1px so list scrolls behind glass; in Default solid mode reserve
+            // exact BAR_HEIGHT_DP so the first conversation row starts cleanly underneath the solid tab bar.
             entry.strip.setVisibility(View.INVISIBLE);
+            int targetH = glassActive ? 1 : ZenLiquidGlass.dp(ctx, BAR_HEIGHT_DP);
             ViewGroup.LayoutParams stripLp = entry.strip.getLayoutParams();
-            if (stripLp != null && stripLp.height != 1) {
-                stripLp.height = 1;
+            if (stripLp != null && stripLp.height != targetH) {
+                stripLp.height = targetH;
                 entry.strip.setLayoutParams(stripLp);
             }
         }
 
         void refreshVisibility() {
-            if (glass != null) {
+            if (glass != null || solidBar != null) {
                 sync(lastHeader, lastListColumn, lastFoldDock, lastHideForSearch, lastPhotoEditorOpen, darkMode);
             }
         }
@@ -176,19 +221,32 @@ public final class FloatingFolderTabBar {
             this.lastHideForSearch = hideForSearch;
             this.lastPhotoEditorOpen = photoEditorOpen;
             Context ctx = frame.getContext();
-            if (!ZenLiquidGlass.isActive(ctx)) {
+            if (app.template.extension.zalo.settings.ZenPrefs.stockAppearance(ctx)) {
                 hide();
                 return;
             }
+            boolean glassActive = ZenLiquidGlass.isMessagesGlassActive(ctx);
             if (bound == null || !bound.strip.isAttachedToWindow()) {
                 Entry found = findAttachedEntry();
                 if (found != null) bind(found);
             }
-            if (glass == null || bound == null) return;
+            if (bound == null) return;
+
+            ViewGroup host = ensureHost(ctx, glassActive);
+            if (bound.content.getParent() != host) {
+                if (bound.content.getParent() instanceof ViewGroup oldParent) oldParent.removeView(bound.content);
+                host.removeAllViews();
+                host.addView(bound.content, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            syncStripSpacer(bound, ctx, glassActive);
 
             if (darkMode != currentDark) {
                 darkMode = currentDark;
-                ZenLiquidGlass.applyLook(glass, ctx);
+                if (glass != null) ZenLiquidGlass.applyLook(glass, ctx);
+                if (solidBar != null) applySolidStyle(ctx, currentDark);
+            } else if (!glassActive && (lastSolidDark == null || lastSolidDark != currentDark)) {
+                applySolidStyle(ctx, currentDark);
             }
 
             boolean messagesTabVisible = isMessagesTabVisible();
@@ -200,33 +258,46 @@ public final class FloatingFolderTabBar {
 
             frame.getLocationInWindow(frameLoc);
             header.getLocationInWindow(targetLoc);
-            int topMargin = Math.max(0, (targetLoc[1] - frameLoc[1]) + header.getHeight() + ZenLiquidGlass.dp(ctx, TOP_GAP_DP));
+            int topGap = glassActive ? ZenLiquidGlass.dp(ctx, TOP_GAP_DP) : 0;
+            int topMargin = Math.max(0, (targetLoc[1] - frameLoc[1]) + header.getHeight() + topGap);
             int height = ZenLiquidGlass.dp(ctx, BAR_HEIGHT_DP);
 
             int leftMargin;
             int width;
-            View avatarAnchor = header.findViewWithTag("zen_message_header_avatar");
-            int avatarLeftInFrame = -1;
-            if (avatarAnchor != null && avatarAnchor.isShown() && avatarAnchor.getWidth() > 0) {
-                avatarAnchor.getLocationInWindow(targetLoc);
-                avatarLeftInFrame = Math.max(0, targetLoc[0] - frameLoc[0]);
-            }
-            if (foldDock && listColumn != null && listColumn.getWidth() > 0) {
-                listColumn.getLocationInWindow(targetLoc);
-                int colLeft = Math.max(0, targetLoc[0] - frameLoc[0]);
-                boolean compactRail = listColumn.getWidth() <= ZenLiquidGlass.dp(ctx, 96);
-                int rightPad = compactRail ? ZenLiquidGlass.dp(ctx, 4) : ZenLiquidGlass.dp(ctx, SIDE_INSET_FOLD_DP);
-                leftMargin = (!compactRail && avatarLeftInFrame >= colLeft && avatarLeftInFrame < colLeft + listColumn.getWidth() / 2)
-                    ? avatarLeftInFrame
-                    : (colLeft + rightPad);
-                int rightEdge = (colLeft + listColumn.getWidth()) - rightPad;
-                width = Math.max(ZenLiquidGlass.dp(ctx, 40), rightEdge - leftMargin);
+            if (!glassActive) {
+                // Default solid mode: edge-to-edge full width under header (or left column on Fold).
+                if (foldDock && listColumn != null && listColumn.getWidth() > 0) {
+                    listColumn.getLocationInWindow(targetLoc);
+                    leftMargin = Math.max(0, targetLoc[0] - frameLoc[0]);
+                    width = Math.max(ZenLiquidGlass.dp(ctx, 40), listColumn.getWidth());
+                } else {
+                    leftMargin = 0;
+                    width = frame.getWidth();
+                }
             } else {
-                int rightPad = ZenLiquidGlass.dp(ctx, SIDE_INSET_COVER_DP);
-                leftMargin = (avatarLeftInFrame >= 0 && avatarLeftInFrame < frame.getWidth() / 3)
-                    ? avatarLeftInFrame : rightPad;
-                int rightEdge = frame.getWidth() - rightPad;
-                width = Math.max(0, rightEdge - leftMargin);
+                View avatarAnchor = header.findViewWithTag("zen_message_header_avatar");
+                int avatarLeftInFrame = -1;
+                if (avatarAnchor != null && avatarAnchor.isShown() && avatarAnchor.getWidth() > 0) {
+                    avatarAnchor.getLocationInWindow(targetLoc);
+                    avatarLeftInFrame = Math.max(0, targetLoc[0] - frameLoc[0]);
+                }
+                if (foldDock && listColumn != null && listColumn.getWidth() > 0) {
+                    listColumn.getLocationInWindow(targetLoc);
+                    int colLeft = Math.max(0, targetLoc[0] - frameLoc[0]);
+                    boolean compactRail = listColumn.getWidth() <= ZenLiquidGlass.dp(ctx, 96);
+                    int rightPad = compactRail ? ZenLiquidGlass.dp(ctx, 4) : ZenLiquidGlass.dp(ctx, SIDE_INSET_FOLD_DP);
+                    leftMargin = (!compactRail && avatarLeftInFrame >= colLeft && avatarLeftInFrame < colLeft + listColumn.getWidth() / 2)
+                        ? avatarLeftInFrame
+                        : (colLeft + rightPad);
+                    int rightEdge = (colLeft + listColumn.getWidth()) - rightPad;
+                    width = Math.max(ZenLiquidGlass.dp(ctx, 40), rightEdge - leftMargin);
+                } else {
+                    int rightPad = ZenLiquidGlass.dp(ctx, SIDE_INSET_COVER_DP);
+                    leftMargin = (avatarLeftInFrame >= 0 && avatarLeftInFrame < frame.getWidth() / 3)
+                        ? avatarLeftInFrame : rightPad;
+                    int rightEdge = frame.getWidth() - rightPad;
+                    width = Math.max(0, rightEdge - leftMargin);
+                }
             }
 
             if (width <= 0) {
@@ -234,7 +305,7 @@ public final class FloatingFolderTabBar {
                 return;
             }
 
-            if (glass.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
+            if (host.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
                 if (lp.width != width || lp.height != height
                         || lp.leftMargin != leftMargin || lp.topMargin != topMargin
                         || lp.gravity != (Gravity.TOP | Gravity.LEFT)) {
@@ -243,17 +314,17 @@ public final class FloatingFolderTabBar {
                     lp.leftMargin = leftMargin;
                     lp.topMargin = topMargin;
                     lp.gravity = Gravity.TOP | Gravity.LEFT;
-                    glass.setLayoutParams(lp);
+                    host.setLayoutParams(lp);
                 }
             }
-            if (glass.getVisibility() != View.VISIBLE) {
-                glass.setVisibility(View.VISIBLE);
-                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                    glass.animate().cancel();
-                    glass.setAlpha(0f);
-                    glass.animate().alpha(1f).setDuration(140L).start();
+            if (host.getVisibility() != View.VISIBLE) {
+                host.setVisibility(View.VISIBLE);
+                if (glassActive && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    host.animate().cancel();
+                    host.setAlpha(0f);
+                    host.animate().alpha(1f).setDuration(140L).start();
                 } else {
-                    glass.setAlpha(1f);
+                    host.setAlpha(1f);
                 }
             }
         }
@@ -287,6 +358,9 @@ public final class FloatingFolderTabBar {
         private void hide() {
             if (glass != null && glass.getVisibility() != View.GONE) {
                 glass.setVisibility(View.GONE);
+            }
+            if (solidBar != null && solidBar.getVisibility() != View.GONE) {
+                solidBar.setVisibility(View.GONE);
             }
         }
     }

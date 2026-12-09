@@ -1083,7 +1083,7 @@ public final class FoldMessages {
                     || pane.getWindowToken() != source.getWindowToken()) continue;
             String detailType = pane.rightDetail.getClass().getName();
             if (!TIMELINE.equals(detailType) && !DISCOVERY.equals(detailType) && !pane.hasSocialTab()) continue;
-            if (ThanosEffect.animateSurface(pane.chat, () -> {})) {
+            if (false && ThanosEffect.animateSurface(pane.chat, () -> {})) {
                 continuation.run();
                 return true;
             }
@@ -1194,8 +1194,28 @@ public final class FoldMessages {
         return foldEnabled(pager) && isWideDockViewport(pager);
     }
 
+    public static void syncPhoneLandscapeOrientation(Context context) {
+        if (context == null) return;
+        android.app.Activity activity = app.template.extension.zalo.shared.ZaloEnv.activityOf(context);
+        if (activity == null) return;
+        boolean allowLandscape = !ZenPrefs.stockAppearance(context)
+            && ZenPrefs.bool(context, ZenPrefs.FOLD_LANDSCAPE_PHONE, false);
+        int target = allowLandscape
+            ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if (activity.getRequestedOrientation() != target) {
+            try {
+                activity.setRequestedOrientation(target);
+            } catch (RuntimeException ignored) { }
+        }
+    }
+
     public static boolean isWideDockViewport(View view) {
-        return view.getWidth() >= MIN_WIDTH_DP * view.getResources().getDisplayMetrics().density;
+        float density = view.getResources().getDisplayMetrics().density;
+        if (view.getWidth() >= MIN_WIDTH_DP * density) return true;
+        return ZenPrefs.bool(view.getContext(), ZenPrefs.FOLD_LANDSCAPE_PHONE, false)
+            && view.getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            && view.getWidth() >= 500 * density;
     }
 
     public static void showMessagesHome(Context context, View dock) {
@@ -1928,20 +1948,27 @@ public final class FoldMessages {
 
     public static boolean openSettingsInList(Runnable onReady,
             java.util.function.Consumer<Bitmap> onReturnToZen) {
-        for (java.util.Map.Entry<Object, WeakReference<ChatPane>> entry : new java.util.ArrayList<>(panes.entrySet())) {
-            ChatPane pane = entry.getValue().get();
-            if (pane == null || !pane.messages || !pane.isVisibleSplit()) continue;
-            try {
-                if (pane.rightDetail != null) pane.closeChatImmediately(pane.rightDetail);
-                if (pane.rightDetail != null) return false;
-                if (pane.showSettings(entry.getKey())) {
-                    pane.settingsOpenedFromZen = onReturnToZen != null;
-                    pane.settingsReturnToZen = onReturnToZen;
-                    if (onReady != null) pane.whenLeftSettingsReady(onReady);
-                    return true;
+        java.util.List<java.util.Map.Entry<Object, WeakReference<ChatPane>>> snapshot =
+            new java.util.ArrayList<>(panes.entrySet());
+        for (int pass = 0; pass < 2; pass++) {
+            for (java.util.Map.Entry<Object, WeakReference<ChatPane>> entry : snapshot) {
+                ChatPane pane = entry.getValue().get();
+                if (pane == null || !pane.messages) continue;
+                boolean eligible = pass == 0
+                    ? pane.isVisibleSplit()
+                    : pane.isAttachedToWindow() && pane.isWide(pane.getWidth());
+                if (!eligible) continue;
+                try {
+                    if (pane.rightDetail != null) pane.closeChatImmediately(pane.rightDetail);
+                    if (pane.showSettings(entry.getKey())) {
+                        pane.settingsOpenedFromZen = onReturnToZen != null;
+                        pane.settingsReturnToZen = onReturnToZen;
+                        if (onReady != null) pane.whenLeftSettingsReady(onReady);
+                        return true;
+                    }
+                } catch (ReflectiveOperationException | RuntimeException failure) {
+                    Log.w(TAG, "Could not open Settings beside the chat", failure);
                 }
-            } catch (ReflectiveOperationException | RuntimeException failure) {
-                Log.w(TAG, "Could not open Settings beside the chat", failure);
             }
         }
         return false;
@@ -2576,7 +2603,9 @@ public final class FoldMessages {
         private final SharedPreferences.OnSharedPreferenceChangeListener foldPreferenceChanged =
             (preferences, key) -> {
                 if (ZenPrefs.FOLD_MESSAGES.equals(key) || ZenPrefs.STOCK_APPEARANCE.equals(key)
-                        || ZenPrefs.FOLD_COLUMN_RATIO.equals(key)) {
+                        || ZenPrefs.FOLD_COLUMN_RATIO.equals(key)
+                        || ZenPrefs.FOLD_LANDSCAPE_PHONE.equals(key)) {
+                    syncPhoneLandscapeOrientation(getContext());
                     post(this::requestLayout);
                     if (this.emptyAmbient != null) this.emptyAmbient.postInvalidate();
                 }
@@ -3279,10 +3308,8 @@ public final class FoldMessages {
                 close.run();
             } else if (slide) {
                 animateChatSwipe(Math.copySign(chat.getWidth(), chat.getTranslationX()), FoldReturnSwipe.EXIT_MS, close);
-            } else if (!ThanosEffect.isEnabled(getContext())) {
-                animateChatSwipe(chat.getWidth(), FoldReturnSwipe.EXIT_MS, close);
             } else {
-                dissolveChat(close);
+                animateChatSwipe(chat.getWidth(), FoldReturnSwipe.EXIT_MS, close);
             }
         }
 
@@ -3890,22 +3917,28 @@ public final class FoldMessages {
 
         private void whenLeftSettingsReady(Runnable onReady) {
             android.view.ViewTreeObserver observer = personal.getViewTreeObserver();
+            boolean[] fired = { false };
+            Runnable fireOnce = () -> {
+                if (fired[0]) return;
+                fired[0] = true;
+                onReady.run();
+            };
             var ready = new android.view.ViewTreeObserver.OnPreDrawListener() {
                 @Override public boolean onPreDraw() {
                     View child = personal.getChildAt(personal.getChildCount() - 1);
                     if (child == null || child.getWidth() <= 0 || child.getHeight() <= 0) return true;
                     if (observer.isAlive()) observer.removeOnPreDrawListener(this);
                     personal.removeCallbacks(timeout);
-                    onReady.run();
+                    fireOnce.run();
                     return true;
                 }
                 private final Runnable timeout = () -> {
                     if (observer.isAlive()) observer.removeOnPreDrawListener(this);
-                    if (personal.isShown() && leftSettings != null) onReady.run();
+                    fireOnce.run();
                 };
             };
             observer.addOnPreDrawListener(ready);
-            personal.postDelayed(ready.timeout, 350L);
+            personal.postDelayed(ready.timeout, 200L);
             personal.postInvalidateOnAnimation();
         }
 
@@ -3921,6 +3954,7 @@ public final class FoldMessages {
         private boolean showLeft(Class<?> type, Bundle arguments, int flags) throws ReflectiveOperationException {
             Object previous = personalDetail;
             if (type.isInstance(previous) && personal.getChildCount() != 0) {
+                leftSettings = type.getName().endsWith(".SettingV2View") ? previous : null;
                 boolean wasHidden = personal.getVisibility() != VISIBLE;
                 personal.setVisibility(VISIBLE);
                 if (wasHidden) animateLeftWhenReady(null);
@@ -3983,6 +4017,10 @@ public final class FoldMessages {
         }
 
         private Bitmap captureRightPaneSnapshot() {
+            return null;
+        }
+
+        private Bitmap captureRightPaneSnapshotUnused() {
             if (!ThanosEffect.isEnabled(getContext()) || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 return null;
             }
@@ -4079,7 +4117,14 @@ public final class FoldMessages {
         }
 
         boolean isWide(int width) {
-            return width >= MIN_WIDTH_DP * getResources().getDisplayMetrics().density
+            syncPhoneLandscapeOrientation(getContext());
+            float density = getResources().getDisplayMetrics().density;
+            boolean foldWide = width >= MIN_WIDTH_DP * density;
+            boolean phoneLandscapeWide = !foldWide
+                && ZenPrefs.bool(getContext(), ZenPrefs.FOLD_LANDSCAPE_PHONE, false)
+                && getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && width >= 500 * density;
+            return (foldWide || phoneLandscapeWide)
                 && (!contacts || !isInsidePane(this))
                 && foldEnabled(this);
         }
@@ -4325,7 +4370,7 @@ public final class FoldMessages {
             // [Antigravity 2026-12-06] Trigger Thanos disintegration when new right-pane content replaces Discovery/Timeline
             if (!openingDockDetail && previous != null && isVisibleSplit() && chat.getChildCount() > 0) {
                 String prevName = previous.getClass().getName();
-                if ((DISCOVERY.equals(prevName) || TIMELINE.equals(prevName))
+                if (false && (DISCOVERY.equals(prevName) || TIMELINE.equals(prevName))
                         && ThanosEffect.isEnabled(getContext())) {
                     ThanosEffect.animateBackSurface(chat);
                 }

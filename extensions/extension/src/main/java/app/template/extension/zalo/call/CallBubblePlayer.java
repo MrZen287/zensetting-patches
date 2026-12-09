@@ -55,6 +55,8 @@ public final class CallBubblePlayer {
 
     public static void attach(View chatRoot) {
         if (Build.VERSION.SDK_INT < 29 || !(chatRoot instanceof ViewGroup root)) return;
+        if (!app.template.extension.zalo.settings.ZenPrefs.bool(
+                chatRoot.getContext(), app.template.extension.zalo.settings.ZenPrefs.CALL_BUBBLE_PLAY_BUTTON, true)) return;
         if (CONTROLLERS.containsKey(root)) return;
         Controller controller = new Controller(root);
         CONTROLLERS.put(root, controller);

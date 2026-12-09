@@ -124,7 +124,17 @@ public final class ZenPrefs {
     public static final String NOTIFICATION_COOLDOWN_GROUP_ONLY = "notification_cooldown_group_only";
     public static final String NOTIFICATION_COOLDOWN_FORCE_GROUPS = "notification_cooldown_force_groups";
     public static final String LIQUID_GLASS_NAV = "liquid_glass_nav";
+    public static final String LIQUID_GLASS_DOCK = "liquid_glass_dock";
+    public static final String LIQUID_GLASS_MESSAGES = "liquid_glass_messages";
+    public static final String LIQUID_GLASS_CHAT = "liquid_glass_chat";
     public static final String LIQUID_GLASS_CHAT_BUBBLES = "zen_liquid_glass_chat_bubbles";
+    public static final String FOLD_LANDSCAPE_PHONE = "fold_landscape_phone";
+    public static final String ONLINE_STATUS_MODE = "online_status_mode";
+    public static final String EXTRA_UTILITIES_PACK = "extra_utilities_pack";
+    public static final String CALL_BUBBLE_PLAY_BUTTON = "call_bubble_play_button";
+    public static final String CUSTOM_SOUNDS_ENABLED = "custom_sounds_enabled";
+    public static final String HIDE_DOCK_TABS_MASTER = "hide_dock_tabs_master";
+    public static final String APP_ICON_ENABLED = "app_icon_enabled";
     public static final String LIQUID_GLASS_BLUR_DP = "liquid_glass_blur_dp";
     public static final String LIQUID_GLASS_REFRACT_DP = "liquid_glass_refract_dp";
     public static final String LIQUID_GLASS_TINT_LIGHT = "liquid_glass_tint_light";
@@ -181,7 +191,37 @@ public final class ZenPrefs {
             case MUTE_OA_MESSAGES:
             case HIDE_MESSAGE_ADS:
             case HIDE_FEED_ADS:
+            case BLOCK_BACKGROUND_TRACKERS:
+            case BLOCK_ZALO_TRACKING_ENDPOINTS:
+            case CLEAN_ZALO_CLUTTER:
+            case HIGH_QUALITY_VOICE_MESSAGES:
+            case EXPAND_MULTI_SELECT_LIMIT:
                 return true;
+            case FOLD_MESSAGES:
+            case THANOS_EFFECT:
+            case CUSTOM_AVATAR:
+            case MESSAGES_AVATAR:
+                return !ofStockAppearance(context);
+            case MESSAGES_AVATAR_GIF:
+            case CHAT_HEADER_AVATAR:
+            case app.template.extension.zalo.ui.ChatAvatarComet.MASTER_ENABLED:
+            case app.template.extension.zalo.ui.ChatAvatarComet.ENABLED:
+            case app.template.extension.zalo.ui.ChatAvatarComet.LIST_ENABLED:
+                return false;
+            case SHOW_MARK_AS_READ_BUTTON:
+            case QUICK_RENAME_IN_CHAT_HEADER:
+            case ENABLE_GROUP_NICKNAMES:
+            case NOTIFICATION_COOLDOWN_GROUP_ONLY:
+            case NOTIFICATION_COOLDOWN_FORCE_GROUPS:
+                return !ofStockAppearance(context) && context != null && of(context).getBoolean(EXTRA_UTILITIES_PACK, false);
+            case HIDE_READ_RECEIPTS:
+            case HIDE_DELIVERY_RECEIPTS:
+            case KEEP_RECALLED_MESSAGES:
+            case CALL_RECORDING:
+            case CALL_BUBBLE_PLAY_BUTTON:
+                return !ofStockAppearance(context) && (context == null || of(context).getBoolean(key, true));
+            case LIQUID_GLASS_NAV:
+                return !ofStockAppearance(context) && context != null && of(context).getBoolean(LIQUID_GLASS_NAV, false);
             default:
                 return context != null && of(context).getBoolean(key, fallback);
         }

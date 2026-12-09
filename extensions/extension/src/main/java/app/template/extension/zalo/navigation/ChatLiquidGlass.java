@@ -33,7 +33,7 @@ public final class ChatLiquidGlass {
     private ChatLiquidGlass() { }
 
     public static void attach(View chatRoot) {
-        if (chatRoot == null || !ZenLiquidGlass.isActive(chatRoot.getContext())) return;
+        if (chatRoot == null || !ZenLiquidGlass.isChatGlassActive(chatRoot.getContext())) return;
         if (Boolean.TRUE.equals(chatRoot.getTag(ATTACHED_TAG))) return;
         chatRoot.setTag(ATTACHED_TAG, Boolean.TRUE);
         chatRoot.post(() -> {
@@ -200,7 +200,7 @@ public final class ChatLiquidGlass {
         }
 
         private void sync() {
-            if (!ZenLiquidGlass.isActive(context) || FoldMessages.hasFullScreenPhotoEditor(root)) {
+            if (!ZenLiquidGlass.isChatGlassActive(context) || FoldMessages.hasFullScreenPhotoEditor(root)) {
                 if (composerView != null && appliedComposerLift != 0f) {
                     if (Math.abs(composerView.getTranslationY() - appliedComposerLift) <= 1.5f) {
                         composerView.setTranslationY(0f);
@@ -219,7 +219,7 @@ public final class ChatLiquidGlass {
                 hide(myDocsTabGlass);
                 hide(quoteGlass);
                 hide(quoteCloseGlass);
-                if (!ZenLiquidGlass.isActive(context) && headerView != null) clearHeaderTint(headerView);
+                if (!ZenLiquidGlass.isChatGlassActive(context) && headerView != null) clearHeaderTint(headerView);
                 return;
             }
             boolean currentDark = ZaloUi.isDarkMode(context);

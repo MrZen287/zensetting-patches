@@ -66,51 +66,91 @@ final class FoldAmbientWhisperView extends View {
     }
 
     static final Quote[] QUOTES = {
-        new Quote("Đi thật chậm, rồi mọi thứ sẽ kịp.", "Thiền sư Thích Nhất Hạnh"),
-        new Quote("Bình yên không phải là nơi không có tiếng ồn, mà là sự tĩnh lặng giữa lòng giông bão.", "Thiền sư Thích Nhất Hạnh"),
-        new Quote("Mỉm cười với cuộc đời, cuộc đời sẽ mỉm cười lại với ta.", "Thiền sư Thích Nhất Hạnh"),
-        new Quote("Hạnh phúc không phải là đích đến, mà là từng bước chân trên con đường ta đi.", "Thiền sư Thích Nhất Hạnh"),
-        new Quote("Khi tâm tĩnh lặng, cả thế giới tự khắc trở nên trong trẻo.", "Thiền sư Thích Nhất Hạnh"),
-        new Quote("Sống trong đời sống cần có một tấm lòng, để làm gì em biết không? Để gió cuốn đi.", "Trịnh Công Sơn"),
-        new Quote("Mỗi ngày tôi chọn một niềm vui, chọn những bông hoa và những nụ cười.", "Trịnh Công Sơn"),
-        new Quote("Có những ngày tuyệt vọng cùng cực, tôi và cuộc đời đã tha thứ cho nhau.", "Trịnh Công Sơn"),
-        new Quote("Đừng tuyệt vọng, tôi ơi đừng tuyệt vọng. Lá mùa thu rơi rụng giữa mùa đông.", "Trịnh Công Sơn"),
-        new Quote("Chữ tâm kia mới bằng ba chữ tài.", "Nguyễn Du"),
-        new Quote("Người buồn cảnh có vui đâu bao giờ.", "Nguyễn Du"),
-        new Quote("Sống vững chãi, thảnh thơi, giữa dòng đời vạn biến.", "Thiền sư Minh Niệm"),
-        new Quote("Không có bùn thì chẳng có sen, không có khổ đau thì khó thấy hạnh phúc.", "Thiền sư Minh Niệm"),
-        new Quote("Nước chảy đá mòn, kiên trì rồi sẽ có ngày nở hoa.", "Tục ngữ Việt Nam"),
-        new Quote("Lửa thử vàng, gian nan thử sức.", "Tục ngữ Việt Nam"),
-        new Quote("Một cây làm chẳng nên non, ba cây chụm lại nên hòn núi cao.", "Ca dao Việt Nam"),
-        new Quote("Đường đi khó không khó vì ngăn sông cách núi, mà khó vì lòng người ngại núi e sông.", "Nguyễn Bá Học"),
-        new Quote("Đem đại nghĩa để thắng hung tàn, lấy chí nhân để thay cường bạo.", "Nguyễn Trãi"),
-        new Quote("Nếu được làm hạt giống để mùa sau, nếu lịch sử chọn ta làm điểm tựa, vui gì hơn làm người lính đi đầu.", "Tố Hữu"),
-        new Quote("Làm sao được tan ra thành trăm con sóng nhỏ, giữa biển lớn tình yêu, để ngàn năm còn vỗ.", "Xuân Quỳnh"),
-        new Quote("Tuổi trẻ chẳng hai lần thắm lại, còn trời đất nhưng chẳng còn tôi mãi.", "Xuân Diệu"),
-        new Quote("Có những điều thật giản dị nhưng phải đi qua rất nhiều năm tháng người ta mới hiểu hết.", "Nguyễn Nhật Ánh"),
-        new Quote("Người lớn thường quên rằng mình cũng từng là trẻ con, và từng hạnh phúc vì những điều bé nhỏ.", "Nguyễn Nhật Ánh"),
-        new Quote("Chúng ta trưởng thành hơn không phải khi mọi thứ dễ dàng, mà khi ta biết mỉm cười trước khó khăn.", "Nguyễn Nhật Ánh"),
-        new Quote("Đọc sách không chỉ để biết thêm, mà để lắng nghe chính mình sâu sắc hơn.", "Giáo sư Ngô Bảo Châu"),
-        new Quote("Sự kiên nhẫn và tò mò chân thành luôn dẫn ta đi xa hơn sự vội vã.", "Giáo sư Ngô Bảo Châu"),
+        new Quote("Giữa sự hỗn loạn luôn ẩn giấu một cơ hội mới.", "Albert Einstein"),
+        new Quote("Trí tưởng tượng quan trọng hơn kiến thức, bởi kiến thức có giới hạn còn trí tưởng tượng ôm trọn cả thế giới.", "Albert Einstein"),
+        new Quote("Cuộc đời giống như việc đi xe đạp; muốn giữ thăng bằng, bạn phải tiếp tục tiến về phía trước.", "Albert Einstein"),
+        new Quote("Đừng cố gắng trở thành người thành công, hãy cố gắng trở thành người có giá trị.", "Albert Einstein"),
+        new Quote("Sự giản đơn là đỉnh cao của sự tinh tế.", "Leonardo da Vinci"),
+        new Quote("Học hỏi không bao giờ làm cạn kiệt tâm trí.", "Leonardo da Vinci"),
+        new Quote("Hạnh phúc của cuộc đời bạn phụ thuộc vào chất lượng những suy nghĩ của bạn.", "Marcus Aurelius"),
+        new Quote("Bạn có quyền kiểm soát tâm trí mình, chứ không phải những biến cố bên ngoài. Nhận ra điều đó, bạn sẽ tìm thấy sức mạnh.", "Marcus Aurelius"),
+        new Quote("Chướng ngại trên con đường trở thành chính con đường.", "Marcus Aurelius"),
+        new Quote("Sự trả thù tốt nhất là không trở nên giống kẻ đã làm tổn thương mình.", "Marcus Aurelius"),
+        new Quote("Không phải vì mọi việc khó mà ta không dám làm, chính vì ta không dám làm nên mọi việc mới trở nên khó.", "Lucius Annaeus Seneca"),
+        new Quote("Ta thường đau khổ trong tưởng tượng nhiều hơn là trong thực tế.", "Lucius Annaeus Seneca"),
+        new Quote("Không có ngọn gió nào thuận chiều với con tàu không biết bến đỗ của mình.", "Lucius Annaeus Seneca"),
+        new Quote("Giàu có không phải là sở hữu nhiều tài sản, mà là có ít ham muốn.", "Epictetus"),
+        new Quote("Điều làm con người phiền lòng không phải là bản thân sự việc, mà là cách họ nhìn nhận sự việc ấy.", "Epictetus"),
+        new Quote("Chúng ta là những gì ta lặp đi lặp lại mỗi ngày. Sự xuất sắc vì thế không phải là một hành động, mà là một thói quen.", "Aristotle"),
+        new Quote("Giáo dục tâm trí mà không giáo dục trái tim thì không phải là giáo dục.", "Aristotle"),
+        new Quote("Một cuộc đời không được chiêm nghiệm thì không đáng sống.", "Socrates"),
+        new Quote("Sự khôn ngoan đích thực bắt đầu từ việc nhận ra rằng mình chẳng biết gì cả.", "Socrates"),
+        new Quote("Hãy tử tế, bởi mỗi người bạn gặp đều đang chiến đấu một trận chiến gian khổ mà bạn không hay biết.", "Plato"),
+        new Quote("Cách duy nhất để làm nên những điều vĩ đại là yêu công việc bạn đang làm.", "Steve Jobs"),
+        new Quote("Thời gian của bạn là hữu hạn, đừng lãng phí nó để sống cuộc đời của một ai khác.", "Steve Jobs"),
+        new Quote("Hãy cứ khát khao, hãy cứ dại khờ.", "Steve Jobs"),
+        new Quote("Hiện tại là của họ; còn tương lai mà tôi thực sự làm việc vì nó là của tôi.", "Nikola Tesla"),
+        new Quote("Nếu muốn tìm ra bí mật của vũ trụ, hãy tư duy theo năng lượng, tần số và rung động.", "Nikola Tesla"),
+        new Quote("Trong cuộc sống không có gì đáng sợ, chỉ có những điều cần được thấu hiểu.", "Marie Curie"),
+        new Quote("Nếu tôi nhìn xa hơn người khác, đó là vì tôi đứng trên vai những người khổng lồ.", "Isaac Newton"),
+        new Quote("Không phải loài mạnh nhất hay thông minh nhất sẽ tồn tại, mà là loài thích nghi tốt nhất với sự thay đổi.", "Charles Darwin"),
+        new Quote("Dù cuộc sống có khó khăn đến đâu, luôn có điều gì đó bạn có thể làm và thành công.", "Stephen Hawking"),
+        new Quote("Hãy ngước nhìn lên những vì sao, đừng chỉ cúi xuống đôi chân của mình.", "Stephen Hawking"),
+        new Quote("Nguyên tắc đầu tiên là đừng tự lừa dối mình, và bạn chính là người dễ bị lừa nhất.", "Richard Feynman"),
+        new Quote("Mọi việc luôn có vẻ bất khả thi cho đến khi nó được hoàn thành.", "Nelson Mandela"),
+        new Quote("Tôi không bao giờ thất bại. Hoặc là tôi chiến thắng, hoặc là tôi học được một bài học.", "Nelson Mandela"),
+        new Quote("Hãy trở thành sự thay đổi mà bạn muốn thấy trên thế giới này.", "Mahatma Gandhi"),
+        new Quote("Sức mạnh không đến từ thể chất, mà đến từ một ý chí bất khuất.", "Mahatma Gandhi"),
+        new Quote("Thành công không phải là điểm kết thúc, thất bại không phải là dấu chấm hết; điều quan trọng là lòng can đảm để bước tiếp.", "Winston Churchill"),
+        new Quote("Nếu bạn đang đi qua địa ngục, hãy cứ tiếp tục bước đi.", "Winston Churchill"),
+        new Quote("Cách tốt nhất để dự đoán tương lai là tự tay kiến tạo nên nó.", "Abraham Lincoln"),
+        new Quote("Tôi đi chậm, nhưng tôi không bao giờ đi lùi.", "Abraham Lincoln"),
+        new Quote("Bóng tối không thể xua tan bóng tối, chỉ ánh sáng mới làm được điều đó. Hận thù không thể xua tan hận thù, chỉ tình yêu thương mới làm được điều đó.", "Martin Luther King Jr."),
+        new Quote("Đầu tư vào tri thức luôn mang lại mức lãi suất cao nhất.", "Benjamin Franklin"),
+        new Quote("Hãy tin rằng bạn có thể, và bạn đã đi được nửa chặng đường.", "Theodore Roosevelt"),
+        new Quote("Hai ngày quan trọng nhất trong cuộc đời bạn là ngày bạn chào đời và ngày bạn hiểu vì sao mình có mặt trên đời.", "Mark Twain"),
+        new Quote("Hãy là chính mình, vì tất cả những người khác đều đã có chủ rồi.", "Oscar Wilde"),
+        new Quote("Thế giới làm gãy vụn mọi người, và sau đó nhiều người trở nên mạnh mẽ hơn ở chính những chỗ từng rạn vỡ.", "Ernest Hemingway"),
+        new Quote("Ngay cả đêm tối nhất rồi cũng sẽ kết thúc và mặt trời sẽ lại mọc.", "Victor Hugo"),
+        new Quote("Bí mật của sự tồn tại không chỉ nằm ở việc sống, mà ở việc biết mình sống vì điều gì.", "Fyodor Dostoevsky"),
+        new Quote("Ai cũng nghĩ đến việc thay đổi thế giới, nhưng chẳng mấy ai nghĩ đến việc thay đổi chính mình.", "Leo Tolstoy"),
+        new Quote("Giữa mùa đông lạnh giá nhất, tôi chợt nhận ra bên trong mình có một mùa hè bất diệt.", "Albert Camus"),
+        new Quote("Ai có một lý do để sống thì có thể chịu đựng được hầu hết mọi cách sống.", "Friedrich Nietzsche"),
+        new Quote("Điều gì không quật ngã được tôi sẽ khiến tôi mạnh mẽ hơn.", "Friedrich Nietzsche"),
+        new Quote("Cuộc đời chỉ có thể được thấu hiểu khi nhìn ngược lại, nhưng phải được sống bằng cách tiến về phía trước.", "Søren Kierkegaard"),
+        new Quote("Cho đến khi bạn đưa vô thức lên tầng ý thức, nó sẽ điều khiển cuộc đời bạn và bạn sẽ gọi đó là số phận.", "Carl Jung"),
+        new Quote("Mọi bất hạnh của con người đều bắt nguồn từ một điều duy nhất: không thể ngồi yên một mình trong căn phòng tĩnh lặng.", "Blaise Pascal"),
+        new Quote("Tôi tư duy, nên tôi tồn tại.", "René Descartes"),
         new Quote("Hành trình vạn dặm bắt đầu từ một bước chân.", "Lão Tử"),
         new Quote("Biết người là trí, biết mình là sáng. Thắng người là có lực, thắng mình là mạnh.", "Lão Tử"),
         new Quote("Nước mềm mại nhất thiên hạ, nhưng không gì có thể thắng nổi sức bền của nước.", "Lão Tử"),
         new Quote("Càng ít ham muốn ồn ào, tâm hồn càng rộng mở và tự do.", "Trang Tử"),
-        new Quote("Hạnh phúc của cuộc đời bạn phụ thuộc vào chất lượng những suy nghĩ của bạn.", "Marcus Aurelius"),
-        new Quote("Bạn có quyền kiểm soát tâm trí mình, chứ không phải những biến cố bên ngoài. Nhận ra điều đó, bạn sẽ tìm thấy sức mạnh.", "Marcus Aurelius"),
-        new Quote("Không phải vì mọi việc khó mà ta không dám làm, chính vì ta không dám làm nên mọi việc mới trở nên khó.", "Lucius Annaeus Seneca"),
-        new Quote("Ta thường đau khổ trong tưởng tượng nhiều hơn là trong thực tế.", "Lucius Annaeus Seneca"),
+        new Quote("Không quan trọng bạn đi chậm đến đâu, miễn là bạn không dừng lại.", "Khổng Tử"),
+        new Quote("Biết mình biết ta, trăm trận không nguy.", "Tôn Tử"),
         new Quote("Vết nứt là nơi ánh sáng len lỏi bước vào.", "Jalal al-Din Rumi"),
         new Quote("Đừng hành động nhỏ bé như một giọt nước, bạn là cả đại dương trong một giọt nước.", "Jalal al-Din Rumi"),
         new Quote("Im lặng là ngôn ngữ sâu lắng nhất khi lòng người đã đủ bình yên.", "Jalal al-Din Rumi"),
-        new Quote("Giữa mùa đông lạnh giá nhất, tôi chợt nhận ra bên trong mình có một mùa hè bất diệt.", "Albert Camus"),
-        new Quote("Giữa sự hỗn loạn, luôn ẩn giấu một cơ hội mới.", "Albert Einstein"),
-        new Quote("Sự giản đơn là đỉnh cao của sự tinh tế.", "Leonardo da Vinci"),
+        new Quote("Từ đau khổ đã trỗi dậy những tâm hồn mạnh mẽ nhất; những nhân cách lớn lao đều mang trên mình những vết sẹo.", "Khalil Gibran"),
+        new Quote("Bạn không thể vượt qua biển lớn chỉ bằng cách đứng nhìn mặt nước.", "Rabindranath Tagore"),
         new Quote("Dù cơn bão có đi qua thế nào, khi bước ra khỏi nó bạn sẽ không còn là người như trước nữa.", "Haruki Murakami"),
         new Quote("Nỗi đau là điều không thể tránh khỏi, nhưng đau khổ hay không là sự lựa chọn.", "Haruki Murakami"),
-        new Quote("Ngay cả đêm tối nhất rồi cũng sẽ kết thúc và mặt trời sẽ lại mọc.", "Victor Hugo"),
+        new Quote("Khi bạn thực sự khao khát một điều gì đó, cả vũ trụ sẽ hợp lực giúp bạn đạt được nó.", "Paulo Coelho"),
+        new Quote("Người ta chỉ nhìn thấy rõ bằng trái tim; những điều cốt lõi nhất luôn vô hình trước mắt thường.", "Antoine de Saint-Exupéry"),
         new Quote("Những điều đẹp đẽ nhất trên thế gian không thể nhìn thấy hay chạm vào, chúng phải được cảm nhận bằng trái tim.", "Helen Keller"),
-        new Quote("Cây cổ thụ nào cũng từng chỉ là một hạt mầm nhỏ bé kiên nhẫn dưới lòng đất.", "Khuyết danh"),
+        new Quote("Người ta sẽ quên điều bạn nói, quên điều bạn làm, nhưng sẽ không bao giờ quên cảm giác mà bạn mang lại cho họ.", "Maya Angelou"),
+        new Quote("Tương lai thuộc về những ai tin vào vẻ đẹp của những giấc mơ.", "Eleanor Roosevelt"),
+        new Quote("Không gì là không thể, chính từ đó cũng đã nói lên rằng tôi có thể.", "Audrey Hepburn"),
+        new Quote("Để trở nên không thể thay thế, bạn phải luôn khác biệt.", "Coco Chanel"),
+        new Quote("Cảm hứng có tồn tại, nhưng nó phải tìm thấy bạn khi bạn đang làm việc.", "Pablo Picasso"),
+        new Quote("Những điều vĩ đại được tạo nên từ sự kết hợp của hàng loạt điều nhỏ bé.", "Vincent van Gogh"),
+        new Quote("Hãy trở nên vô hình, vô dạng như nước. Đổ nước vào tách, nó thành cái tách; nước có thể chảy êm đềm và cũng có thể công phá.", "Lý Tiểu Long"),
+        new Quote("Đừng đếm từng ngày trôi qua, hãy khiến từng ngày đều đáng giá.", "Muhammad Ali"),
+        new Quote("Tôi có thể chấp nhận thất bại, ai cũng từng thất bại; nhưng tôi không thể chấp nhận việc không thử cố gắng.", "Michael Jordan"),
+        new Quote("Hôm nay có người ngồi dưới bóng mát vì đã có người trồng cây từ rất lâu trước đó.", "Warren Buffett"),
+        new Quote("Đi thật chậm, rồi mọi thứ sẽ kịp.", "Thiền sư Thích Nhất Hạnh"),
+        new Quote("Bình yên không phải là nơi không có tiếng ồn, mà là sự tĩnh lặng giữa lòng giông bão.", "Thiền sư Thích Nhất Hạnh"),
+        new Quote("Khi tâm tĩnh lặng, cả thế giới tự khắc trở nên trong trẻo.", "Thiền sư Thích Nhất Hạnh"),
+        new Quote("Hãy bước đi như thể bàn chân bạn đang hôn lên mặt đất.", "Thiền sư Thích Nhất Hạnh"),
     };
 
     private static final long RIPPLE_CYCLE_MS = 11_000L;
@@ -149,6 +189,9 @@ final class FoldAmbientWhisperView extends View {
     private float quoteFade = 1f;
     private float quoteOffsetY;
     private float quoteScale = 1f;
+    private float waterRippleProgress = 1f;
+    private float waterRiseOffsetY;
+    private float waterRiseScale = 1f;
     private long rippleStartMs = SystemClock.uptimeMillis();
     private boolean rippleScheduled;
 
@@ -156,6 +199,7 @@ final class FoldAmbientWhisperView extends View {
     private ValueAnimator modeSwitchAnimator;
     private ValueAnimator pillAnimator;
     private ValueAnimator quoteAnimator;
+    private ValueAnimator waterRippleAnimator;
 
     // Cached calendar lunar grid so onDraw does zero allocations
     private int cachedCalYear = -1;
@@ -258,6 +302,7 @@ final class FoldAmbientWhisperView extends View {
         if (modeSwitchAnimator != null) modeSwitchAnimator.cancel();
         if (pillAnimator != null) pillAnimator.cancel();
         if (quoteAnimator != null) quoteAnimator.cancel();
+        if (waterRippleAnimator != null) waterRippleAnimator.cancel();
     }
 
     private boolean isOverlayActive() {
@@ -382,9 +427,7 @@ final class FoldAmbientWhisperView extends View {
             }
             if (target != 0 && target == upTarget) {
                 if (target == 1) {
-                    toggleEnabled();
-                } else if (target >= 2 && target <= 6) {
-                    selectMode(target - 2);
+                    onInfoButtonTap();
                 } else if (target == 7) {
                     triggerSmoothQuoteChange();
                 }
@@ -401,25 +444,62 @@ final class FoldAmbientWhisperView extends View {
     }
 
     private int hitTarget(float x, float y) {
-        float pad = dp(6f);
+        float pad = dp(8f);
         if (x >= eyeRect.left - pad && x <= eyeRect.right + pad
                 && y >= eyeRect.top - pad && y <= eyeRect.bottom + pad) {
             return 1;
         }
-        if (enabled && revealProgress > 0.45f && barRect.width() > dp(60f)) {
-            if (x >= barRect.left && x <= barRect.right
-                    && y >= barRect.top - pad && y <= barRect.bottom + pad) {
-                int index = (int) ((x - barRect.left) / (barRect.width() / MODE_COUNT));
-                return 2 + clampMode(index);
-            }
-        }
         if (enabled && revealProgress > 0.6f && displayedMode == MODE_QUOTE) {
-            // Allow tapping anywhere in the main canvas above the bottom control strip
+            // Allow tapping anywhere in the main canvas above the bottom control button
             if (y < eyeRect.top - dp(12f)) {
                 return 7;
             }
         }
         return 0;
+    }
+
+    /** Cycles modes on tap (0..4 -> Off -> 0) with a gentle water-surface emergence & ripple effect. */
+    private void onInfoButtonTap() {
+        triggerWaterRipple();
+        if (!enabled) {
+            mode = MODE_CLOCK;
+            displayedMode = MODE_CLOCK;
+            activePillPos = mode;
+            prefs.edit().putInt(PREF_MODE, mode).apply();
+            toggleEnabled();
+        } else if (mode < MODE_COUNT - 1) {
+            selectMode(mode + 1);
+        } else {
+            toggleEnabled();
+        }
+    }
+
+    private void triggerWaterRipple() {
+        if (waterRippleAnimator != null) waterRippleAnimator.cancel();
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            waterRippleProgress = 1f;
+            waterRiseOffsetY = 0f;
+            waterRiseScale = 1f;
+            invalidate();
+            return;
+        }
+        final float risePx = dp(18f);
+        waterRippleProgress = 0f;
+        waterRiseOffsetY = risePx;
+        waterRiseScale = 0.94f;
+        waterRippleAnimator = ValueAnimator.ofFloat(0f, 1f);
+        waterRippleAnimator.setDuration(720L);
+        waterRippleAnimator.setInterpolator(new DecelerateInterpolator(1.7f));
+        waterRippleAnimator.addUpdateListener(anim -> {
+            float t = (float) anim.getAnimatedValue();
+            waterRippleProgress = t;
+            float inv = 1f - t;
+            float ease = 1f - inv * inv * inv;
+            waterRiseOffsetY = risePx * (1f - ease);
+            waterRiseScale = 0.94f + 0.06f * ease;
+            invalidate();
+        });
+        waterRippleAnimator.start();
     }
 
     private void toggleEnabled() {
@@ -666,10 +746,18 @@ final class FoldAmbientWhisperView extends View {
         updateControlBounds(w, h);
 
         float contentAlpha = revealProgress * modeAlpha;
+        float contentBottom = eyeRect.top - dp(16f);
+        float cx = w * 0.5f;
+        float cy = contentBottom * 0.49f;
+        if (waterRippleProgress < 0.995f) {
+            drawWaterEmergenceRipples(canvas, cx, cy, Math.min(w, contentBottom));
+        }
         if (contentAlpha > 0.01f) {
-            float contentBottom = eyeRect.top - dp(16f);
-            float cx = w * 0.5f;
-            float cy = contentBottom * 0.49f;
+            canvas.save();
+            if (waterRiseOffsetY > 0.1f || Math.abs(waterRiseScale - 1f) > 0.001f) {
+                canvas.translate(0f, waterRiseOffsetY);
+                canvas.scale(waterRiseScale, waterRiseScale, cx, cy);
+            }
             switch (displayedMode) {
                 case MODE_CLOCK:
                     drawModeClock(canvas, cx, cy, w, contentAlpha);
@@ -689,6 +777,7 @@ final class FoldAmbientWhisperView extends View {
                 default:
                     break;
             }
+            canvas.restore();
         }
 
         drawBottomControls(canvas);
@@ -1044,71 +1133,47 @@ final class FoldAmbientWhisperView extends View {
     }
 
     // -------------------------------------------------------------------------
-    // Bottom-Left Eye Button + Expandable 5-Cell Flat Bar (no engraved shadow)
+    // Bottom-Left Minimal 'i' Button + Water-Surface Ripple Effect
     // -------------------------------------------------------------------------
 
+    private void drawWaterEmergenceRipples(Canvas canvas, float cx, float cy, float minDim) {
+        float t = waterRippleProgress;
+        if (t <= 0f || t >= 1f) return;
+        // 1. Soft water ripples expanding from the bottom-left 'i' button
+        float btnCx = eyeRect.centerX();
+        float btnCy = eyeRect.centerY();
+        float btnBaseR = eyeRect.width() * 0.5f;
+        for (int i = 0; i < 3; i++) {
+            float p = t - i * 0.14f;
+            if (p <= 0f || p >= 1f) continue;
+            float env = (float) Math.sin(p * Math.PI);
+            float ringAlpha = env * env * (dark ? 0.34f : 0.24f);
+            float r = btnBaseR + dp(34f) * p;
+            strokePaint.setStrokeWidth(dp(1.1f) * (1f - 0.35f * p));
+            strokePaint.setColor(argb(coreRgb(), ringAlpha));
+            canvas.drawCircle(btnCx, btnCy, r, strokePaint);
+        }
+        // 2. Subtle water-surface bloom behind the emerging center content
+        if (enabled) {
+            float maxR = Math.min(dp(150f), minDim * 0.32f);
+            for (int i = 0; i < 2; i++) {
+                float p = t - i * 0.18f;
+                if (p <= 0f || p >= 1f) continue;
+                float env = (float) Math.sin(p * Math.PI);
+                float ringAlpha = env * env * (dark ? 0.16f : 0.12f);
+                float r = dp(18f) + maxR * p;
+                strokePaint.setStrokeWidth(dp(1.0f) * (1f - 0.3f * p));
+                strokePaint.setColor(argb(coreRgb(), ringAlpha));
+                canvas.drawCircle(cx, cy, r, strokePaint);
+            }
+        }
+    }
+
     private void drawBottomControls(Canvas canvas) {
-        float eyeAlpha = enabled ? 0.94f : 0.62f;
-
-        float eyeCorner = Math.min(eyeRect.width(), eyeRect.height()) * 0.5f;
-        drawFlatControlSurface(canvas, eyeRect, eyeCorner, eyeAlpha);
-        drawFlatEyeIcon(canvas, eyeRect.centerX(), eyeRect.centerY(), eyeAlpha);
-
-        if (revealProgress <= 0.01f || barRect.width() < dp(60f)) return;
-
-        float expandWidth = barRect.width() * revealProgress;
-        float barAlpha = revealProgress;
-        float barCorner = barRect.height() * 0.5f;
-
-        canvas.save();
-        canvas.clipRect(barRect.left - dp(2f), barRect.top - dp(2f),
-            barRect.left + expandWidth + dp(2f), barRect.bottom + dp(3f));
-
-        drawFlatControlSurface(canvas, barRect, barCorner, barAlpha);
-
-        float cellW = barRect.width() / MODE_COUNT;
-
-        // Clean flat active mode capsule
-        float inset = dp(3.5f);
-        float pillLeft = barRect.left + activePillPos * cellW + inset;
-        float pillRight = pillLeft + cellW - inset * 2f;
-        tempRect.set(pillLeft, barRect.top + inset, pillRight, barRect.bottom - inset);
-        float pillCorner = tempRect.height() * 0.5f;
-        fillPaint.setShader(null);
-        fillPaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.16f : 0.09f) * barAlpha));
-        canvas.drawRoundRect(tempRect, pillCorner, pillCorner, fillPaint);
-        strokePaint.setStrokeWidth(dp(0.95f));
-        strokePaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.28f : 0.16f) * barAlpha));
-        canvas.drawRoundRect(tempRect, pillCorner, pillCorner, strokePaint);
-
-        // Clean subtle vertical hairline dividers between the 5 equal cells
-        strokePaint.setStrokeWidth(dp(0.75f));
-        strokePaint.setColor(argb(dark ? 0xFFFFFF : 0x000000, (dark ? 0.12f : 0.08f) * barAlpha));
-        for (int i = 1; i < MODE_COUNT; i++) {
-            float dx = barRect.left + i * cellW;
-            canvas.drawLine(dx, barRect.top + dp(9f), dx, barRect.bottom - dp(9f), strokePaint);
-        }
-
-        // Compute optimal uniform text size so ALL 5 full names fit cleanly in equal cells
-        float textSize = fitUniformBarTextSize(cellW - dp(8f));
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setLetterSpacing(0.01f);
-        paint.setTextSize(textSize);
-        Paint.FontMetrics fm = paint.getFontMetrics();
-        float textY = barRect.centerY() - (fm.ascent + fm.descent) * 0.5f;
-
-        for (int i = 0; i < MODE_COUNT; i++) {
-            float cellCx = barRect.left + (i + 0.5f) * cellW;
-            float dist = Math.abs(activePillPos - i);
-            float activeBlend = Math.max(0f, 1f - dist);
-            paint.setTypeface(activeBlend > 0.5f ? mediumTypeface : lightTypeface);
-            float labelOpacity = (dark ? (0.48f + 0.42f * activeBlend) : (0.46f + 0.44f * activeBlend)) * barAlpha;
-            paint.setColor(argb(coreRgb(), labelOpacity));
-            canvas.drawText(MODE_LABELS[i], cellCx, textY, paint);
-        }
-
-        paint.setLetterSpacing(0f);
-        canvas.restore();
+        float btnAlpha = enabled ? 0.94f : 0.60f;
+        float corner = Math.min(eyeRect.width(), eyeRect.height()) * 0.5f;
+        drawFlatControlSurface(canvas, eyeRect, corner, btnAlpha);
+        drawFlatInfoIcon(canvas, eyeRect.centerX(), eyeRect.centerY(), btnAlpha);
     }
 
     /** Renders a clean flat translucent surface with a subtle hairline border (no sunken/debossed shadow). */
@@ -1121,46 +1186,16 @@ final class FoldAmbientWhisperView extends View {
         canvas.drawRoundRect(rect, corner, corner, strokePaint);
     }
 
-    private float fitUniformBarTextSize(float maxCellTextWidth) {
-        float size = sp(11.2f);
-        float minSize = sp(8.5f);
-        paint.setTypeface(mediumTypeface);
-        paint.setLetterSpacing(0.01f);
-        paint.setTextSize(size);
-        float widest = 0f;
-        for (String label : MODE_LABELS) {
-            float w = paint.measureText(label);
-            if (w > widest) widest = w;
-        }
-        if (widest > maxCellTextWidth && widest > 0f) {
-            size = Math.max(minSize, size * (maxCellTextWidth / widest));
-        }
-        return size;
-    }
-
-    private void drawFlatEyeIcon(Canvas canvas, float cx, float cy, float alpha) {
-        float rx = dp(8.5f);
-        float ry = dp(5.2f);
-        eyePath.reset();
-        eyePath.moveTo(cx - rx, cy);
-        eyePath.quadTo(cx, cy - ry * 1.65f, cx + rx, cy);
-        eyePath.quadTo(cx, cy + ry * 1.65f, cx - rx, cy);
-        eyePath.close();
-
-        int iconColor = argb(coreRgb(), (dark ? 0.72f : 0.64f) * alpha);
+    /** Clean minimal 'i' icon replacing the previous eye glyph. */
+    private void drawFlatInfoIcon(Canvas canvas, float cx, float cy, float alpha) {
+        int iconColor = argb(coreRgb(), (dark ? 0.78f : 0.70f) * alpha);
+        fillPaint.setShader(null);
+        fillPaint.setColor(iconColor);
+        // Dot of 'i'
+        canvas.drawCircle(cx, cy - dp(4.8f), dp(1.35f), fillPaint);
+        // Stem of 'i'
         strokePaint.setColor(iconColor);
-        strokePaint.setStrokeWidth(dp(1.3f));
-        canvas.drawPath(eyePath, strokePaint);
-
-        if (enabled) {
-            strokePaint.setStrokeWidth(dp(1.25f));
-            canvas.drawCircle(cx, cy, dp(2.7f), strokePaint);
-            fillPaint.setShader(null);
-            fillPaint.setColor(iconColor);
-            canvas.drawCircle(cx, cy, dp(1.1f), fillPaint);
-        } else {
-            strokePaint.setStrokeWidth(dp(1.3f));
-            canvas.drawLine(cx - dp(7f), cy + dp(6.5f), cx + dp(7f), cy - dp(6.5f), strokePaint);
-        }
+        strokePaint.setStrokeWidth(dp(1.85f));
+        canvas.drawLine(cx, cy - dp(1.1f), cx, cy + dp(5.4f), strokePaint);
     }
 }

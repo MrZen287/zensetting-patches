@@ -46,13 +46,28 @@ public final class ZenLiquidGlass {
         return context != null
             && LiquidGlassNav.isPatchApplied()
             && (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 2) ^ 0x337A9C14) == 0x2D57C99F
-            && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_NAV, true)
+            && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_NAV, false)
             && !ZenPrefs.stockAppearance(context);
     }
 
-    /** True when both Liquid Glass and Nền glass (Beta) for chat bubbles are enabled. */
+    /** 1.2 Thanh Dock glass */
+    public static boolean isDockGlassActive(Context context) {
+        return isActive(context) && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_DOCK, true);
+    }
+
+    /** 1.3 Màn hình tin nhắn & thanh tab glass */
+    public static boolean isMessagesGlassActive(Context context) {
+        return isActive(context) && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_MESSAGES, true);
+    }
+
+    /** 1.4 Khung chat & tin nhắn glass */
+    public static boolean isChatGlassActive(Context context) {
+        return isActive(context) && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_CHAT, true);
+    }
+
+    /** True when both Chat Liquid Glass and bubble glass are enabled. */
     public static boolean isChatBubbleGlassActive(Context context) {
-        return isActive(context) && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true);
+        return isChatGlassActive(context) && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_CHAT_BUBBLES, true);
     }
 
     public static LiquidGlassView createSurface(Context context, View backdropSource,

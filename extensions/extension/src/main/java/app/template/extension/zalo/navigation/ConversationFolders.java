@@ -315,7 +315,7 @@ public final class ConversationFolders {
             tabSurfaceView.addView(tabBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
             LinearLayout.LayoutParams dockPlacement = new LinearLayout.LayoutParams(-1, dp(context, 36));
             dockPlacement.gravity = android.view.Gravity.BOTTOM;
-            boolean useFloatingGlass = ZenLiquidGlass.isActive(context);
+            boolean useFloatingBar = !app.template.extension.zalo.settings.ZenPrefs.stockAppearance(context);
             // The tab surface owns the trailing edge. Any native controls left in the row
             // are measured before it, and the weighted scroller gets the space before the filter.
             strip.setPaddingRelative(strip.getPaddingStart(), strip.getPaddingTop(), 0, 0);
@@ -324,9 +324,10 @@ public final class ConversationFolders {
             for (int index = 0; index < strip.getChildCount(); index++) {
                 strip.getChildAt(index).setVisibility(View.GONE);
             }
-            if (useFloatingGlass) {
+            if (useFloatingBar) {
+                boolean useGlass = ZenLiquidGlass.isMessagesGlassActive(context);
                 strip.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-                strip.setMinimumHeight(dp(context, 44));
+                strip.setMinimumHeight(dp(context, useGlass ? 44 : 38));
                 strip.setVisibility(View.INVISIBLE);
                 FloatingFolderTabBar.register(strip, tabDock, tabBar, tabs);
             } else {
@@ -2576,7 +2577,7 @@ public final class ConversationFolders {
                 locate(viewport, viewportBounds);
                 canvas.clipRect(viewportBounds);
             }
-            boolean glassActive = ZenLiquidGlass.isActive(context);
+            boolean glassActive = ZenLiquidGlass.isMessagesGlassActive(context);
             float bottom = Math.min(host.getHeight(), target.bottom + dp(context, 2));
             if (!glassActive) {
                 int barH = dp(context, 3);
