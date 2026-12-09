@@ -1,0 +1,16 @@
+{
+    "updated_at":  "2026-12-09T02:44:31",
+    "big_update":  {
+                       "version":  "2.3.1.0",
+                       "notes":  "Cập nhật tự động 1 lần/ngày \u0026 hỗ trợ 2 luồng Hotfix OTA + Big Update APK."
+                   },
+    "hotfix":  {
+                   "version":  "",
+                   "min_base_version":  "2.3.1.0",
+                   "max_base_version":  "2.3.1.99",
+                   "dex_url":  "",
+                   "sha256":  "",
+                   "size":  0,
+                   "notes":  ""
+               }
+}
