@@ -131,6 +131,7 @@ public final class ChatLiquidGlass {
                 menuGlass = mountBehind(headerView, backdrop, ZenLiquidGlass.CAPSULE_RADIUS_DP, false);
                 onlineDot = mountOnlineDot(headerView);
                 clearBackgroundChain(headerView, 2);
+                ChatHeaderSearch.install(headerView, root);
             }
             if (composerView != null) {
                 emojiGlass = mountBehind(composerView, backdrop, ZenLiquidGlass.CAPSULE_RADIUS_DP, true);
