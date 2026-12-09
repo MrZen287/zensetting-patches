@@ -359,8 +359,10 @@ public final class ChatLiquidGlass {
                     - Math.round(composerView.getTranslationY()) + composerView.getHeight();
                 boolean restingAtBottom = root.getHeight() > 0
                     && (root.getHeight() - baseBottomInRoot) <= ZenLiquidGlass.dp(context, 24);
+                // Lift the whole composer row (pill plus the mic/gallery circles) well clear of the bottom edge
+                // so the group reads as a floating island instead of sitting flush on the screen border.
                 float desiredLift = restingAtBottom
-                    ? -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 8 : 12)
+                    ? -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 18 : 22)
                     : 0f;
                 if (Math.abs(appliedComposerLift - desiredLift) > 0.5f) {
                     float current = composerView.getTranslationY();
@@ -576,9 +578,9 @@ public final class ChatLiquidGlass {
             avatar.getLocationInWindow(targetLoc);
             int size = ZenLiquidGlass.dp(context, 14);
             int avatarRight = (targetLoc[0] - rootLoc[0]) + avatar.getWidth();
-            int avatarBottom = (targetLoc[1] - rootLoc[1]) + avatar.getHeight();
+            int avatarTop = targetLoc[1] - rootLoc[1];
             int dotX = avatarRight - size + ZenLiquidGlass.dp(context, 1);
-            int dotY = avatarBottom - size + ZenLiquidGlass.dp(context, 1);
+            int dotY = avatarTop - ZenLiquidGlass.dp(context, 2);
             placeRaw(onlineDot, dotX, dotY, size, size);
             float z = Math.max(header.getElevation() + 4f, ZenLiquidGlass.dpf(context, 8f));
             if (onlineDot.getElevation() < z) onlineDot.setElevation(z);
