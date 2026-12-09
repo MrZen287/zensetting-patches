@@ -140,7 +140,6 @@ public final class ZenNavigationBar {
                 watchDockIcons(dock);
                 // Beta 40 put the gear inside the dock itself (always in the right place); re-enable it and stop
                 // relying on the floating overlay.
-                addSettingsGear(dock);
             }
             selectInitialMessages(pager);
             Screen screen = new Screen(frame, tab, pager);
@@ -284,9 +283,6 @@ public final class ZenNavigationBar {
             if (messagesTab[0] == null || messagesTab[0].getParent() == null) {
                 messagesTab[0] = findNativeMessagesTab(dock);
             }
-            // The gear belongs in the dock (beta 40 behaviour): this listener used to strip it every frame while
-            // the floating overlay took over, which also removed Zalo's own "pop" animation on selection.
-            if (dock.findViewWithTag("zen_dock_settings") == null) addSettingsGear(dock);
             boolean settingsSelected = false;
             View selectedTab = selectedNativeTab(dock);
             float density = dock.getResources().getDisplayMetrics().density;
@@ -759,7 +755,6 @@ public final class ZenNavigationBar {
         }
 
         void install() {
-            ZenGlobalGear.markMainScreen(ZaloEnv.activityOf(frame.getContext()));
             if (!ZenPrefs.stockAppearance(frame.getContext())) {
                 floatingFolderBar = FloatingFolderTabBar.installOn(frame, pager);
             }
@@ -792,7 +787,7 @@ public final class ZenNavigationBar {
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
             }
-            floatingMenu = new ZenFloatingMenu(frame, pager, tab);
+            // Beta 40 has no floating wheel/gear at all; keep this disabled so the dock is the only entry point.
             if (floatingFolderBar != null) {
                 floatingFolderBar.setOnPagerScroll(this::syncFloatingMenuNow);
             } else if (pager != null) {
