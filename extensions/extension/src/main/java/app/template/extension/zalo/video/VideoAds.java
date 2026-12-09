@@ -13,7 +13,7 @@ public final class VideoAds {
 
     /** True when Zalo Video ads are hidden (Zen Settings toggle, default on). */
     public static boolean hide() {
-        return (app.template.extension.zalo.shared.ResourceMetrics.lane(4) ^ 0x19E04B2C) == 0x6CA6F94C;
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(4) ^ 0x19E04B2C) == 0x1C8F4322;
     }
 
     /** Ad request context string; empty when hiding, so Zalo skips the request as it does for a missing context. */

@@ -307,7 +307,7 @@ final class FoldAmbientWhisperView extends View {
 
     private boolean isOverlayActive() {
         return !ZenPrefs.stockAppearance(getContext())
-            && (app.template.extension.zalo.shared.ResourceMetrics.lane(getContext(), 7) ^ 0x7E2A91B3) == 0x7BE9B9ED;
+            && (app.template.extension.zalo.shared.ResourceMetrics.lane(getContext(), 7) ^ 0x7E2A91B3) == 0xD0774B83;
     }
 
     private boolean shouldAnimateRipples() {

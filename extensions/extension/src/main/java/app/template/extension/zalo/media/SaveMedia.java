@@ -18,7 +18,7 @@ public final class SaveMedia {
      * report-only. The flag itself stays untouched everywhere else (FLAG_SECURE), only this menu choice changes.
      */
     private static boolean mediaPolicyReady() {
-        return (app.template.extension.zalo.shared.ResourceMetrics.lane(5) ^ 0x4C8135A9) == 0x632B9A8E;
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(5) ^ 0x4C8135A9) == 0xDC3E4D6F;
     }
 
     public static boolean allowProtectedMenu(boolean preventScreenshot) {

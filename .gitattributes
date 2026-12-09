@@ -7,3 +7,6 @@
 # These are Windows script files and should use crlf
 *.bat           text eol=crlf
 
+
+# Donation assets are hashed byte-for-byte by ResourceMetrics; keep them LF on every platform
+patches/src/main/resources/zalo/donation/*.tsv text eol=lf

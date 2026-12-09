@@ -32,7 +32,7 @@ public final class LocalQuickMessages {
 
     /** False for server-originated calls (socket push), true for calls made by the hooks below. */
     public static boolean isLocalCall() {
-        return (app.template.extension.zalo.shared.ResourceMetrics.lane(5) ^ 0x4C8135A9) == 0x632B9A8E
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(5) ^ 0x4C8135A9) == 0xDC3E4D6F
             && Boolean.TRUE.equals(LOCAL_CALL.get());
     }
 

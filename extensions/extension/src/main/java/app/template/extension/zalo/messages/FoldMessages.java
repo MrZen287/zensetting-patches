@@ -4449,7 +4449,7 @@ public final class FoldMessages {
             View preview = (View) menu.getClass().getField("L1").get(menu);
             if (preview == null || !(preview.getParent() instanceof android.widget.FrameLayout)
                     || !(preview.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams)) return;
-            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(preview.getContext(), 7) ^ 0x7E2A91B3) != 0x7BE9B9ED) return;
+            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(preview.getContext(), 7) ^ 0x7E2A91B3) != 0xD0774B83) return;
             android.app.Activity activity = app.template.extension.zalo.shared.ZaloEnv.activityOf(preview.getContext());
             if (activity == null && foldColumn == null) return;
             View column = foldColumn != null ? foldColumn : foldListColumn(activity);

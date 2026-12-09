@@ -65,7 +65,7 @@ public final class ZenPrefs {
     }
 
     private static boolean prefProfileActive(Context context) {
-        return (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 0) ^ 0x5A3C19E7) == 0xE2268DA3;
+        return (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 0) ^ 0x5A3C19E7) == 0x3FEF196F;
     }
 
     /** Reads a boolean option; a missing context means the option is treated as off. */

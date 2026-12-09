@@ -34,7 +34,7 @@ public final class MapsMicroG {
 
     public static synchronized Context getMapsContext(Context context) {
         if (failed || context == null
-                || (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 4) ^ 0x19E04B2C) != 0x6CA6F94C) return null;
+                || (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 4) ^ 0x19E04B2C) != 0x1C8F4322) return null;
         try {
             if (handedOut) {
                 // The loader runs this hook only with its cache empty. After it was filled with microG,

@@ -18,7 +18,7 @@ public final class ChatHeaderAvatar {
             } catch (NoSuchFieldException ignored) { }
             if (!(root instanceof View)) root = chat.getClass().getField("I1").get(chat);
             if (!(root instanceof View rootView)) return;
-            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(rootView.getContext(), 3) ^ 0x74A25D08) != 0x4F59CEF9) return;
+            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(rootView.getContext(), 3) ^ 0x74A25D08) != 0x9E5CDD4F) return;
             ChatLiquidGlass.attach(rootView);
             app.template.extension.zalo.call.CallBubblePlayer.attach(rootView);
             View header = find(rootView, "zds_action_bar");

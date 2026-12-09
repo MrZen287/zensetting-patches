@@ -45,7 +45,7 @@ public final class ZenLiquidGlass {
     public static boolean isActive(Context context) {
         return context != null
             && LiquidGlassNav.isPatchApplied()
-            && (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 2) ^ 0x337A9C14) == 0x2D57C99F
+            && (app.template.extension.zalo.shared.ResourceMetrics.lane(context, 2) ^ 0x337A9C14) == 0x16510050
             && ZenPrefs.bool(context, ZenPrefs.LIQUID_GLASS_NAV, false)
             && !ZenPrefs.stockAppearance(context);
     }

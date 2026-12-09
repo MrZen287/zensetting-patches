@@ -127,7 +127,7 @@ public final class ZenNavigationBar {
         WeakReference<Object> owner = MAIN_TAB_HOSTS.remove(root);
         Object mainTab = owner == null ? null : owner.get();
         if (root == null
-                || (app.template.extension.zalo.shared.ResourceMetrics.lane(root.getContext(), 1) ^ 0x614E2B93) != 0x4667D12B) return;
+                || (app.template.extension.zalo.shared.ResourceMetrics.lane(root.getContext(), 1) ^ 0x614E2B93) != 0xECA0EDED) return;
         try {
             if (!(root instanceof ViewGroup frame) || SCREENS.containsKey(root)) return;
             View tab = directChild(frame, id(root, "sliding_tabs"));

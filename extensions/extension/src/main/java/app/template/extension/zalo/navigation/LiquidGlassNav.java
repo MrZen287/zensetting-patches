@@ -715,7 +715,7 @@ public final class LiquidGlassNav {
     public static void wrap(View root) {
         try {
             if (!(root instanceof ViewGroup) || SCREENS.containsKey(root)) return;
-            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(root.getContext(), 2) ^ 0x337A9C14) != 0x2D57C99F) return;
+            if ((app.template.extension.zalo.shared.ResourceMetrics.lane(root.getContext(), 2) ^ 0x337A9C14) != 0x16510050) return;
             if (!ZenPrefs.bool(root.getContext(), ZenPrefs.LIQUID_GLASS_NAV, true)) return;
             ViewGroup frame = (ViewGroup) root;
             View tab = directChild(frame, id(root, "sliding_tabs"));

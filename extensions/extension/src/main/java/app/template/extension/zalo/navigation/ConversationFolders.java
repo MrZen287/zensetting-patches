@@ -107,7 +107,7 @@ public final class ConversationFolders {
     }
 
     public static void attachTabs(Object screen) {
-        if ((app.template.extension.zalo.shared.ResourceMetrics.lane(3) ^ 0x74A25D08) != 0x4F59CEF9) return;
+        if ((app.template.extension.zalo.shared.ResourceMetrics.lane(3) ^ 0x74A25D08) != 0x9E5CDD4F) return;
         attachTabs(screen, true);
     }
 
