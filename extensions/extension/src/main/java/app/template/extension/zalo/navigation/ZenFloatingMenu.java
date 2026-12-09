@@ -174,8 +174,16 @@ final class ZenFloatingMenu {
         gearDrawable = new GearIconDrawable(ctx);
         updateGearDrawable = new UpdateFabGear(ctx, 0xFFFB4D58);
         fabIcon = new ImageView(ctx);
-        fabIcon.setScaleType(ImageView.ScaleType.CENTER);
-        fabIcon.setImageDrawable(gearDrawable);
+        fabIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        Drawable cat = loadCatIcon(ctx);
+        fabIcon.setImageDrawable(cat != null ? cat : gearDrawable);
+        // Clip the photo to a circle so the button keeps the round FAB shape.
+        fabIcon.setClipToOutline(true);
+        fabIcon.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+            }
+        });
         fabIcon.setTag("zen_rotating_gear");
         fabIcon.setElevation(dpf(ctx, 8f));
         fabContainer.addView(fabIcon, new FrameLayout.LayoutParams(fabPx, fabPx));
@@ -935,7 +943,57 @@ final class ZenFloatingMenu {
         return Math.round(dpf(ctx, dp));
     }
 
-    /** Spinning red gear with radiating sparks shown once per day when a Zen update is available. */
+    /** The Ami cat bundled with Zen, shown as the floating menu button. */
+    private static Drawable loadCatIcon(Context ctx) {
+        try (java.io.InputStream input = ctx.getAssets().open("zen_lazy_cat.jpg")) {
+            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(input);
+            if (bitmap == null) return null;
+            return new android.graphics.drawable.BitmapDrawable(ctx.getResources(), bitmap);
+        } catch (java.io.IOException | RuntimeException failure) {
+            return null;
+        }
+    }
+
+    /** Fills its bounds with a circular, centre-cropped bitmap. */
+    private static final class CircleBitmapDrawable extends Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.BitmapShader shader;
+        private final android.graphics.Matrix matrix = new android.graphics.Matrix();
+        private final int bitmapWidth;
+        private final int bitmapHeight;
+        private float appliedScale = -1f;
+        private float appliedRadius = -1f;
+
+        CircleBitmapDrawable(android.graphics.Bitmap bitmap) {
+            bitmapWidth = Math.max(1, bitmap.getWidth());
+            bitmapHeight = Math.max(1, bitmap.getHeight());
+            shader = new android.graphics.BitmapShader(bitmap, android.graphics.Shader.TileMode.CLAMP,
+                android.graphics.Shader.TileMode.CLAMP);
+            paint.setShader(shader);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float radius = Math.min(bounds.width(), bounds.height()) * 0.5f;
+            if (radius <= 0f) return;
+            float scale = (radius * 2f) / Math.min(bitmapWidth, bitmapHeight);
+            if (scale != appliedScale || radius != appliedRadius) {
+                appliedScale = scale;
+                appliedRadius = radius;
+                matrix.setScale(scale, scale);
+                matrix.postTranslate((radius * 2f - bitmapWidth * scale) * 0.5f,
+                    (radius * 2f - bitmapHeight * scale) * 0.5f);
+                shader.setLocalMatrix(matrix);
+            }
+            canvas.drawCircle(bounds.exactCenterX(), bounds.exactCenterY(), radius, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+
     private static final class UpdateFabGear extends Drawable {
         private final GearIconDrawable redGear;
         private final Paint sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

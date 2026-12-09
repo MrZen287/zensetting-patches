@@ -787,7 +787,7 @@ public final class ZenNavigationBar {
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
             }
-            // Beta 40 has no floating wheel/gear at all; keep this disabled so the dock is the only entry point.
+            floatingMenu = new ZenFloatingMenu(frame, pager, tab);
             if (floatingFolderBar != null) {
                 floatingFolderBar.setOnPagerScroll(this::syncFloatingMenuNow);
             } else if (pager != null) {
