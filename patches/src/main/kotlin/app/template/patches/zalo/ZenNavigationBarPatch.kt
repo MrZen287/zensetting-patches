@@ -247,9 +247,13 @@ val zenNavigationBarPatch = bytecodePatch(
         check(chatExits.isNotEmpty()) { "No view return in ${chatMethod.definingClass}" }
         for (index in chatExits.asReversed()) {
             val root = (chatCode[index] as OneRegisterInstruction).registerA
+            // Range form keeps working no matter which register holds the view (v16+ breaks the short form).
             chatMethod.replaceInstruction(index,
-                "invoke-static/range {p0 .. p0}, Lapp/template/extension/zalo/navigation/ChatHeaderAvatar;->attachOwner(Ljava/lang/Object;)V")
-            chatMethod.addInstructions(index + 1, "return-object v$root")
+                "invoke-static/range {v$root .. v$root}, Lapp/template/extension/zalo/navigation/ChatHeaderAvatar;->attachChatRoot(Landroid/view/View;)V")
+            chatMethod.addInstructions(index + 1, """
+                invoke-static/range {p0 .. p0}, Lapp/template/extension/zalo/navigation/ChatHeaderAvatar;->attachOwner(Ljava/lang/Object;)V
+                return-object v$root
+            """.trimIndent())
         }
 
         attachZenSettings("attachNavigationBar")

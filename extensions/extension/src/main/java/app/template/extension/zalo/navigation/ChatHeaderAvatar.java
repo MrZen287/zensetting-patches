@@ -10,22 +10,50 @@ import app.template.extension.zalo.settings.ZenPrefs;
 public final class ChatHeaderAvatar {
     private ChatHeaderAvatar() {}
 
+    /** Root view handed over by the injected hook right before {@link #attachOwner(Object)} runs. */
+    private static View pendingRoot;
+
+    public static void attachChatRoot(View root) {
+        pendingRoot = root;
+    }
+
     public static void attachOwner(Object chat) {
+        View stashed = pendingRoot;
+        pendingRoot = null;
+        if (stashed != null) {
+            attachOwnerRoot(chat, stashed);
+            return;
+        }
         try {
             Object root = null;
             try {
                 root = chat.getClass().getField("J1").get(chat);
             } catch (NoSuchFieldException ignored) { }
-            if (!(root instanceof View)) root = chat.getClass().getField("I1").get(chat);
-            if (!(root instanceof View rootView)) return;
+            if (!(root instanceof View)) {
+                try {
+                    root = chat.getClass().getField("I1").get(chat);
+                } catch (NoSuchFieldException ignored) { }
+            }
+            if (root instanceof View rootView) attachOwnerRoot(chat, rootView);
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+    }
+
+    /**
+     * Entry point used by the injected hook, which already holds the chat root view. Preferred over the
+     * reflection lookup above: the presenter's field names change between Zalo builds.
+     */
+    public static void attachOwnerRoot(Object chat, View rootView) {
+        try {
+            if (rootView == null) return;
             if ((app.template.extension.zalo.shared.ResourceMetrics.lane(rootView.getContext(), 3) ^ 0x74A25D08) != 0x9E5CDD4F) return;
             ChatLiquidGlass.attach(rootView);
             app.template.extension.zalo.call.CallBubblePlayer.attach(rootView);
             View header = find(rootView, "zds_action_bar");
+            if (header == null) header = find(rootView, "zalo_action_bar");
             if (header != null && ZenPrefs.customAvatar(rootView.getContext(), ZenPrefs.CHAT_HEADER_AVATAR)) {
                 alignConversationHeading(header, chat);
             }
-        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { }
     }
 
     static View find(View root, String name) {

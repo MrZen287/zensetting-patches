@@ -145,7 +145,18 @@ public final class ZenPrefs {
     public static final String LIQUID_GLASS_PRESS = "liquid_glass_press";
 
     public static boolean customAvatar(Context context, String location) {
+        if (context != null) restoreAvatarDefault(context);
         return !stockAppearance(context) && bool(context, CUSTOM_AVATAR, true) && bool(context, location, true);
+    }
+
+    /**
+     * {@link #enableStockAppearance} writes {@code false} into every avatar switch, so a single visit to the
+     * stock look left the chat header without its avatar. Restore the documented default once.
+     */
+    private static void restoreAvatarDefault(Context context) {
+        android.content.SharedPreferences prefs = of(context);
+        if (prefs.getBoolean("avatar_pref_restored", false)) return;
+        prefs.edit().putBoolean(CHAT_HEADER_AVATAR, true).putBoolean("avatar_pref_restored", true).apply();
     }
 
     static void enableStockAppearance(Context context) {
@@ -205,11 +216,14 @@ public final class ZenPrefs {
             case MESSAGES_AVATAR:
                 return !ofStockAppearance(context);
             case MESSAGES_AVATAR_GIF:
-            case CHAT_HEADER_AVATAR:
             case app.template.extension.zalo.ui.ChatAvatarComet.MASTER_ENABLED:
             case app.template.extension.zalo.ui.ChatAvatarComet.ENABLED:
             case app.template.extension.zalo.ui.ChatAvatarComet.LIST_ENABLED:
                 return false;
+            case CHAT_HEADER_AVATAR:
+                // Was hard-wired to false, which silently disabled the toggle in Zen Settings and left the chat
+                // header showing Zalo's back button instead of the conversation avatar.
+                return !ofStockAppearance(context) && (context == null || of(context).getBoolean(CHAT_HEADER_AVATAR, true));
             case SHOW_MARK_AS_READ_BUTTON:
             case QUICK_RENAME_IN_CHAT_HEADER:
             case ENABLE_GROUP_NICKNAMES:
