@@ -665,18 +665,10 @@ val foldMessagesPatch = bytecodePatch(
         infoDispatch.addInstructions(0, """
             invoke-static {p0, p1}, $FOLD->traceInfoDispatch(Ljava/lang/Object;Ljava/lang/Object;)V
         """.trimIndent())
-        val groupInfoDispatch = mutableClassDefBy("Lmf1;").methods.single {
-            it.name == "O" && it.parameterTypes.map(CharSequence::toString) == listOf("Lm44;")
-        }
-        val groupInfoStart = checkNotNull(groupInfoDispatch.implementation).instructions.first()
-        check(groupInfoDispatch.implementation!!.registerCount == 4)
-        groupInfoDispatch.addInstructionsWithLabels(0, """
-            invoke-static {p0, p1}, $FOLD->useDirectGroupInfoDispatch(Ljava/lang/Object;Ljava/lang/Object;)Z
-            move-result v0
-            if-eqz v0, :native_group_info
-            invoke-super {p0, p1}, Lkf1;->O(Lm44;)V
-            return-void
-        """.trimIndent(), ExternalLabel("native_group_info", groupInfoStart))
+        // Group ChatInfo option handler (mf1.O) is deliberately left untouched. The old hook routed
+        // untraced presenters and option type 11/13 to kf1.O; in 26.12.01 the native special branches
+        // are types 1 and 13, and kf1.O only switches on 1..9, so routing type 13 there dropped the
+        // group album/files/link rows: tapping "Ảnh/Video" in Thông tin nhóm did nothing.
 
         val chatChildNavigation = mutableClassDefBy("Lcom/zing/zalo/ui/chat/ChatView;").methods.single {
             it.name == "ye" && it.parameterTypes.map(CharSequence::toString) ==

@@ -1423,17 +1423,22 @@ public final class FoldMessages {
         }
     }
 
+    /**
+     * Legacy decision method for the group ChatInfo option handler (mf1.O).
+     *
+     * <p>Builds up to 2.3.1.0 still carry the old injected call at the top of {@code mf1.O}; the hook
+     * reads this method and, when it returns false, routes every row through the base handler
+     * {@code kf1.O}, whose switch only covers option types 1..9. Option type 13 — the group
+     * album/files/link rows, including "Ảnh/Video" in Thông tin nhóm — then reaches no branch and the
+     * tap does nothing.
+     *
+     * <p>Always answering {@code true} keeps native dispatch, so type 13 reaches its own branch again.
+     * The method body is intentionally signature-compatible so this class can also ship as an OTA
+     * hotfix: replacing the method instead of removing it keeps the injected call sites linkable.
+     * Builds that no longer inject the hook never call it.
+     */
     public static boolean useDirectGroupInfoDispatch(Object presenter, Object option) {
-        if (option == null || !ownsInfoPresenter(presenter)) return false;
-        try {
-            Class<?> base = Class.forName("m44", false, option.getClass().getClassLoader());
-            int type = base.getField("a").getInt(option);
-            // These two types have dedicated branches in Zalo's group coroutine.
-            return type != 11 && type != 13;
-        } catch (ReflectiveOperationException | RuntimeException failure) {
-            Log.w(TAG, "Could not identify group info action", failure);
-            return false;
-        }
+        return true;
     }
 
     private static boolean ownsInfoPresenter(Object presenter) {
