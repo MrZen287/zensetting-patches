@@ -1016,6 +1016,9 @@ public final class ZenNavigationBar {
                         tab.setLayoutParams(params);
                     }
                 }
+                if (floatingFolderBar != null) {
+                    floatingFolderBar.sync(header, listColumn, foldDock, hideHeader, false, currentDarkMode);
+                }
                 if (listColumn != null) {
                     padScrollableBottoms(listColumn, nativeBarHeight + inset);
                 }
