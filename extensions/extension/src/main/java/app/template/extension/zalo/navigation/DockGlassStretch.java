@@ -30,14 +30,27 @@ final class DockGlassStretch {
         INSTALLED.put(dock, Boolean.TRUE);
         glass.setPivotX(glass.getWidth() * 0.5f);
         glass.setPivotY(glass.getHeight());
-        dock.setOnTouchListener((view, event) -> {
+        attach(dock, glass);
+    }
+
+    /**
+     * Tabs are children, so a touch never reaches the dock container's own listener. Attach the observer to every
+     * descendant as well; each one returns false, which keeps Zalo's click and the drag gesture untouched.
+     */
+    private static void attach(View view, View glass) {
+        view.setOnTouchListener((v, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN -> stretch(glass);
                 case MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release(glass);
                 default -> { }
             }
-            return false;   // never swallow the touch: Zalo still has to receive it
+            return false;
         });
+        if (view instanceof android.view.ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                attach(group.getChildAt(i), glass);
+            }
+        }
     }
 
     private static void stretch(View glass) {

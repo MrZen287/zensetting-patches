@@ -503,19 +503,28 @@ public final class MessageProfileHeader {
             int pillRight = menuX - circleGap;
             if (!isFold && searchButton != null) {
                 int searchX = menuX - circleGap - circleSize;
-                // The search slot is part of the header bar: same height, butted against the pill so the two glass
-                // surfaces read as one continuous capsule instead of a separate circle.
-                placePill(searchGlass, searchX, centerY - pillH / 2, circleSize, pillH);
+                // One glass surface only: the pill runs to the menu button and the magnifier sits inside its
+                // right end, so the search no longer has a circle of its own.
+                hideGlass(searchGlass);
                 if (searchButton.getVisibility() != View.VISIBLE) searchButton.setVisibility(View.VISIBLE);
                 if (searchButton.getBackground() != null) searchButton.setBackground(null);
                 centerAnchor(searchButton, parentLoc, searchX + circleSize / 2f, centerY);
-                pillRight = searchX;
+                placeSearchGlyph(searchX, menuY, circleSize);
+                pillRight = menuX - circleGap;
             } else {
                 hideGlass(searchGlass);
+                if (searchGlyphView != null) searchGlyphView.setVisibility(View.GONE);
             }
 
             int targetW = (avatarOnlyMode || name.getVisibility() != View.VISIBLE)
                 ? pillH : Math.max(pillH, pillRight - avatarLeft);
+            if (isFold && searchButton != null) {
+                // Fold keeps the magnifier inside the pill: widen the bar so it wraps the icon and drop Zalo's
+                // own circular ripple, which was the only thing showing as a ring around it.
+                targetW += size(12);
+                if (searchButton.getBackground() != null) searchButton.setBackground(null);
+            }
+            app.template.extension.zalo.buglog.ZenLog.i(app.template.extension.zalo.buglog.Patch.ZEN_NAVIGATION_BAR, "ZenHeader", "compact=" + compact + " isFold=" + isFold + " searchBtn=" + (searchButton == null ? "null" : searchButton.getClass().getSimpleName() + "#" + searchButton.getId()) + " barW=" + actionBar.getWidth() + " avatarLeft=" + avatarLeft + " pillRight=" + pillRight + " targetW=" + targetW + " searchGlassVis=" + (searchGlass == null ? "null" : String.valueOf(searchGlass.getVisibility())));
             int pillTop = centerY - pillH / 2;
             applyHeaderPillMorph(avatarLeft, pillTop, targetW, pillH);
 
@@ -879,12 +888,16 @@ public final class MessageProfileHeader {
     private void ensureSearchGlyph(int color) {
         if (searchGlass == null) return;
         if (searchGlyphView == null) {
-            android.widget.ImageView glyph = new android.widget.ImageView(searchGlass.getContext());
+            // The glyph lives directly on the header layer, not inside a circle of its own, so the name pill can
+            // be the only glass shape behind it.
+            if (!(searchGlass.getParent() instanceof ViewGroup host)) return;
+            android.widget.ImageView glyph = new android.widget.ImageView(host.getContext());
             glyph.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-            searchGlass.addView(glyph, new FrameLayout.LayoutParams(-1, -1));
+            glyph.setClickable(false);
+            glyph.setElevation(size(8));
+            glyph.setTranslationZ(size(8));
+            host.addView(glyph, new FrameLayout.LayoutParams(size(24), size(24)));
             searchGlyphView = glyph;
-            searchGlass.setClickable(true);
-            searchGlass.setOnClickListener(view -> runSearch());
             // The bar itself is the search target: tapping the name area opens global search too.
             if (headerGlass != null) {
                 headerGlass.setClickable(true);
@@ -892,6 +905,18 @@ public final class MessageProfileHeader {
             }
         }
         searchGlyphView.setImageDrawable(new MagnifierDrawable(color, 18 * search.getResources().getDisplayMetrics().density));
+    }
+
+    /** Puts the magnifier glyph over the right end of the header bar. */
+    private void placeSearchGlyph(int left, int top, int glyphSize) {
+        if (searchGlyphView == null) return;
+        if (!(searchGlyphView.getLayoutParams() instanceof FrameLayout.LayoutParams params)) return;
+        params.width = glyphSize;
+        params.height = glyphSize;
+        params.leftMargin = left;
+        params.topMargin = top;
+        searchGlyphView.setLayoutParams(params);
+        searchGlyphView.setVisibility(View.VISIBLE);
     }
 
     private void runSearch() {

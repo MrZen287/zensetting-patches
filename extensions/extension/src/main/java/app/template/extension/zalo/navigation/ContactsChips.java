@@ -31,18 +31,30 @@ public final class ContactsChips {
         if (strip == null) return;
         DONE.put(root, Boolean.TRUE);
 
-        // Collapse instead of hiding alone: the strip is the first row of the list, so it must stop taking height.
+        // Collapse the strip itself only: its parent also holds the contact list, so hiding that would blank
+        // the whole tab.
+        int stripHeight = strip.getHeight();
         ViewGroup.LayoutParams params = strip.getLayoutParams();
         if (params != null) {
             params.height = 0;
             strip.setLayoutParams(params);
         }
         strip.setVisibility(View.GONE);
-        View parent = strip.getParent() instanceof View view ? view : null;
-        if (parent != null && parent.getLayoutParams() != null) {
-            parent.getLayoutParams().height = 0;
-            parent.setLayoutParams(parent.getLayoutParams());
-            parent.setVisibility(View.GONE);
+
+        // Zalo also reserves the strip's height in small wrapper views on the way up. Collapse only wrappers that
+        // are exactly as tall as the strip, so the list container is never touched.
+        int limit = ZenLiquidGlass.dp(ctx, 8);
+        View child = strip;
+        for (int level = 0; level < 3; level++) {
+            if (!(child.getParent() instanceof ViewGroup parent)) break;
+            if (stripHeight > 0 && parent.getChildCount() <= 2
+                    && parent.getHeight() <= stripHeight + limit
+                    && parent.getLayoutParams() != null) {
+                ViewGroup.LayoutParams parentParams = parent.getLayoutParams();
+                parentParams.height = 0;
+                parent.setLayoutParams(parentParams);
+            }
+            child = parent;
         }
     }
 

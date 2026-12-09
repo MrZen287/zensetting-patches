@@ -780,13 +780,15 @@ public final class ZenNavigationBar {
                     glassParams.rightMargin = side;
                     glassParams.bottomMargin = dp(frame, 12);
                     frame.addView(dockGlass, tabIndex, glassParams);
-                    DockGlassStretch.install(dockGlass, tab);
                     if (tab instanceof ViewGroup tabGroup) {
                         int base = darkMode ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
                         dockIndicator = GlassTabIndicator.attach(dockGlass, tabGroup, pager, base, darkMode);
                     }
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
+                // Both dock-glass paths end up here, so the elastic press works whether the patch already wrapped
+                // the dock or Zen created the surface itself.
+                if (dockGlass != null) DockGlassStretch.install(dockGlass, tab);
             }
             floatingMenu = new ZenFloatingMenu(frame, pager, tab);
             if (floatingFolderBar != null) {
