@@ -61,8 +61,16 @@ public final class ChatHeaderAvatar {
         return id == 0 ? null : root.findViewById(id);
     }
 
+    /** Last avatar slot this class added, so a recycled header rebuilds instead of staying empty. */
+    private static java.lang.ref.WeakReference<View> lastAvatar = new java.lang.ref.WeakReference<>(null);
+
     private static void alignConversationHeading(View header, Object chat) {
-        if ("zen_chat_heading_aligned".equals(header.getTag())) return;
+        View previous = lastAvatar.get();
+        boolean previousAlive = previous != null && previous.getParent() != null && previous.isAttachedToWindow();
+        if ("zen_chat_heading_aligned".equals(header.getTag()) && previousAlive) return;
+        // The tag outlives its view when Zalo recycles the header for another conversation, which left the chat
+        // header without an avatar (and without the back button it replaced). Rebuild in that case.
+        if (!previousAlive) header.setTag(null);
         android.content.Context context = header.getContext();
         float density = context.getResources().getDisplayMetrics().density;
         int size = Math.round(MessageProfileHeader.AVATAR_SIZE_DP * density);
@@ -95,6 +103,7 @@ public final class ChatHeaderAvatar {
         avatar.setElevation(header.getElevation() + density);
         folder.setElevation(header.getElevation() + density);
         parent.addView(avatar, new FrameLayout.LayoutParams(size, size));
+        lastAvatar = new java.lang.ref.WeakReference<>(avatar);
         parent.addView(folder, new FrameLayout.LayoutParams(Math.round(140 * density), -2));
         int[] origin = new int[2], position = new int[2], hostPosition = new int[2];
         String[] boundId = {""};

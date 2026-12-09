@@ -833,6 +833,9 @@ public final class MessageProfileHeader {
         if (pill.getX() != x) pill.setX(x);
         if (pill.getY() != y) pill.setY(y);
         // Zalo's own header buttons live inside the action bar, which is a sibling added before these pills, so
+        // the pill painted over the search icon and left a blank circle. Push the glass behind it.
+        if (pill.getTranslationZ() != -1f) pill.setTranslationZ(-1f);
+        // Zalo's own header buttons live inside the action bar, which is a sibling added before these pills, so
         // the pill painted over the search icon and left a blank white circle. Push the glass behind it.
         if (pill.getTranslationZ() != -1f) pill.setTranslationZ(-1f);
     }
