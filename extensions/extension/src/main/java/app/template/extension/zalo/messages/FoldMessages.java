@@ -304,6 +304,16 @@ public final class FoldMessages {
         if (list == null) return null;
         ChatPane pane = new ChatPane(list, owner.getClass().getName());
         panes.put(owner, new WeakReference<>(pane));
+        if (owner.getClass().getName().endsWith(".ContactTabZaloView")) {
+            // Contacts: swap the flat chip strip for the floating capsule the conversation list already uses.
+            list.post(() -> {
+                try {
+                    app.template.extension.zalo.navigation.ContactsChips.install(list);
+                } catch (RuntimeException | LinkageError failure) {
+                    Log.w(TAG, "Contacts chip strip restyle failed", failure);
+                }
+            });
+        }
         return pane;
     }
 
