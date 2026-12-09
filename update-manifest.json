@@ -1,16 +1,16 @@
 {
-    "updated_at":  "2026-12-09T02:44:31",
+    "updated_at":  "2026-12-09T13:02:00",
     "big_update":  {
-                       "version":  "2.3.1.0",
-                       "notes":  "Cập nhật tự động 1 lần/ngày \u0026 hỗ trợ 2 luồng Hotfix OTA + Big Update APK."
+                       "version":  "2.3.1.1",
+                       "notes":  "Sua loi bam Anh/Video/File/Link trong Thong tin nhom."
                    },
     "hotfix":  {
-                   "version":  "",
+                   "version":  "2.3.1.1",
                    "min_base_version":  "2.3.1.0",
-                   "max_base_version":  "2.3.1.99",
-                   "dex_url":  "",
-                   "sha256":  "",
-                   "size":  0,
-                   "notes":  ""
+                   "max_base_version":  "2.3.1.0",
+                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.3.1.1/zen-hotfix-2.3.1.1.dex",
+                   "sha256":  "c937b530f105575e68bb689f1faea536d8dea547a4ca57add8bb57dca12701a",
+                   "size":  139524,
+                   "notes":  "Sua loi bam Anh/Video/File/Link trong Thong tin nhom."
                }
 }
