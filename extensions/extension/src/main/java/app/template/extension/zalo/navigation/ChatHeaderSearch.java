@@ -88,7 +88,7 @@ final class ChatHeaderSearch {
     }
 
     /** Opens Zalo's global search inside the current view stack; false when that is not possible. */
-    private static boolean openGlobalSearch(View root, View source) {
+    static boolean openGlobalSearch(View root, View source) {
         Object manager = zViewManager(root);
         if (manager == null) manager = zViewManager(source);
         if (manager == null) return false;

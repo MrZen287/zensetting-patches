@@ -503,10 +503,13 @@ public final class MessageProfileHeader {
             int pillRight = menuX - circleGap;
             if (!isFold && searchButton != null) {
                 int searchX = menuX - circleGap - circleSize;
-                placePill(searchGlass, searchX, menuY, circleSize, circleSize);
+                // The search slot is part of the header bar: same height, butted against the pill so the two glass
+                // surfaces read as one continuous capsule instead of a separate circle.
+                placePill(searchGlass, searchX, centerY - pillH / 2, circleSize, pillH);
                 if (searchButton.getVisibility() != View.VISIBLE) searchButton.setVisibility(View.VISIBLE);
+                if (searchButton.getBackground() != null) searchButton.setBackground(null);
                 centerAnchor(searchButton, parentLoc, searchX + circleSize / 2f, centerY);
-                pillRight = searchX - circleGap;
+                pillRight = searchX;
             } else {
                 hideGlass(searchGlass);
             }
@@ -882,11 +885,19 @@ public final class MessageProfileHeader {
             searchGlyphView = glyph;
             searchGlass.setClickable(true);
             searchGlass.setOnClickListener(view -> runSearch());
+            // The bar itself is the search target: tapping the name area opens global search too.
+            if (headerGlass != null) {
+                headerGlass.setClickable(true);
+                headerGlass.setOnClickListener(view -> runSearch());
+            }
         }
         searchGlyphView.setImageDrawable(new MagnifierDrawable(color, 18 * search.getResources().getDisplayMetrics().density));
     }
 
     private void runSearch() {
+        // Global search first: the whole header bar is a single search affordance now.
+        View anchor = actionBar != null ? actionBar : search;
+        if (anchor != null && ChatHeaderSearch.openGlobalSearch(anchor.getRootView(), anchor)) return;
         // Zalo's tab screen handles its own header buttons in MainTabView.onClick(View): that is what opens the
         // universal search, so hand the click to the native handler instead of the (inert) search container.
         Object handler = mainTab;
