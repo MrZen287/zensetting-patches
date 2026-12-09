@@ -133,6 +133,13 @@ public final class MessageProfileHeader {
         this.mainTab = mainTab;
         openQrScanner = mainTab == null ? null : mainTab.getClass().getMethod("s6");
         searchButton = button;
+        // Zalo paints this entry white for its blue header, which leaves a blank circle on Zen's light glass,
+        // and the tap only reached the search container that Zen makes non-clickable.
+        searchButton.setOnClickListener(view -> {
+            try {
+                search.performClick();
+            } catch (RuntimeException ignored) { }
+        });
         row = (LinearLayout) search.getParent();
         buttonIndex = row.indexOfChild(button);
         searchClickable = search.isClickable();
@@ -432,6 +439,9 @@ public final class MessageProfileHeader {
                 int fgColor = app.template.extension.zalo.ui.ZaloUi.primaryText(context, isDark);
                 int hintColor = app.template.extension.zalo.ui.ZaloUi.secondaryText(isDark);
                 tintHeaderReadability(actionBar, fgColor, hintColor);
+                // The search entry keeps Zalo's white icon tint, which vanishes on the light glass circle.
+                clearHeaderTintTags(searchButton);
+                tintHeaderReadability(searchButton, fgColor, hintColor);
             }
             return;
         }
@@ -822,6 +832,9 @@ public final class MessageProfileHeader {
         }
         if (pill.getX() != x) pill.setX(x);
         if (pill.getY() != y) pill.setY(y);
+        // Zalo's own header buttons live inside the action bar, which is a sibling added before these pills, so
+        // the pill painted over the search icon and left a blank white circle. Push the glass behind it.
+        if (pill.getTranslationZ() != -1f) pill.setTranslationZ(-1f);
     }
 
     private static void hideGlass(View pill) {
@@ -869,6 +882,15 @@ public final class MessageProfileHeader {
     }
 
     private static final int HEADER_TINT_TAG = 0x7e0f0561;
+
+    /** Drops the "already tinted" marks so a subtree is re-tinted with the current theme colour. */
+    private static void clearHeaderTintTags(View view) {
+        if (view == null) return;
+        if (view.getTag(HEADER_TINT_TAG) != null) view.setTag(HEADER_TINT_TAG, null);
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) clearHeaderTintTags(group.getChildAt(i));
+        }
+    }
 
     private static void tintHeaderReadability(View view, int fgColor, int hintColor) {
         if (view == null) return;
