@@ -214,13 +214,15 @@ final class ZenFloatingMenu {
             label.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
             label.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
             label.setSingleLine(true);
-            label.setPadding(dp(ctx, 14), 0, overlapIntoCircle + dp(ctx, 10), 0);
+            label.setPadding(dp(ctx, overlapIntoCircle + dp(ctx, 8)), 0, dp(ctx, 14), 0);
             card.addView(label, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, cardH, Gravity.CENTER_VERTICAL));
 
             FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, cardH, Gravity.END | Gravity.CENTER_VERTICAL);
-            cardLp.rightMargin = circleOffsetInRow + overlapIntoCircle;
+            cardLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+            cardLp.leftMargin = circleOffsetInRow;
+            cardLp.rightMargin = 0;
             row.addView(card, cardLp);
 
             FrameLayout circle = new FrameLayout(ctx);
@@ -408,7 +410,7 @@ final class ZenFloatingMenu {
             row.measure(
                 View.MeasureSpec.makeMeasureSpec(Math.max(fabPx, fabRight - minRowLeft), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(miniPx + dp(ctx, 4), View.MeasureSpec.EXACTLY));
-            int rowW = Math.max(fabPx, row.getMeasuredWidth());
+            int rowW = Math.min(Math.max(fabPx, row.getMeasuredWidth()), dp(ctx, 240));
             if (row.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
                 lp.width = rowW;
                 // The button sits at the dock's left edge, so the rows open to its right and stay on screen.
