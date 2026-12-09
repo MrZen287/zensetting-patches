@@ -96,6 +96,15 @@ final class ZenFloatingMenu {
     private int lastBottomMargin = Integer.MIN_VALUE;
     private int minRowLeft = 0;
 
+    // Scroll-driven hide: swiping the content up shrinks the button away, pulling it back down brings it back.
+    private static final int SCROLL_SLOP_PX_DP = 6;
+    private View watchedList;
+    private int lastScrollOffset = -1;
+    private int scrollAccumulator;
+    private boolean collapsedByScroll;
+    private View lastSyncListColumn;
+    private android.animation.ValueAnimator collapseAnimator;
+
     ZenFloatingMenu(ViewGroup frame, View pager, View dock) {
         this.frame = frame;
         this.pager = pager;
@@ -158,9 +167,11 @@ final class ZenFloatingMenu {
                     long delayMs = 8_000L + new java.util.Random().nextInt(12_001);
                     fabContainer.postDelayed(ambientCatRunnable, delayMs);
                 }
+                startScrollWatch();
             }
 
             @Override public void onViewDetachedFromWindow(View v) {
+                stopScrollWatch();
                 fabContainer.removeCallbacks(ambientCatRunnable);
                 updateGearDrawable.stop();
                 if (catOverlay != null) catOverlay.cancel();
@@ -282,6 +293,18 @@ final class ZenFloatingMenu {
             if (fabContainer.getVisibility() != View.GONE) fabContainer.setVisibility(View.GONE);
             return;
         }
+        if (collapsedByScroll && listColumn != lastSyncListColumn) {
+            // The list being followed changed (tab switch, pane swap): bring the button back instead of
+            // leaving it shrunken to nothing.
+            collapsedByScroll = false;
+            scrollAccumulator = 0;
+            fabContainer.animate().cancel();
+            fabContainer.setScaleX(1f);
+            fabContainer.setScaleY(1f);
+            fabContainer.setAlpha(1f);
+            fabContainer.setTranslationY(0f);
+        }
+        lastSyncListColumn = listColumn;
         if (fabContainer.getVisibility() != View.VISIBLE) {
             fabContainer.setVisibility(View.VISIBLE);
             refreshUpdateBadgeState(false);
@@ -481,6 +504,109 @@ final class ZenFloatingMenu {
     private void toggle() {
         if (expanded) collapse();
         else expand();
+    }
+
+    // ---------------------------------------------------------------------
+    // Scroll-driven hide: swipe the list up -> shrink + fade + drop away,
+    // pull it back down -> grow back in. Nothing else moves.
+    // ---------------------------------------------------------------------
+
+    private final Runnable scrollTick = new Runnable() {
+        @Override public void run() {
+            if (!scrollWatching || !fabContainer.isAttachedToWindow()) return;
+            pollScroll();
+            frame.postOnAnimation(this);
+        }
+    };
+    private int pollFrame;
+    private boolean scrollWatching;
+
+    private void startScrollWatch() {
+        if (scrollWatching) return;
+        scrollWatching = true;
+        pollFrame = 0;
+        lastScrollOffset = -1;
+        frame.postOnAnimation(scrollTick);
+    }
+
+    private void stopScrollWatch() {
+        scrollWatching = false;
+        frame.removeCallbacks(scrollTick);
+    }
+
+    private void pollScroll() {
+        // Every fourth frame is plenty for a direction change and keeps the reflection cost invisible.
+        if ((++pollFrame & 3) != 0) return;
+        if (watchedList == null || !watchedList.isAttachedToWindow() || !watchedList.isShown()) {
+            watchedList = ZenScrolls.findScrollable(frame);
+            lastScrollOffset = -1;
+            return;
+        }
+        int offset = ZenScrolls.offsetOf(watchedList);
+        if (offset < 0) return;
+        if (lastScrollOffset < 0) {
+            lastScrollOffset = offset;
+            return;
+        }
+        int delta = offset - lastScrollOffset;
+        lastScrollOffset = offset;
+        if (delta != 0) onScrollDelta(delta);
+    }
+
+    private void onScrollDelta(int delta) {
+        if (expanded || (catOverlay != null && catOverlay.isRunning())) return;
+        if ((delta > 0 && scrollAccumulator < 0) || (delta < 0 && scrollAccumulator > 0)) scrollAccumulator = 0;
+        scrollAccumulator += delta;
+        int slop = dp(frame.getContext(), SCROLL_SLOP_PX_DP);
+        if (!collapsedByScroll && scrollAccumulator > slop) {
+            scrollAccumulator = 0;
+            setCollapsedByScroll(true);
+        } else if (collapsedByScroll && scrollAccumulator < -slop) {
+            scrollAccumulator = 0;
+            setCollapsedByScroll(false);
+        }
+    }
+
+    private void setCollapsedByScroll(boolean collapse) {
+        if (collapsedByScroll == collapse) return;
+        collapsedByScroll = collapse;
+        Context ctx = frame.getContext();
+        float hiddenScale = 0.55f;
+        float hiddenShift = dpf(ctx, 18f);
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            fabContainer.setScaleX(collapse ? hiddenScale : 1f);
+            fabContainer.setScaleY(collapse ? hiddenScale : 1f);
+            fabContainer.setAlpha(collapse ? 0f : 1f);
+            fabContainer.setTranslationY(collapse ? hiddenShift : 0f);
+            fabContainer.setVisibility(collapse ? View.GONE : View.VISIBLE);
+            return;
+        }
+        fabContainer.animate().cancel();
+        if (collapse) {
+            fabContainer.animate()
+                .scaleX(hiddenScale).scaleY(hiddenScale)
+                .alpha(0f)
+                .translationY(hiddenShift)
+                .setDuration(170L)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator(1.6f))
+                .withEndAction(() -> {
+                    if (collapsedByScroll) fabContainer.setVisibility(View.GONE);
+                })
+                .start();
+        } else {
+            fabContainer.setVisibility(View.VISIBLE);
+            fabContainer.setScaleX(hiddenScale);
+            fabContainer.setScaleY(hiddenScale);
+            fabContainer.setAlpha(0f);
+            fabContainer.setTranslationY(hiddenShift);
+            fabContainer.animate()
+                .scaleX(1f).scaleY(1f)
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(200L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                .start();
+        }
     }
 
     private void expand() {
