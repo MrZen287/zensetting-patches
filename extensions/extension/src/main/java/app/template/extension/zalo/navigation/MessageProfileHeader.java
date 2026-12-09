@@ -917,7 +917,9 @@ public final class MessageProfileHeader {
     private void runSearch() {
         // Zalo's tab screen handles its own header buttons in MainTabView.onClick(View): that is what opens the
         // universal search, so hand the click to the native handler instead of the (inert) search container.
-        if (mainTab instanceof android.view.View.OnClickListener listener) {
+        Object handler = mainTab;
+        if (!(handler instanceof android.view.View.OnClickListener)) handler = mainTabSingleton();
+        if (handler instanceof android.view.View.OnClickListener listener) {
             try {
                 listener.onClick(searchButton);
                 return;
@@ -930,6 +932,17 @@ public final class MessageProfileHeader {
             search.setClickable(true);
             search.performClick();
         } catch (RuntimeException ignored) { }
+    }
+
+    /** {@code MainTabView.A6()} is the static singleton accessor; used when the header was built without it. */
+    private Object mainTabSingleton() {
+        try {
+            Class<?> type = Class.forName("com.zing.zalo.ui.maintab.MainTabView", false,
+                search.getClass().getClassLoader());
+            return type.getMethod("A6").invoke(null);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            return null;
+        }
     }
 
     private static final class MagnifierDrawable extends android.graphics.drawable.Drawable {
