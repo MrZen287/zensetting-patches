@@ -205,7 +205,8 @@ final class ZenFloatingMenu {
             card.setElevation(dpf(ctx, 3f));
             GradientDrawable cardBg = new GradientDrawable();
             float r = dpf(ctx, 16f);
-            cardBg.setCornerRadii(new float[] { r, r, 0f, 0f, 0f, 0f, r, r });
+            // Rows open to the right of the button, so the curved side belongs on the right edge.
+            cardBg.setCornerRadii(new float[] { 0f, 0f, r, r, r, r, 0f, 0f });
             card.setBackground(cardBg);
 
             TextView label = new TextView(ctx);
