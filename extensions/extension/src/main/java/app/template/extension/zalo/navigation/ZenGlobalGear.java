@@ -236,6 +236,8 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
         private boolean expanded;
         private boolean disposed;
         private float progress = 1f;
+        /** Elevation the gear rests at; scaled by {@link #progress} so the drop shadow fades with the icon. */
+        private float gearElevation;
         private android.animation.ValueAnimator revealAnimator;
 
         private ViewTreeObserver probeObserver;
@@ -282,7 +284,8 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
 
             gear = new FrameLayout(ctx);
             gear.setBackground(gearBg);
-            gear.setElevation(dpf(ctx, 10f));
+            gearElevation = dpf(ctx, 10f);
+            gear.setElevation(gearElevation);
             gear.setContentDescription("Menu Zen");
             ImageView icon = new ImageView(ctx);
             icon.setScaleType(ImageView.ScaleType.CENTER);
@@ -535,6 +538,13 @@ public final class ZenGlobalGear implements Application.ActivityLifecycleCallbac
 
         private void applyProgress() {
             gear.setAlpha(progress);
+            // Fade the drop shadow with the icon: a fully transparent gear that kept its shadow read as a ghost
+            // ring left behind while scrolling.
+            float elevation = gearElevation * Math.max(0f, Math.min(1f, progress));
+            if (Math.abs(gear.getElevation() - elevation) > 0.01f) gear.setElevation(elevation);
+            // Fully faded: take the view out of the drawing pass so no shadow can linger behind it.
+            int wanted = progress <= 0.01f ? View.INVISIBLE : View.VISIBLE;
+            if (gear.getVisibility() != wanted && !expanded) gear.setVisibility(wanted);
             gear.setClickable(progress > 0.5f);
             if (progress < 0.6f && expanded) collapseNow();
         }
