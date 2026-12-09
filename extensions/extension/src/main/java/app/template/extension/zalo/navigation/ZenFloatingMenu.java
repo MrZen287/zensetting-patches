@@ -418,7 +418,9 @@ final class ZenFloatingMenu {
             if (row.getLayoutParams() instanceof FrameLayout.LayoutParams lp) {
                 lp.width = rowW;
                 // The button sits at the dock's left edge, so the rows open to its right and stay on screen.
-                int wanted = fabRight + dp(ctx, 10);
+                // Circle centres must line up with the settings button, so the row starts at the button's own left
+                // edge: the circle offset then lands its centre on the same axis as the gear.
+                int wanted = fabLeft;
                 lp.leftMargin = Math.min(Math.max(minRowLeft, wanted),
                     Math.max(minRowLeft, frame.getWidth() - rowW - dp(ctx, 8)));
                 lp.bottomMargin = rowBottom;
