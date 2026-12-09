@@ -726,7 +726,6 @@ public final class ZenNavigationBar {
         private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView dockGlass;
         private GlassTabIndicator dockIndicator;
         private FloatingFolderTabBar.Controller floatingFolderBar;
-        private ZenFloatingMenu floatingMenu;
         private boolean timelineDockLineShown;
         private View previousFoldColumn;
         private boolean foldExitPending;
@@ -787,7 +786,6 @@ public final class ZenNavigationBar {
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
             }
-            floatingMenu = new ZenFloatingMenu(frame, pager, tab);
             if (floatingFolderBar != null) {
                 floatingFolderBar.setOnPagerScroll(this::syncFloatingMenuNow);
             } else if (pager != null) {
@@ -852,9 +850,6 @@ public final class ZenNavigationBar {
             if (FoldMessages.hasFullScreenPhotoEditor(pager)) {
                 if (floatingFolderBar != null) {
                     floatingFolderBar.sync(header, null, false, false, true, currentDarkMode);
-                }
-                if (floatingMenu != null) {
-                    floatingMenu.sync(false, null, false, dockGlass != null ? dockGlass : tab, nativeBarHeight, inset, true);
                 }
                 updateTimelineDockLine(false, 0);
                 foldChrome.fadeStatusForPhotoEditor();
@@ -1060,14 +1055,8 @@ public final class ZenNavigationBar {
             syncFloatingMenuNow();
         }
 
+        /** The floating gear/cat wheel was removed; kept as a no-op so the scroll hooks stay simple. */
         private void syncFloatingMenuNow() {
-            if (floatingMenu == null) return;
-            boolean photoOpen = FoldMessages.hasFullScreenPhotoEditor(pager);
-            boolean msgVisible = isMessagesTabSelected();
-            View listColumn = FoldMessages.visibleListColumn(pager, visibleFoldBounds);
-            boolean foldDock = FoldMessages.isFoldWidth(pager);
-            View dockHost = dockGlass != null ? dockGlass : tab;
-            floatingMenu.sync(msgVisible, listColumn, foldDock, dockHost, nativeBarHeight, inset, photoOpen);
         }
 
         private boolean isMessagesTabSelected() {

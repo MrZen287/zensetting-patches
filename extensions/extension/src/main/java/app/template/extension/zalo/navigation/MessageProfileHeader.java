@@ -84,23 +84,6 @@ public final class MessageProfileHeader {
     private int currentHeaderGlassW = -1;
     private android.animation.ValueAnimator headerGlassMorphAnim;
     private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView[] trailingGlassPills;
-    private ZenWheelCatOverlay avatarCat;
-    private boolean avatarCatScheduled;
-    private final java.util.Random avatarCatRandom = new java.util.Random();
-    private final Runnable avatarCatRunnable = new Runnable() {
-        @Override public void run() {
-            avatarCatScheduled = false;
-            if (avatarSlot == null || !avatarSlot.isAttachedToWindow()) return;
-            if (compact && avatarSlot.isShown() && avatarSlot.getWidth() > 0) {
-                ensureAvatarCat();
-                if (avatarCat != null && !avatarCat.isRunning()) {
-                    syncAvatarCatAnchor();
-                    avatarCat.start(ZenWheelCatOverlay.MODE_FULL);
-                }
-            }
-            scheduleNextAvatarCat();
-        }
-    };
     private final int[] tmpParentLoc = new int[2];
     private final int[] tmpViewLoc = new int[2];
     private final int[] tmpSortLocA = new int[2];
@@ -170,16 +153,9 @@ public final class MessageProfileHeader {
         avatarSlot.setTag("zen_message_header_avatar");
         avatarSlot.setTranslationZ(size(2));
         avatarSlot.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) {
-                scheduleNextAvatarCat();
-            }
-            @Override public void onViewDetachedFromWindow(View v) {
-                v.removeCallbacks(avatarCatRunnable);
-                avatarCatScheduled = false;
-                if (avatarCat != null) avatarCat.cancel();
-            }
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) { }
         });
-        if (avatarSlot.isAttachedToWindow()) scheduleNextAvatarCat();
         avatarSlot.setContentDescription("Chạm để đổi avatar GIF");
         avatarSlot.setOnLongClickListener(null);
         avatarSlot.setLongClickable(false);
@@ -356,10 +332,6 @@ public final class MessageProfileHeader {
             avatarOnlyMode = false;
         }
         updateHeaderBackground(compact);
-        if (avatarCat != null && avatarCat.isRunning()) {
-            if (!compact || !avatarSlot.isShown()) avatarCat.cancel();
-            else syncAvatarCatAnchor();
-        }
         return compact;
     }
 
@@ -1002,26 +974,6 @@ public final class MessageProfileHeader {
                 tintHeaderReadability(group.getChildAt(i), fgColor, hintColor);
             }
         }
-    }
-
-    private void scheduleNextAvatarCat() {
-        // Ami cat disabled on public release
-    }
-
-    private void ensureAvatarCat() {
-        // Ami cat disabled on public release
-    }
-
-    private void syncAvatarCatAnchor() {
-        if (avatarCat == null || avatarSlot == null || !(actionBar.getParent() instanceof ViewGroup parent)) return;
-        float barZ = actionBar.getElevation();
-        avatarCat.setBehindElevation(Math.max(0f, barZ - ZenLiquidGlass.dpf(actionBar.getContext(), 1f)));
-        parent.getLocationInWindow(tmpParentLoc);
-        avatarSlot.getLocationInWindow(tmpViewLoc);
-        float cx = (tmpViewLoc[0] - tmpParentLoc[0]) + avatarSlot.getWidth() * 0.5f;
-        float cy = (tmpViewLoc[1] - tmpParentLoc[1]) + avatarSlot.getHeight() * 0.5f;
-        float r = Math.min(avatarSlot.getWidth(), avatarSlot.getHeight()) * 0.5f;
-        avatarCat.updateWheelAnchor(cx, cy, r);
     }
 
     private void setCompact(boolean enabled) {
