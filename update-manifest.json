@@ -1,8 +1,8 @@
 {
-    "updated_at":  "2026-12-09T13:02:00",
+    "updated_at":  "2026-12-09T13:05:00",
     "big_update":  {
                        "version":  "2.3.1.1",
-                       "notes":  "Sua loi bam Anh/Video/File/Link trong Thong tin nhom."
+                       "notes":  "Sửa lỗi bấm Ảnh/Video, File, Link trong Thông tin nhóm."
                    },
     "hotfix":  {
                    "version":  "2.3.1.1",
@@ -11,6 +11,6 @@
                    "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.3.1.1/zen-hotfix-2.3.1.1.dex",
                    "sha256":  "c937b530f105575e68bb689f1faea536d8dea547a4ca57add8bb57dca12701a",
                    "size":  139524,
-                   "notes":  "Sua loi bam Anh/Video/File/Link trong Thong tin nhom."
+                   "notes":  "Vá nóng: bấm Ảnh/Video, File, Link trong Thông tin nhóm đã mở được. Không cần cài lại APK."
                }
 }
