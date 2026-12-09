@@ -867,7 +867,7 @@ final class ZenFloatingMenu {
             float s = Math.min(w, h) / 24f;
             float ox = b.left + (w - 24f * s) * 0.5f;
             float oy = b.top + (h - 24f * s) * 0.5f;
-            paint.setStrokeWidth(2.05f * s);
+            paint.setStrokeWidth(1.6f * s);
             canvas.save();
             canvas.translate(ox, oy);
             float cx = 12f * s;
@@ -1024,7 +1024,7 @@ final class ZenFloatingMenu {
             float s = Math.min(w, h) / 24f;
             float ox = b.left + (w - 24f * s) * 0.5f;
             float oy = b.top + (h - 24f * s) * 0.5f;
-            stroke.setStrokeWidth(2.0f * s);
+            stroke.setStrokeWidth(1.5f * s);
             canvas.save();
             canvas.translate(ox, oy);
             switch (kind) {
@@ -1047,11 +1047,11 @@ final class ZenFloatingMenu {
                 case KIND_ZEN_SETTINGS -> {
                     // Balanced 3-row slider knobs with solid filled thumbs for unmistakable contrast
                     canvas.drawLine(4f * s, 6.5f * s, 20f * s, 6.5f * s, stroke);
-                    canvas.drawCircle(9f * s, 6.5f * s, 2.4f * s, fill);
+                    canvas.drawCircle(9f * s, 6.5f * s, 2.1f * s, fill);
                     canvas.drawLine(4f * s, 12f * s, 20f * s, 12f * s, stroke);
-                    canvas.drawCircle(15f * s, 12f * s, 2.4f * s, fill);
+                    canvas.drawCircle(15f * s, 12f * s, 2.1f * s, fill);
                     canvas.drawLine(4f * s, 17.5f * s, 20f * s, 17.5f * s, stroke);
-                    canvas.drawCircle(10f * s, 17.5f * s, 2.4f * s, fill);
+                    canvas.drawCircle(10f * s, 17.5f * s, 2.1f * s, fill);
                 }
                 case KIND_GLASS -> {
                     // Liquid crystal droplet with inner specular glint
