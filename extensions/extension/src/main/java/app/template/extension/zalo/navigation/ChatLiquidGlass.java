@@ -309,6 +309,7 @@ public final class ChatLiquidGlass {
             }
 
             int insetH = ZenLiquidGlass.dp(context, 10);
+            dumpPickerCandidates(root);
             int pillH = ZenLiquidGlass.dp(context, MessageProfileHeader.AVATAR_SIZE_DP);
 
             if (headerView != null && headerGlass != null) {
@@ -534,6 +535,41 @@ public final class ChatLiquidGlass {
                 host.addView(dot, new ViewGroup.LayoutParams(size, size));
             }
             return dot;
+        }
+
+        /** One-shot dump of chat view ids related to the photo picker, to find the drawer that must hide the composer. */
+        private static boolean pickerDumped;
+
+        private static void dumpPickerCandidates(View root) {
+            if (pickerDumped || root == null) return;
+            pickerDumped = true;
+            StringBuilder out = new StringBuilder();
+            collectPickerIds(root, out, 0);
+            android.util.Log.i("ZenPicker", out.toString());
+        }
+
+        private static void collectPickerIds(View view, StringBuilder out, int depth) {
+            if (view == null || depth > 14) return;
+            int id = view.getId();
+            if (id != View.NO_ID) {
+                String name;
+                try {
+                    name = view.getResources().getResourceEntryName(id);
+                } catch (RuntimeException failure) {
+                    name = "";
+                }
+                String lower = name.toLowerCase(java.util.Locale.ROOT);
+                if (lower.contains("picker") || lower.contains("gallery") || lower.contains("photo")
+                        || lower.contains("attach") || lower.contains("drawer") || lower.contains("panel")) {
+                    out.append(name).append('=').append(view.getClass().getSimpleName())
+                        .append(":h").append(view.getHeight())
+                        .append(":vis").append(view.getVisibility())
+                        .append(" | ");
+                }
+            }
+            if (view instanceof ViewGroup group) {
+                for (int i = 0; i < group.getChildCount(); i++) collectPickerIds(group.getChildAt(i), out, depth + 1);
+            }
         }
 
         private void syncOnlineDot(View header) {

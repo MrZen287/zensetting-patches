@@ -71,6 +71,7 @@ public final class MessageProfileHeader {
     private android.graphics.drawable.Drawable originalHeaderBackground;
     private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView headerGlass;
     private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView searchGlass;
+    private android.widget.ImageView searchGlyphView;
     private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView qrGlass;
     private app.template.extension.zalo.navigation.liquidglass.LiquidGlassView addGlass;
     private View topGradient;
@@ -439,9 +440,9 @@ public final class MessageProfileHeader {
                 int fgColor = app.template.extension.zalo.ui.ZaloUi.primaryText(context, isDark);
                 int hintColor = app.template.extension.zalo.ui.ZaloUi.secondaryText(isDark);
                 tintHeaderReadability(actionBar, fgColor, hintColor);
-                // The search entry keeps Zalo's white icon tint, which vanishes on the light glass circle.
                 clearHeaderTintTags(searchButton);
                 tintHeaderReadability(searchButton, fgColor, hintColor);
+                ensureSearchGlyph(fgColor);
             }
             return;
         }
@@ -893,6 +894,66 @@ public final class MessageProfileHeader {
         if (view instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) clearHeaderTintTags(group.getChildAt(i));
         }
+    }
+
+    /**
+     * Zalo's search entry has no icon of its own ({@code RedDotImageButton} with an empty drawable), so the glass
+     * circle rendered blank. Draw the magnifier inside the pill Zen owns and catch the tap there, because the
+     * native button sits behind it.
+     */
+    private void ensureSearchGlyph(int color) {
+        if (searchGlass == null) return;
+        if (searchGlyphView == null) {
+            android.widget.ImageView glyph = new android.widget.ImageView(searchGlass.getContext());
+            glyph.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            searchGlass.addView(glyph, new FrameLayout.LayoutParams(-1, -1));
+            searchGlyphView = glyph;
+            searchGlass.setClickable(true);
+            searchGlass.setOnClickListener(view -> runSearch());
+        }
+        searchGlyphView.setImageDrawable(new MagnifierDrawable(color, 18 * search.getResources().getDisplayMetrics().density));
+    }
+
+    private void runSearch() {
+        try {
+            if (search.performClick()) return;
+        } catch (RuntimeException ignored) { }
+        try {
+            search.setClickable(true);
+            search.performClick();
+        } catch (RuntimeException ignored) { }
+    }
+
+    private static final class MagnifierDrawable extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float size;
+        private final int color;
+
+        MagnifierDrawable(int color, float size) {
+            this.color = color;
+            this.size = size;
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float cx = bounds.exactCenterX();
+            float cy = bounds.exactCenterY();
+            float radius = size * 0.26f;
+            float lensX = cx - radius * 0.35f;
+            float lensY = cy - radius * 0.35f;
+            paint.setColor(color);
+            paint.setStrokeWidth(Math.max(2f, radius * 0.32f));
+            canvas.drawCircle(lensX, lensY, radius, paint);
+            float startX = lensX + radius * 0.72f;
+            float startY = lensY + radius * 0.72f;
+            canvas.drawLine(startX, startY, startX + radius * 0.85f, startY + radius * 0.85f, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private static void tintHeaderReadability(View view, int fgColor, int hintColor) {
