@@ -915,6 +915,14 @@ public final class MessageProfileHeader {
     }
 
     private void runSearch() {
+        // Zalo's tab screen handles its own header buttons in MainTabView.onClick(View): that is what opens the
+        // universal search, so hand the click to the native handler instead of the (inert) search container.
+        if (mainTab instanceof android.view.View.OnClickListener listener) {
+            try {
+                listener.onClick(searchButton);
+                return;
+            } catch (RuntimeException ignored) { }
+        }
         try {
             if (search.performClick()) return;
         } catch (RuntimeException ignored) { }
