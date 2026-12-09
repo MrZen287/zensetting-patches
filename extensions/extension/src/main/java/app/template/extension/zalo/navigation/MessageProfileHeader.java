@@ -125,6 +125,23 @@ public final class MessageProfileHeader {
         glass.setFocusable(false);
         glass.setSoundEffectsEnabled(false);
         glass.setElevation(0f);
+        // Layer 2: give the surface the same treatment as the other Zen glass, so it reads as a capsule instead of
+        // a faint wash. Tint/stroke only - no layout, no interaction.
+        boolean dark = app.template.extension.zalo.ui.ZaloUi.isDarkMode(context);
+        try {
+            ZenLiquidGlass.applyLook(glass, context);
+            glass.setCornerRadius(ZenLiquidGlass.dpf(context, ZenLiquidGlass.CAPSULE_RADIUS_DP));
+            glass.setTints(dark ? 0x8C16223A : 0xB8FFFFFF,
+                dark ? 0xD91C2433 : 0xE8FFFFFF,
+                dark ? 0x73FFFFFF : 0x33000000);
+            // Zalo paints the "Tìm kiếm" hint on the bar's background, which sits under this surface, so the
+            // glass has to stay translucent enough for the hint to read through it.
+            glass.setAlpha(0.58f);
+        } catch (RuntimeException | LinkageError failure) {
+            app.template.extension.zalo.buglog.ZenLog.swallowedOnce(
+                app.template.extension.zalo.buglog.Patch.ZEN_NAVIGATION_BAR, "MessageProfileHeader",
+                "search bar glass look failed", failure);
+        }
         frame.addView(glass, 0, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
