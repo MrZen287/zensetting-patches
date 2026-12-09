@@ -137,16 +137,10 @@ public final class FoldReturnSwipe extends FrameLayout {
             downY = event.getRawY();
             boolean blocked = ZenGesture.blocksHorizontalSwipe(page, (int) downX, (int) downY);
             candidate = split.getAsBoolean() && (dialog == null || FoldMessages.isFoldWidth(this)) && !blocked;
-            android.util.Log.i("ZenSwipeTrace", "DOWN x=" + downX + " y=" + downY
-                + " split=" + split.getAsBoolean() + " foldWidth=" + (dialog == null || FoldMessages.isFoldWidth(this))
-                + " blocked=" + blocked + " candidate=" + candidate);
         } else if (action == MotionEvent.ACTION_MOVE && candidate) {
             float dx = event.getRawX() - downX;
             float dy = Math.abs(event.getRawY() - downY);
-            android.util.Log.i("ZenSwipeTrace", "MOVE dx=" + dx + " dy=" + dy + " slop=" + slop
-                + " locks=" + ZenGesture.locksHorizontal(dx, dy, slop));
             if (dx > 0f && ZenGesture.locksHorizontal(dx, dy, slop)) {
-                android.util.Log.i("ZenSwipeTrace", "DRAG START dx=" + dx + " dy=" + dy);
                 page.clearAnimation();
                 dragging = true;
                 dragOrigin = event.getRawX() - Math.min(slop, dx - slop);
@@ -155,7 +149,6 @@ public final class FoldReturnSwipe extends FrameLayout {
             }
             if ((leftSwipeEnabled.getAsBoolean() || leftSwipeBlocked.getAsBoolean())
                     && dx < 0f && ZenGesture.locksHorizontal(-dx, dy, slop)) {
-                android.util.Log.i("ZenSwipeTrace", "LEFT DRAG START dx=" + dx + " dy=" + dy);
                 page.clearAnimation();
                 page.animate().cancel();
                 leftDragging = true;
@@ -298,7 +291,6 @@ public final class FoldReturnSwipe extends FrameLayout {
     }
 
     private void finish(boolean commit, float speed) {
-        android.util.Log.i("ZenSwipeTrace", "FINISH commit=" + commit + " speed=" + speed, new Throwable("swipe-finish"));
         cancelMotion();
         dragging = false;
         settling = true;
