@@ -1943,6 +1943,15 @@ public final class FoldMessages {
         return openInPane(source, null, arguments, 1, 0);
     }
 
+    public static boolean hasVisibleSplitPane() {
+        for (java.util.Map.Entry<Object, WeakReference<ChatPane>> entry
+                : new java.util.ArrayList<>(panes.entrySet())) {
+            ChatPane pane = entry.getValue().get();
+            if (pane != null && pane.messages && pane.isVisibleSplit()) return true;
+        }
+        return false;
+    }
+
     public static boolean openSettingsInList() {
         return openSettingsInList(null, null);
     }

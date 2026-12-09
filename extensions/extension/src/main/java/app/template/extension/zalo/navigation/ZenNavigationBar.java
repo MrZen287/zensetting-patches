@@ -292,6 +292,10 @@ public final class ZenNavigationBar {
                 : FoldMessages.Pane.collapseProgress(dock, dock.getWidth());
             boolean compact = messagesTab[0] != null && (collapse >= .97f
                 || (FoldMessages.isCompactColumn(dock) && dock.getWidth() <= (FoldMessages.COMPACT_COLUMN_DP + 8) * density));
+            // Only a pane that is really collapsing may pull the tabs together. Any leftover fraction
+            // (e.g. the Fold column simply being narrower than COLLAPSE_START_DP) used to shift the
+            // non-messages tabs under the messages icon, which looked like a dock stuck on the left.
+            boolean collapsing = messagesTab[0] != null && collapse > 0.02f;
             if (!compact && !hiddenForCompact.isEmpty()) {
                 hiddenForCompact.forEach(View::setVisibility);
                 hiddenForCompact.clear();
@@ -302,18 +306,18 @@ public final class ZenNavigationBar {
                     View tab = row.getChildAt(j);
                     if (tab != messagesTab[0]) {
                         View messages = messagesTab[0];
-                        float offset = messages == null ? 0f
+                        float offset = !collapsing || messages == null ? 0f
                             : collapse * (messages.getLeft() + messages.getTranslationX() - tab.getLeft());
-                        float drop = collapse * collapse * row.getHeight();
-                        float fade = Math.max(0f, 1f - collapse * 1.4f);
+                        float drop = collapsing ? collapse * collapse * row.getHeight() : 0f;
+                        float fade = collapsing ? Math.max(0f, 1f - collapse * 1.4f) : 1f;
                         if (tab.getTranslationX() != offset) tab.setTranslationX(offset);
                         if (tab.getTranslationY() != drop) tab.setTranslationY(drop);
                         if (tab.getZ() != 0f) tab.setZ(0f);
                         if (tab.getAlpha() != fade) tab.setAlpha(fade);
                     } else {
                         float center = (row.getWidth() - tab.getWidth()) * .5f;
-                        float offset = collapse * (center - tab.getLeft());
-                        float topZ = dp(dock, 4);
+                        float offset = collapsing ? collapse * (center - tab.getLeft()) : 0f;
+                        float topZ = collapsing ? dp(dock, 4) : 0f;
                         if (tab.getTranslationX() != offset) tab.setTranslationX(offset);
                         if (tab.getZ() != topZ) tab.setZ(topZ);
                         if (tab.getAlpha() != 1f) tab.setAlpha(1f);
@@ -359,13 +363,19 @@ public final class ZenNavigationBar {
                             } else {
                                 View avatar = dock.getRootView().findViewWithTag("zen_message_header_avatar");
                                 View pager = dock.getRootView().findViewById(id(dock, "pager"));
-                                if (collapse == 0f && avatar != null && avatar.isShown() && pager != null
+                                if (!collapsing && avatar != null && avatar.isShown() && pager != null
                                         && FoldMessages.visibleListColumn(pager, new Rect()) != null) {
                                     avatar.getLocationInWindow(tabPosition);
                                     reference.getLocationInWindow(iconPosition);
                                     float delta = tabPosition[0] + avatar.getWidth() / 2f
                                         - iconPosition[0] - reference.getWidth() / 2f;
-                                    if (Math.abs(delta) >= 1f) iconGroup.setTranslationX(iconGroup.getTranslationX() + delta);
+                                    // Clamp so aligning with the header avatar can never drag the
+                                    // messages icon out of its own dock slot.
+                                    float limit = Math.max(dp(dock, 6), tab.getWidth() * 0.35f);
+                                    float next = Math.max(-limit, Math.min(limit, iconGroup.getTranslationX() + delta));
+                                    if (Math.abs(next - iconGroup.getTranslationX()) >= 1f) {
+                                        iconGroup.setTranslationX(next);
+                                    }
                                 } else if (iconGroup.getTranslationX() != 0f) {
                                     iconGroup.setTranslationX(0f);
                                 }
@@ -729,6 +739,7 @@ public final class ZenNavigationBar {
         }
 
         void install() {
+            ZenGlobalGear.markMainScreen(ZaloEnv.activityOf(frame.getContext()));
             if (!ZenPrefs.stockAppearance(frame.getContext())) {
                 floatingFolderBar = FloatingFolderTabBar.installOn(frame, pager);
             }
@@ -761,7 +772,7 @@ public final class ZenNavigationBar {
                     ZenLiquidGlass.applyTransparentSystemBars(ZaloEnv.activityOf(frame.getContext()), darkMode);
                 }
             }
-            floatingMenu = null;
+            floatingMenu = new ZenFloatingMenu(frame, pager, tab);
             if (floatingFolderBar != null) {
                 floatingFolderBar.setOnPagerScroll(this::syncFloatingMenuNow);
             } else if (pager != null) {

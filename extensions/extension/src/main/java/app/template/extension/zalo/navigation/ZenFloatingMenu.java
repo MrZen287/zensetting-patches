@@ -2,6 +2,7 @@ package app.template.extension.zalo.navigation;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -21,6 +22,8 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
@@ -39,15 +42,23 @@ import app.template.extension.zalo.update.ZenReleaseCheck;
 import app.template.extension.zalo.update.ZenUpdatePanel;
 
 /**
- * Floating circular gear button anchored at the right edge of the left/messages pane
- * above the bottom dock, showing a once-per-day spinning red spark state when an update is ready,
- * and otherwise expanding into 4 quick-action circles with rounded-left pill cards.
+ * Floating circular gear wheel carrying the Ami cat, anchored at the right edge of the active
+ * column above the bottom dock. It is global to every main screen: swiping the list up makes the
+ * wheel recede downwards, pulling back down (or reaching the top end of the list) brings it back,
+ * and on screens other than Messages it fades away after 3 seconds of inactivity.
+ * Tapping the wheel expands 3 quick-action circles with rounded-left pill cards.
  */
 final class ZenFloatingMenu {
     private static final int FAB_SIZE_DP = MessageProfileHeader.AVATAR_SIZE_DP; // 44dp, matching header avatar
     private static final int MINI_SIZE_DP = 38;
     private static final int ITEM_GAP_DP = 10;
     private static final int DOCK_GAP_DP = 14;
+    /** 1 = Cài đặt Zalo, 2 = Cài đặt Zen, 3 = bật/tắt Liquid Glass, 4 = danh sách ghi âm. */
+    private static final int ITEM_COUNT = 4;
+    /** Vertical drag (dp) that fully retracts the wheel while the list scrolls up. */
+    private static final int HIDE_DISTANCE_DP = 54;
+    /** Idle time before the wheel fades out on screens other than Messages. */
+    private static final long AUTO_HIDE_DELAY_MS = 3_000L;
 
     private final ViewGroup frame;
     private final View pager;
@@ -64,19 +75,32 @@ final class ZenFloatingMenu {
     private UpdateFabGear updateGearDrawable;
     private ZenWheelCatOverlay catOverlay;
 
-    private final FrameLayout[] itemRows = new FrameLayout[4];
-    private final FrameLayout[] labelCards = new FrameLayout[4];
-    private final GradientDrawable[] labelCardBgs = new GradientDrawable[4];
-    private final TextView[] itemLabels = new TextView[4];
-    private final FrameLayout[] miniCircles = new FrameLayout[4];
-    private final LiquidGlassView[] miniGlasses = new LiquidGlassView[4];
-    private final GradientDrawable[] miniFallbackBgs = new GradientDrawable[4];
-    private final MenuIconDrawable[] miniIcons = new MenuIconDrawable[4];
+    private final FrameLayout[] itemRows = new FrameLayout[ITEM_COUNT];
+    private final FrameLayout[] labelCards = new FrameLayout[ITEM_COUNT];
+    private final GradientDrawable[] labelCardBgs = new GradientDrawable[ITEM_COUNT];
+    private final TextView[] itemLabels = new TextView[ITEM_COUNT];
+    private final FrameLayout[] miniCircles = new FrameLayout[ITEM_COUNT];
+    private final LiquidGlassView[] miniGlasses = new LiquidGlassView[ITEM_COUNT];
+    private final GradientDrawable[] miniFallbackBgs = new GradientDrawable[ITEM_COUNT];
+    private final MenuIconDrawable[] miniIcons = new MenuIconDrawable[ITEM_COUNT];
 
     private boolean expanded;
     private boolean darkMode;
     private boolean glassMode;
     private boolean updateSparkActive;
+    /** 1 = wheel fully resting, 0 = fully retracted/faded away. */
+    private float revealProgress = 1f;
+    /** 1 = hide by sliding down, 0 = hide by fading in place (other screens). */
+    private float slideAmount;
+    private ValueAnimator revealAnimator;
+    private boolean revealInitialized;
+    private boolean messagesScreen = true;
+    private View scrollHost;
+    private View trackedList;
+    private int lastScrollOffset = -1;
+    private boolean trackedAtTop;
+    private int probeFrame;
+    private ViewTreeObserver probeObserver;
     private boolean ambientCatScheduled;
     private boolean ambientCatPlayed;
     private boolean updateHopPlayed;
@@ -86,12 +110,26 @@ final class ZenFloatingMenu {
         @Override public void run() {
             if (ambientCatPlayed || fabContainer == null || !fabContainer.isAttachedToWindow()) return;
             ambientCatPlayed = true;
-            if (!expanded && fabContainer.getVisibility() == View.VISIBLE
+            if (!expanded && revealProgress > 0.5f && fabContainer.getVisibility() == View.VISIBLE
                     && catOverlay != null && !catOverlay.isRunning() && !updateSparkActive) {
                 catOverlay.start(ZenWheelCatOverlay.MODE_FULL);
             }
         }
     };
+    private final Runnable autoHideRunnable = new Runnable() {
+        @Override public void run() {
+            if (messagesScreen || expanded || fabContainer == null
+                    || fabContainer.getVisibility() != View.VISIBLE) return;
+            animateReveal(0f, 520L, false);
+        }
+    };
+    private final ViewTreeObserver.OnPreDrawListener scrollProbe =
+        new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                probeScroll();
+                return true;
+            }
+        };
     private int lastCenterX = Integer.MIN_VALUE;
     private int lastBottomMargin = Integer.MIN_VALUE;
     private int minRowLeft = 0;
@@ -141,7 +179,8 @@ final class ZenFloatingMenu {
         fabIcon.setElevation(dpf(ctx, 8f));
         fabContainer.addView(fabIcon, new FrameLayout.LayoutParams(fabPx, fabPx));
 
-        attachBouncyPress(fabContainer, this::onFabTapped);
+        attachBouncyPress(fabContainer, this::onFabTapped,
+            () -> revealProgress > 0.5f && fabContainer.getVisibility() == View.VISIBLE);
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(fabPx, fabPx, Gravity.BOTTOM | Gravity.LEFT);
         frame.addView(fabContainer, fabLp);
 
@@ -152,6 +191,7 @@ final class ZenFloatingMenu {
 
         fabContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
+                installScrollProbe();
                 refreshUpdateBadgeState(true);
                 if (!ambientCatScheduled && !ambientCatPlayed) {
                     ambientCatScheduled = true;
@@ -162,6 +202,8 @@ final class ZenFloatingMenu {
 
             @Override public void onViewDetachedFromWindow(View v) {
                 fabContainer.removeCallbacks(ambientCatRunnable);
+                fabContainer.removeCallbacks(autoHideRunnable);
+                removeScrollProbe();
                 updateGearDrawable.stop();
                 if (catOverlay != null) catOverlay.cancel();
             }
@@ -182,7 +224,7 @@ final class ZenFloatingMenu {
         int circleOffsetInRow = (fabPx - miniPx) / 2;
         int overlapIntoCircle = miniPx / 2;
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ITEM_COUNT; i++) {
             final int index = i;
             FrameLayout row = new FrameLayout(ctx);
             row.setVisibility(View.GONE);
@@ -250,6 +292,7 @@ final class ZenFloatingMenu {
         }
         applyTheme();
         if (fabContainer.isAttachedToWindow()) {
+            installScrollProbe();
             refreshUpdateBadgeState(true);
         }
     }
@@ -274,17 +317,32 @@ final class ZenFloatingMenu {
 
         boolean compactFold = foldDock && listColumn != null && listColumn.getWidth() > 0
             && listColumn.getWidth() <= dp(ctx, 96);
-        if (!messagesVisible || hideForOverlay || compactFold || dockHost == null
+        if (hideForOverlay || compactFold || dockHost == null
                 || !dockHost.isShown() || frame.getWidth() <= 0) {
             if (expanded) collapseImmediate();
             if (catOverlay != null && catOverlay.isRunning()) catOverlay.cancel();
             updateGearDrawable.stop();
+            cancelAutoHide();
             if (fabContainer.getVisibility() != View.GONE) fabContainer.setVisibility(View.GONE);
             return;
         }
         if (fabContainer.getVisibility() != View.VISIBLE) {
             fabContainer.setVisibility(View.VISIBLE);
             refreshUpdateBadgeState(false);
+            revealProgress = 1f;
+            slideAmount = 0f;
+            applyReveal();
+            if (revealInitialized && !messagesVisible) armAutoHide();
+        }
+        scrollHost = listColumn != null ? listColumn : pager;
+        if (!revealInitialized) {
+            revealInitialized = true;
+            messagesScreen = messagesVisible;
+        } else if (messagesScreen != messagesVisible) {
+            messagesScreen = messagesVisible;
+            cancelAutoHide();
+            revealAll();
+            if (!messagesScreen) armAutoHide();
         }
 
         int fabPx = dp(ctx, FAB_SIZE_DP);
@@ -338,7 +396,8 @@ final class ZenFloatingMenu {
             }
             if (hasUpdate && fabContainer.getVisibility() == View.VISIBLE && fabContainer.isAttachedToWindow()) {
                 updateGearDrawable.start(fabIcon);
-                if (!updateHopPlayed && !expanded && catOverlay != null && !catOverlay.isRunning()) {
+                if (!updateHopPlayed && !expanded && revealProgress > 0.5f
+                        && catOverlay != null && !catOverlay.isRunning()) {
                     updateHopPlayed = true;
                     catOverlay.start(ZenWheelCatOverlay.MODE_UPDATE_HOP);
                 }
@@ -373,9 +432,9 @@ final class ZenFloatingMenu {
         int fabLeft = fabContainer.getLayoutParams() instanceof FrameLayout.LayoutParams flp ? flp.leftMargin : 0;
         int fabRight = fabLeft + fabPx;
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ITEM_COUNT; i++) {
             FrameLayout row = itemRows[i];
-            int distIdx = 3 - i;
+            int distIdx = ITEM_COUNT - 1 - i;
             int rowBottom = lastBottomMargin + fabPx + dp(ctx, 12) + distIdx * stepY;
             row.measure(
                 View.MeasureSpec.makeMeasureSpec(Math.max(fabPx, fabRight - minRowLeft), View.MeasureSpec.AT_MOST),
@@ -425,7 +484,7 @@ final class ZenFloatingMenu {
         boolean isGlassOn = ZenPrefs.bool(ctx, ZenPrefs.LIQUID_GLASS_NAV, true) && !ZenPrefs.stockAppearance(ctx);
         int activeBlue = darkMode ? 0xFF4DA3FF : 0xFF0068FF;
 
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ITEM_COUNT; i++) {
             boolean highlighted = (i == 2 && isGlassOn);
             miniIcons[i].setColor(highlighted ? activeBlue : primaryIcon);
 
@@ -454,6 +513,7 @@ final class ZenFloatingMenu {
     }
 
     private void onFabTapped() {
+        cancelAutoHide();
         Context ctx = frame.getContext();
         ZenReleaseCheck.Release pending = ZenReleaseCheck.cached(ctx);
         if (updateSparkActive && pending != null) {
@@ -487,6 +547,7 @@ final class ZenFloatingMenu {
 
     private void expand() {
         if (expanded) return;
+        cancelAutoHide();
         expanded = true;
         applyTheme();
         layoutPopupRows();
@@ -515,7 +576,7 @@ final class ZenFloatingMenu {
             .start();
 
         float startCircleDrop = dpf(ctx, 32f);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ITEM_COUNT; i++) {
             FrameLayout row = itemRows[i];
             FrameLayout circle = miniCircles[i];
             FrameLayout card = labelCards[i];
@@ -526,7 +587,7 @@ final class ZenFloatingMenu {
             row.setScaleX(1f);
             row.setScaleY(1f);
 
-            long circleDelay = (3 - i) * 38L;
+            long circleDelay = (ITEM_COUNT - 1 - i) * 38L;
             circle.animate().cancel();
             circle.setAlpha(0f);
             circle.setTranslationY(startCircleDrop);
@@ -583,7 +644,7 @@ final class ZenFloatingMenu {
             .start();
 
         float endDrop = dpf(frame.getContext(), 20f);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < ITEM_COUNT; i++) {
             final FrameLayout row = itemRows[i];
             final FrameLayout circle = miniCircles[i];
             final FrameLayout card = labelCards[i];
@@ -615,10 +676,12 @@ final class ZenFloatingMenu {
                 })
                 .start();
         }
+        if (!messagesScreen) armAutoHide();
     }
 
     private void collapseImmediate() {
         expanded = false;
+        cancelAutoHide();
         scrim.animate().cancel();
         scrim.setVisibility(View.GONE);
         for (FrameLayout row : itemRows) {
@@ -661,9 +724,168 @@ final class ZenFloatingMenu {
         }
     }
 
+
+    // ---------------------------------------------------------------------
+    // Global reveal / retract behaviour: swipe up = recede, pull down = return
+    // ---------------------------------------------------------------------
+
+    /** Applies the current reveal progress to the wheel (slide down + fade). */
+    private void applyReveal() {
+        if (fabContainer == null) return;
+        float p = Math.max(0f, Math.min(1f, revealProgress));
+        fabContainer.setAlpha(p);
+        float travel = dpf(frame.getContext(), FAB_SIZE_DP + 30) * slideAmount;
+        fabContainer.setTranslationY((1f - p) * travel);
+        fabContainer.setClickable(p > 0.5f);
+        if (p < 0.9f && expanded) collapseImmediate();
+        if (p < 0.9f && catOverlay != null && catOverlay.isRunning()) catOverlay.cancel();
+    }
+
+    private void cancelRevealAnim() {
+        if (revealAnimator == null) return;
+        ValueAnimator running = revealAnimator;
+        revealAnimator = null;
+        running.cancel();
+    }
+
+    private void animateReveal(float target, long duration, boolean slide) {
+        if (fabContainer == null) return;
+        cancelRevealAnim();
+        slideAmount = slide ? 1f : 0f;
+        float from = revealProgress;
+        if (Math.abs(target - from) < 0.001f) {
+            revealProgress = target;
+            applyReveal();
+            if (target >= 0.999f && !messagesScreen) armAutoHide();
+            return;
+        }
+        ValueAnimator animator = ValueAnimator.ofFloat(from, target);
+        animator.setDuration(Math.max(60L, duration));
+        animator.setInterpolator(target > from
+            ? new DecelerateInterpolator(2.4f)
+            : new AccelerateDecelerateInterpolator());
+        animator.addUpdateListener(va -> {
+            revealProgress = (float) va.getAnimatedValue();
+            applyReveal();
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (revealAnimator == animation) revealAnimator = null;
+                if (target >= 0.999f && !messagesScreen) armAutoHide();
+            }
+        });
+        revealAnimator = animator;
+        animator.start();
+    }
+
+    private void revealAll() {
+        animateReveal(1f, 240L, true);
+    }
+
+    /** Positive dy scrolls list content up, so the wheel recedes; negative dy brings it back. */
+    private void onScrollDelta(int dy) {
+        if (dy == 0 || expanded || fabContainer == null
+                || fabContainer.getVisibility() != View.VISIBLE) return;
+        cancelAutoHide();
+        cancelRevealAnim();
+        float distance = Math.max(1f, dpf(frame.getContext(), HIDE_DISTANCE_DP));
+        float next = Math.max(0f, Math.min(1f, revealProgress - dy / distance));
+        if (next == revealProgress) return;
+        revealProgress = next;
+        slideAmount = 1f;
+        applyReveal();
+        if (revealProgress >= 0.999f && !messagesScreen) armAutoHide();
+    }
+
+    private void armAutoHide() {
+        if (fabContainer == null) return;
+        fabContainer.removeCallbacks(autoHideRunnable);
+        if (messagesScreen || expanded) return;
+        fabContainer.postDelayed(autoHideRunnable, AUTO_HIDE_DELAY_MS);
+    }
+
+    private void cancelAutoHide() {
+        if (fabContainer != null) fabContainer.removeCallbacks(autoHideRunnable);
+    }
+
+    // ---------------------------------------------------------------------
+    // Active list scroll probe (framework View API only, no androidx dependency)
+    // ---------------------------------------------------------------------
+
+    private void installScrollProbe() {
+        ViewTreeObserver observer = frame.getViewTreeObserver();
+        if (observer == null || !observer.isAlive() || probeObserver == observer) return;
+        removeScrollProbe();
+        observer.addOnPreDrawListener(scrollProbe);
+        probeObserver = observer;
+    }
+
+    private void removeScrollProbe() {
+        if (probeObserver != null && probeObserver.isAlive()) {
+            probeObserver.removeOnPreDrawListener(scrollProbe);
+        }
+        probeObserver = null;
+        trackedList = null;
+        lastScrollOffset = -1;
+        trackedAtTop = false;
+    }
+
+    private void probeScroll() {
+        if (fabContainer == null || fabContainer.getVisibility() != View.VISIBLE) return;
+        if (!frame.isShown() || frame.getWindowVisibility() != View.VISIBLE) return;
+        View host = scrollHost;
+        View list = trackedList;
+        if (list == null || !list.isAttachedToWindow() || !list.isShown()) {
+            if (host == null) return;
+            probeFrame++;
+            if (probeFrame % 4 != 0) return;
+            View found = ZenScrolls.findScrollable(host);
+            if (found != trackedList) {
+                trackedList = found;
+                lastScrollOffset = -1;
+                trackedAtTop = false;
+            }
+            list = found;
+        }
+        if (list == null) return;
+        int offset = ZenScrolls.offsetOf(list);
+        if (offset < 0) return;
+        if (lastScrollOffset >= 0 && offset != lastScrollOffset) {
+            onScrollDelta(offset - lastScrollOffset);
+        }
+        lastScrollOffset = offset;
+        boolean atTop;
+        try {
+            atTop = !list.canScrollVertically(-1);
+        } catch (RuntimeException failure) {
+            atTop = false;
+        }
+        if (!atTop) {
+            trackedAtTop = false;
+            return;
+        }
+        if (trackedAtTop) return;
+        trackedAtTop = true;
+        // Swiping down until the very top end of the list brings the wheel back.
+        if (!expanded && revealProgress < 0.999f) {
+            revealAll();
+            if (!messagesScreen) armAutoHide();
+        }
+    }
+
+    /** Lets a press through only while the wheel is actually visible. */
+    private interface PressGate {
+        boolean open();
+    }
+
     private static void attachBouncyPress(View target, Runnable onClick) {
+        attachBouncyPress(target, onClick, null);
+    }
+
+    private static void attachBouncyPress(View target, Runnable onClick, PressGate gate) {
         target.setClickable(true);
         target.setOnTouchListener((v, ev) -> {
+            if (gate != null && !gate.open()) return false;
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN -> {
                     v.animate().cancel();
@@ -710,93 +932,6 @@ final class ZenFloatingMenu {
 
     private static int dp(Context ctx, float dp) {
         return Math.round(dpf(ctx, dp));
-    }
-
-    /** Crisp 22dp Lucide-style gear vector icon for the main FAB with contrast halo. */
-    private static final class GearIconDrawable extends Drawable {
-        private final int sizePx;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-
-        GearIconDrawable(Context ctx) {
-            this.sizePx = dp(ctx, 22);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            haloPaint.setStyle(Paint.Style.STROKE);
-            haloPaint.setStrokeCap(Paint.Cap.ROUND);
-            haloPaint.setStrokeJoin(Paint.Join.ROUND);
-            haloPaint.setColor(0x55000000);
-        }
-
-        void setColor(int color) {
-            if (paint.getColor() != color) {
-                paint.setColor(color);
-                invalidateSelf();
-            }
-        }
-
-        void setHaloColor(int color) {
-            if (haloPaint.getColor() != color) {
-                haloPaint.setColor(color);
-                invalidateSelf();
-            }
-        }
-
-        @Override public int getIntrinsicWidth() { return sizePx; }
-        @Override public int getIntrinsicHeight() { return sizePx; }
-
-        @Override
-        public void draw(Canvas canvas) {
-            Rect b = getBounds();
-            float w = b.width() > 0 ? b.width() : sizePx;
-            float h = b.height() > 0 ? b.height() : sizePx;
-            float s = Math.min(w, h) / 24f;
-            float ox = b.left + (w - 24f * s) * 0.5f;
-            float oy = b.top + (h - 24f * s) * 0.5f;
-            paint.setStrokeWidth(1.55f * s);
-            haloPaint.setStrokeWidth(2.7f * s);
-            canvas.save();
-            canvas.translate(ox, oy);
-            float cx = 12f * s;
-            float cy = 12f * s;
-            path.reset();
-            int teeth = 8;
-            float innerR = 6.6f * s;
-            float outerR = 9.4f * s;
-            for (int i = 0; i < teeth; i++) {
-                double a0 = Math.toRadians(i * 45.0 - 11.0);
-                double a1 = Math.toRadians(i * 45.0 + 11.0);
-                double a2 = Math.toRadians(i * 45.0 + 22.5);
-                double a3 = Math.toRadians(i * 45.0 + 34.0);
-                float x0 = cx + (float) (Math.cos(a0) * outerR);
-                float y0 = cy + (float) (Math.sin(a0) * outerR);
-                float x1 = cx + (float) (Math.cos(a1) * outerR);
-                float y1 = cy + (float) (Math.sin(a1) * outerR);
-                float x2 = cx + (float) (Math.cos(a2) * innerR);
-                float y2 = cy + (float) (Math.sin(a2) * innerR);
-                float x3 = cx + (float) (Math.cos(a3) * innerR);
-                float y3 = cy + (float) (Math.sin(a3) * innerR);
-                if (i == 0) path.moveTo(x0, y0);
-                else path.lineTo(x0, y0);
-                path.lineTo(x1, y1);
-                path.lineTo(x2, y2);
-                path.lineTo(x3, y3);
-            }
-            path.close();
-            // Pass 1: subtle contrast halo so gear stays legible over any Liquid Glass backdrop
-            canvas.drawCircle(cx, cy, 3.2f * s, haloPaint);
-            canvas.drawPath(path, haloPaint);
-            // Pass 2: crisp main gear stroke
-            canvas.drawCircle(cx, cy, 3.2f * s, paint);
-            canvas.drawPath(path, paint);
-            canvas.restore();
-        }
-
-        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
-        @Override public void setColorFilter(ColorFilter cf) { paint.setColorFilter(cf); }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     /** Spinning red gear with radiating sparks shown once per day when a Zen update is available. */
@@ -876,104 +1011,4 @@ final class ZenFloatingMenu {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** Crisp 18dp high-contrast vector icon set designed for both Liquid Glass & normal modes. */
-    private static final class MenuIconDrawable extends Drawable {
-        static final int KIND_ZALO_SETTINGS = 0;
-        static final int KIND_ZEN_SETTINGS = 1;
-        static final int KIND_GLASS = 2;
-        static final int KIND_RECORDINGS = 3;
-
-        private final int kind;
-        private final int sizePx;
-        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-
-        MenuIconDrawable(Context ctx, int kind) {
-            this.kind = kind;
-            this.sizePx = dp(ctx, 19);
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeCap(Paint.Cap.ROUND);
-            stroke.setStrokeJoin(Paint.Join.ROUND);
-            fill.setStyle(Paint.Style.FILL);
-        }
-
-        void setColor(int color) {
-            if (stroke.getColor() != color) {
-                stroke.setColor(color);
-                fill.setColor(color);
-                invalidateSelf();
-            }
-        }
-
-        @Override public int getIntrinsicWidth() { return sizePx; }
-        @Override public int getIntrinsicHeight() { return sizePx; }
-
-        @Override
-        public void draw(Canvas canvas) {
-            Rect b = getBounds();
-            float w = b.width() > 0 ? b.width() : sizePx;
-            float h = b.height() > 0 ? b.height() : sizePx;
-            float s = Math.min(w, h) / 24f;
-            float ox = b.left + (w - 24f * s) * 0.5f;
-            float oy = b.top + (h - 24f * s) * 0.5f;
-            stroke.setStrokeWidth(2.0f * s);
-            canvas.save();
-            canvas.translate(ox, oy);
-            switch (kind) {
-                case KIND_ZALO_SETTINGS -> {
-                    // Clean hexagonal nut / Zalo system settings icon with crisp inner ring
-                    path.reset();
-                    float cx = 12f * s, cy = 12f * s, r = 8.6f * s;
-                    for (int i = 0; i < 6; i++) {
-                        double a = Math.toRadians(i * 60.0 - 30.0);
-                        float px = cx + (float) (Math.cos(a) * r);
-                        float py = cy + (float) (Math.sin(a) * r);
-                        if (i == 0) path.moveTo(px, py);
-                        else path.lineTo(px, py);
-                    }
-                    path.close();
-                    canvas.drawPath(path, stroke);
-                    canvas.drawCircle(cx, cy, 3.1f * s, stroke);
-                    canvas.drawCircle(cx, cy, 1.1f * s, fill);
-                }
-                case KIND_ZEN_SETTINGS -> {
-                    // Balanced 3-row slider knobs with solid filled thumbs for unmistakable contrast
-                    canvas.drawLine(4f * s, 6.5f * s, 20f * s, 6.5f * s, stroke);
-                    canvas.drawCircle(9f * s, 6.5f * s, 2.4f * s, fill);
-                    canvas.drawLine(4f * s, 12f * s, 20f * s, 12f * s, stroke);
-                    canvas.drawCircle(15f * s, 12f * s, 2.4f * s, fill);
-                    canvas.drawLine(4f * s, 17.5f * s, 20f * s, 17.5f * s, stroke);
-                    canvas.drawCircle(10f * s, 17.5f * s, 2.4f * s, fill);
-                }
-                case KIND_GLASS -> {
-                    // Liquid crystal droplet with inner specular glint
-                    path.reset();
-                    path.moveTo(12f * s, 3.2f * s);
-                    path.cubicTo(12f * s, 3.2f * s, 18.5f * s, 10.2f * s, 18.5f * s, 14.4f * s);
-                    path.arcTo(5.5f * s, 7.9f * s, 18.5f * s, 20.9f * s, 0f, 180f, false);
-                    path.cubicTo(5.5f * s, 10.2f * s, 12f * s, 3.2f * s, 12f * s, 3.2f * s);
-                    path.close();
-                    canvas.drawPath(path, stroke);
-                    path.reset();
-                    path.addArc(8.2f * s, 11.2f * s, 15.8f * s, 18.4f * s, 115f, 55f);
-                    canvas.drawPath(path, stroke);
-                }
-                case KIND_RECORDINGS -> {
-                    // Crisp multi-bar waveform with rounded caps
-                    canvas.drawLine(4.2f * s, 10f * s, 4.2f * s, 14f * s, stroke);
-                    canvas.drawLine(8.1f * s, 6.2f * s, 8.1f * s, 17.8f * s, stroke);
-                    canvas.drawLine(12f * s, 3.5f * s, 12f * s, 20.5f * s, stroke);
-                    canvas.drawLine(15.9f * s, 7f * s, 15.9f * s, 17f * s, stroke);
-                    canvas.drawLine(19.8f * s, 9.5f * s, 19.8f * s, 14.5f * s, stroke);
-                }
-                default -> { }
-            }
-            canvas.restore();
-        }
-
-        @Override public void setAlpha(int alpha) { stroke.setAlpha(alpha); fill.setAlpha(alpha); }
-        @Override public void setColorFilter(ColorFilter cf) { stroke.setColorFilter(cf); fill.setColorFilter(cf); }
-        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    }
 }

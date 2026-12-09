@@ -132,6 +132,9 @@ public final class ZenLog {
                     @Override public void onActivityDestroyed(Activity activity) { }
                 });
             }
+            if (mainProcess && context instanceof Application application) {
+                app.template.extension.zalo.navigation.ZenGlobalGear.register(application);
+            }
             if (!off && mainProcess) ExitReasons.recordAsync(context);
             hit(Patch.BUG_LOG);
         } catch (Throwable failure) {

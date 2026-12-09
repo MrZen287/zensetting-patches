@@ -363,8 +363,15 @@ public final class ChatLiquidGlass {
                     ? -ZenLiquidGlass.dp(context, FoldMessages.isFoldWidth(root) ? 8 : 12)
                     : 0f;
                 if (Math.abs(appliedComposerLift - desiredLift) > 0.5f) {
-                    if (Math.abs(composerView.getTranslationY() - appliedComposerLift) <= 1.5f) {
+                    float current = composerView.getTranslationY();
+                    float delta = desiredLift - appliedComposerLift;
+                    if (Math.abs(current - appliedComposerLift) <= 1.5f) {
                         composerView.setTranslationY(desiredLift);
+                    } else {
+                        // Zalo is animating the composer itself for the IME. Move only our own
+                        // contribution, otherwise the floating offset stays stuck after the
+                        // keyboard is dismissed and the bar never drops back down.
+                        composerView.setTranslationY(current + delta);
                     }
                     appliedComposerLift = desiredLift;
                 }
@@ -1070,6 +1077,18 @@ public final class ChatLiquidGlass {
             }
         }
 
+        /** Lines that actually hold characters; empty reserved lines are ignored. */
+        private static int usedTextLines(android.widget.EditText edit) {
+            if (edit == null) return 1;
+            android.text.Layout layout = edit.getLayout();
+            if (layout == null) return Math.max(1, edit.getLineCount());
+            int used = 0;
+            for (int i = 0; i < layout.getLineCount(); i++) {
+                if (layout.getLineEnd(i) > layout.getLineStart(i)) used++;
+            }
+            return Math.max(1, used);
+        }
+
         private void syncSplitComposer(View composer, int insetH, int pillH) {
             if (!(composerGlass.getParent() instanceof ViewGroup host)) return;
             if (!composer.isShown() || composer.getWidth() <= 0 || composer.getHeight() <= 0) {
@@ -1186,8 +1205,11 @@ public final class ChatLiquidGlass {
                 edit.setMaxHeight(lh * 9 + edit.getPaddingTop() + edit.getPaddingBottom() + ZenLiquidGlass.dp(context, 4));
             }
             int editH = edit != null && edit.getHeight() > 0 ? edit.getHeight() : inputRow.getHeight();
-            int lineCount = edit != null ? Math.max(1, edit.getLineCount()) : 1;
-            boolean singleLine = lineCount <= 1 && editH <= ZenLiquidGlass.dp(context, 60);
+            // Count only lines that actually hold characters: Zalo's composer EditText reserves a
+            // second (empty) line, and the old getLineCount() check then forced the pill to two
+            // lines with the text pushed to the top even for a one-line message.
+            int lineCount = usedTextLines(edit);
+            boolean singleLine = lineCount <= 1;
             int maxGlassH = Math.max(pillH, ZenLiquidGlass.dp(context, 220));
             if (edit != null && edit.getLineHeight() > 0) {
                 maxGlassH = Math.max(pillH, edit.getLineHeight() * 9 + ZenLiquidGlass.dp(context, 18));

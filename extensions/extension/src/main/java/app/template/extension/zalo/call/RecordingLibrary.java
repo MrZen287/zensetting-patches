@@ -735,7 +735,7 @@ public final class RecordingLibrary {
             List<Recording> visibleRows = new ArrayList<>();
             DirectionFilter[] currentFilter = {initialFilter};
             InlinePlayback playback = new InlinePlayback(activity);
-            page.setOnDismissListener(dialog -> playback.close());
+            page.setOnDismissListener(dialog -> playback.release());
             page.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
             LinearLayout panel = new LinearLayout(activity);
             panel.setOrientation(LinearLayout.VERTICAL);
@@ -1213,6 +1213,9 @@ public final class RecordingLibrary {
                 rowLine.setOnClickListener(onBubbleClick);
                 bubble.setOnClickListener(onBubbleClick);
                 playButton.setOnClickListener(onBubbleClick);
+                if (!row.isVideo()) {
+                    playback.adopt(row, bubble, playButton, bubbleWave, fullDate, outgoing);
+                }
             }
 
             selectAll.setOnClickListener(view -> {
@@ -1817,57 +1820,63 @@ public final class RecordingLibrary {
     private static final class InlinePlayback {
         private final Activity activity;
         private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-        private MediaPlayer player;
+        private final ZenCallPlayback.Listener playbackListener = new ZenCallPlayback.Listener() {
+            @Override public void onPlaybackChanged() {
+                onBusChanged();
+            }
+        };
+        private Uri activeUri;
         private View bubble;
         private Drawable glow;
         private Button button;
         private WaveformSeekBar waveBar;
         private String date;
-        private boolean prepared;
-        private float pendingSeekRatio = -1f;
+        private boolean closing;
 
         private final Runnable tick = new Runnable() {
             @Override public void run() {
-                if (player == null || !prepared || waveBar == null) return;
-                try {
-                    if (player.isPlaying()) {
-                        int dur = Math.max(1, player.getDuration());
-                        if (!waveBar.isDragging()) {
-                            waveBar.setProgress(player.getCurrentPosition() / (float) dur);
-                        }
-                        main.postDelayed(this, 50L);
-                    }
-                } catch (IllegalStateException ignored) { }
+                if (activeUri == null) return;
+                ZenCallPlayback bus = ZenCallPlayback.get();
+                if (!bus.isCurrent(activeUri)) {
+                    close();
+                    return;
+                }
+                if (waveBar != null && !waveBar.isDragging()) {
+                    waveBar.setProgress(bus.progress(activeUri));
+                }
+                if (bus.isPlaying(activeUri)) main.postDelayed(this, 50L);
             }
         };
 
-        InlinePlayback(Activity activity) { this.activity = activity; }
+        InlinePlayback(Activity activity) {
+            this.activity = activity;
+            ZenCallPlayback.get().addListener(playbackListener);
+        }
 
         void toggle(Recording recording, View target, Button control, WaveformSeekBar wave, String label, boolean outgoing) {
-            if (bubble == target) {
-                if (!prepared) return;
-                try {
-                    if (player.isPlaying()) player.pause();
-                    else player.start();
-                    updatePlaying(player.isPlaying());
-                } catch (RuntimeException failure) { failed(); }
+            if (recording == null || recording.uri == null) return;
+            if (bubble == target && activeUri != null) {
+                ZenCallPlayback bus = ZenCallPlayback.get();
+                bus.toggle(activity, activeUri);
+                updatePlaying(bus.isPlaying(activeUri));
+                main.removeCallbacks(tick);
+                if (bus.isCurrent(activeUri)) main.post(tick);
                 return;
             }
             startPlayback(recording, target, control, wave, label, outgoing, -1f);
         }
 
         void seekOrPlay(Recording recording, View target, Button control, WaveformSeekBar wave, String label, boolean outgoing, float ratio) {
-            if (bubble == target && prepared && player != null) {
-                try {
-                    int dur = Math.max(1, player.getDuration());
-                    player.seekTo(Math.round(ratio * dur));
+            if (bubble == target && activeUri != null) {
+                ZenCallPlayback bus = ZenCallPlayback.get();
+                if (bus.isCurrent(activeUri)) {
+                    bus.seek(activeUri, ratio);
                     if (wave != null) wave.setProgress(ratio);
-                    if (!player.isPlaying()) {
-                        player.start();
-                        updatePlaying(true);
-                    }
-                } catch (RuntimeException failure) { failed(); }
-                return;
+                    updatePlaying(bus.isPlaying(activeUri));
+                    main.removeCallbacks(tick);
+                    main.post(tick);
+                    return;
+                }
             }
             startPlayback(recording, target, control, wave, label, outgoing, ratio);
         }
@@ -1875,44 +1884,56 @@ public final class RecordingLibrary {
         private void startPlayback(Recording recording, View target, Button control, WaveformSeekBar wave,
                 String label, boolean outgoing, float seekRatio) {
             close();
+            if (recording == null || recording.uri == null) return;
             bubble = target;
             button = control;
             waveBar = wave;
             date = label;
-            pendingSeekRatio = seekRatio;
+            activeUri = recording.uri;
             glow = playbackGlow(activity, outgoing);
-            try {
-                player = new MediaPlayer();
-                if ("file".equals(recording.uri.getScheme())) player.setDataSource(recording.uri.getPath());
-                else player.setDataSource(activity, recording.uri);
-                player.setOnPreparedListener(ready -> {
-                    if (ready != player) return;
-                    prepared = true;
-                    try {
-                        if (pendingSeekRatio >= 0f) {
-                            int dur = Math.max(1, ready.getDuration());
-                            ready.seekTo(Math.round(pendingSeekRatio * dur));
-                            if (waveBar != null) waveBar.setProgress(pendingSeekRatio);
-                            pendingSeekRatio = -1f;
-                        }
-                        ready.start();
-                        updatePlaying(true);
-                    } catch (RuntimeException failure) { failed(); }
-                });
-                player.setOnCompletionListener(done -> { if (done == player) close(); });
-                player.setOnErrorListener((failedPlayer, what, extra) -> {
-                    if (failedPlayer == player) failed();
-                    return true;
-                });
-                player.prepareAsync();
-            } catch (IOException | RuntimeException failure) { failed(); }
+            ZenCallPlayback.get().play(activity, activeUri, seekRatio);
+            updatePlaying(true);
+            main.removeCallbacks(tick);
+            main.post(tick);
+        }
+
+        /** Adopts a recording that is already playing elsewhere, e.g. on the original call bubble. */
+        void adopt(Recording recording, View target, Button control, WaveformSeekBar wave,
+                String label, boolean outgoing) {
+            if (recording == null || recording.uri == null || bubble != null) return;
+            ZenCallPlayback bus = ZenCallPlayback.get();
+            if (!bus.isCurrent(recording.uri)) return;
+            bubble = target;
+            button = control;
+            waveBar = wave;
+            date = label;
+            activeUri = recording.uri;
+            glow = playbackGlow(activity, outgoing);
+            if (wave != null && !wave.isDragging()) wave.setProgress(bus.progress(activeUri));
+            updatePlaying(bus.isPlaying(activeUri));
+            main.removeCallbacks(tick);
+            main.post(tick);
+        }
+
+        /** Keeps this row in step when the same recording starts or stops somewhere else. */
+        private void onBusChanged() {
+            if (closing || activeUri == null || bubble == null) return;
+            ZenCallPlayback bus = ZenCallPlayback.get();
+            if (!bus.isCurrent(activeUri)) {
+                close();
+                return;
+            }
+            updatePlaying(bus.isPlaying(activeUri));
         }
 
         private void updatePlaying(boolean playing) {
+            if (bubble == null) return;
             bubble.setForeground(playing ? glow : null);
-            button.setActivated(playing);
-            button.invalidate();
-            button.setContentDescription((playing ? "Tạm dừng bản ghi " : "Nghe bản ghi ") + date);
+            if (button != null) {
+                button.setActivated(playing);
+                button.invalidate();
+                button.setContentDescription((playing ? "Tạm dừng bản ghi " : "Nghe bản ghi ") + date);
+            }
             main.removeCallbacks(tick);
             if (playing) main.post(tick);
         }
@@ -1922,23 +1943,38 @@ public final class RecordingLibrary {
             Toast.makeText(activity, "Không phát được bản ghi", Toast.LENGTH_SHORT).show();
         }
 
+        /** Called when the library page goes away: drop the bus listener as well. */
+        void release() {
+            close();
+            ZenCallPlayback.get().removeListener(playbackListener);
+        }
+
         void close() {
-            main.removeCallbacks(tick);
-            if (player != null) {
-                player.release();
-                player = null;
-            }
-            prepared = false;
-            pendingSeekRatio = -1f;
-            if (waveBar != null) {
-                waveBar.setProgress(0f);
-                waveBar = null;
-            }
-            if (bubble != null) {
-                updatePlaying(false);
-                bubble = null;
-                glow = null;
-                button = null;
+            if (closing) return;
+            closing = true;
+            try {
+                main.removeCallbacks(tick);
+                if (activeUri != null) {
+                    ZenCallPlayback bus = ZenCallPlayback.get();
+                    if (bus.isCurrent(activeUri)) bus.stop();
+                    activeUri = null;
+                }
+                if (waveBar != null) {
+                    waveBar.setProgress(0f);
+                    waveBar = null;
+                }
+                if (bubble != null) {
+                    bubble.setForeground(null);
+                    if (button != null) {
+                        button.setActivated(false);
+                        button.invalidate();
+                    }
+                    bubble = null;
+                    glow = null;
+                    button = null;
+                }
+            } finally {
+                closing = false;
             }
         }
     }

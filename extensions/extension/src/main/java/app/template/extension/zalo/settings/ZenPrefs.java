@@ -198,6 +198,8 @@ public final class ZenPrefs {
             case EXPAND_MULTI_SELECT_LIMIT:
                 return true;
             case FOLD_MESSAGES:
+                return !ofStockAppearance(context)
+                    && (context == null || of(context).getBoolean(FOLD_MESSAGES, true));
             case THANOS_EFFECT:
             case CUSTOM_AVATAR:
             case MESSAGES_AVATAR:

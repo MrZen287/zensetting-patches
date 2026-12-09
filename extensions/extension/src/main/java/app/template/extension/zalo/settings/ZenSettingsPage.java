@@ -153,6 +153,7 @@ public final class ZenSettingsPage {
             Object personal = source.get(listener);
             Context context = (Context) personal.getClass().getMethod("getContext").invoke(personal);
             if (context == null) return true;
+            context = pageContext(context);
             if (ZEN_SETTINGS_ROW.equals(marker)) {
                 showPersonalZenSettings(context, null);
             } else if (!FoldMessages.openSettingsInList(null, null)) {
@@ -171,18 +172,44 @@ public final class ZenSettingsPage {
 
     public static void openZaloSettings(Context context) {
         if (context == null) return;
+        Context page = pageContext(context);
         try {
-            if (!FoldMessages.openSettingsInList(null, snapshot -> showPersonalZenSettings(context, null))) {
-                openNativeZaloSettings(context.getClassLoader());
+            // The Fold column route only shows something when the split with that column is really
+            // on screen; otherwise the native navigation succeeds silently and nothing appears.
+            if (FoldMessages.hasVisibleSplitPane()
+                    && FoldMessages.openSettingsInList(null, snapshot -> showPersonalZenSettings(page, null))) {
+                return;
             }
+            if (openNativeZaloSettings(page.getClassLoader())) return;
+            toast(page, ZaloEnv.isVietnamese(Patch.CORE, page)
+                ? "Không mở được Cài đặt Zalo" : "Cannot open Zalo Settings");
         } catch (ReflectiveOperationException | RuntimeException failure) {
             android.util.Log.w("ZenSettingsPage", "Could not open Zalo settings", failure);
+            toast(page, ZaloEnv.isVietnamese(Patch.CORE, page)
+                ? "Không mở được Cài đặt Zalo" : "Cannot open Zalo Settings");
         }
     }
 
+    /**
+     * Dialogs must be created with the Activity. A view nested in the Fold frame can hand back a
+     * themed {@link android.content.ContextWrapper}, which makes {@code Dialog.show()} throw
+     * {@code BadTokenException} — the button then looks completely dead.
+     */
+    private static Context pageContext(Context context) {
+        android.app.Activity host = ZaloEnv.activityOf(context);
+        return host != null ? host : context;
+    }
+
+    private static void toast(Context context, String message) {
+        try {
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show();
+        } catch (RuntimeException ignored) { }
+    }
+
     public static void showFromDock(View source, Runnable onDismiss) {
+        if (source == null) return;
         animateSettingsGear(source);
-        showPersonalZenSettings(source.getContext(), source, onDismiss);
+        showPersonalZenSettings(pageContext(source.getContext()), source, onDismiss);
     }
 
     private static void animateSettingsGear(View target) {
@@ -570,6 +597,16 @@ public final class ZenSettingsPage {
         // 2. Chế độ cho Fold (Beta - màu xanh)
         if (hasThanos) {
             ZaloUi.addGroup(list, context, vietnamese ? "Chế độ cho Fold" : "Fold mode", darkMode);
+            String foldMasterLabel = vietnamese ? "Bật chế độ Fold" : "Enable Fold mode";
+            View foldMasterRow = ZaloUi.toggleRow(list, context, foldMasterLabel, "grid_view",
+                prefs.getBoolean(ZenPrefs.FOLD_MESSAGES, true), darkMode, (button, checked) -> {
+                    prefs.edit().putBoolean(ZenPrefs.FOLD_MESSAGES, checked).apply();
+                    FoldMessages.syncPhoneLandscapeOrientation(context);
+                    appearanceChanged[0] = true;
+                });
+            addRowNote(ZaloUi.rowTitle(foldMasterRow), foldMasterLabel, vietnamese
+                ? "Công tắc tổng của chế độ 2 cột. Tắt để quay lại giao diện 1 cột như Zalo gốc; áp dụng khi đóng Cài đặt Zen."
+                : "Master switch for the two-column layout. Turn it off to return to the original single-column Zalo; applies when Zen Settings closes.");
             String phoneFoldLabel = vietnamese ? "Bật chế độ Fold cho điện thoại thanh" : "Enable Fold mode for slab phones";
             View phoneFoldRow = ZaloUi.toggleRow(list, context, phoneFoldLabel, "grid_view",
                 prefs.getBoolean(ZenPrefs.FOLD_LANDSCAPE_PHONE, false), darkMode, (button, checked) -> {

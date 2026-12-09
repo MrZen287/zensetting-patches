@@ -93,14 +93,28 @@ public final class CallBubblePlayer {
         private List<RecordingLibrary.Recording> recordings = Collections.emptyList();
         private long lastLoadMs;
 
-        private MediaPlayer player;
+        private final ZenCallPlayback.Listener playbackListener = new ZenCallPlayback.Listener() {
+            @Override public void onPlaybackChanged() {
+                syncButtons();
+            }
+        };
         private Uri activeUri;
         private boolean playing;
         private int activeDurationMs;
 
         private final Runnable progressTick = new Runnable() {
             @Override public void run() {
-                if (!playing || player == null) return;
+                if (activeUri == null) return;
+                ZenCallPlayback bus = ZenCallPlayback.get();
+                if (!bus.isCurrent(activeUri)) {
+                    playing = false;
+                    activeDurationMs = 0;
+                    activeUri = null;
+                    refreshAllButtons();
+                    return;
+                }
+                playing = bus.isPlaying(activeUri);
+                activeDurationMs = bus.durationMs();
                 for (PlayHitboxView btn : pool) {
                     if (btn.getVisibility() == View.VISIBLE && btn.boundUri != null && btn.boundUri.equals(activeUri)) {
                         btn.invalidate();
@@ -141,6 +155,7 @@ public final class CallBubblePlayer {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
             refreshRecordings(true);
+            ZenCallPlayback.get().addListener(playbackListener);
             if (root.isAttachedToWindow()) {
                 root.getViewTreeObserver().addOnPreDrawListener(this);
             }
@@ -151,6 +166,7 @@ public final class CallBubblePlayer {
                 }
 
                 @Override public void onViewDetachedFromWindow(View v) {
+                    ZenCallPlayback.get().removeListener(playbackListener);
                     stopPlayback();
                     ViewTreeObserver vto = v.getViewTreeObserver();
                     if (vto.isAlive()) vto.removeOnPreDrawListener(Controller.this);
@@ -297,69 +313,43 @@ public final class CallBubblePlayer {
         void togglePlayback(RecordingLibrary.Recording rec, View anchor) {
             if (rec == null || rec.uri == null) return;
             anchor.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            ZenCallPlayback bus = ZenCallPlayback.get();
 
-            if (activeUri != null && activeUri.equals(rec.uri) && player != null) {
-                try {
-                    if (player.isPlaying()) {
-                        player.pause();
-                        playing = false;
-                        main.removeCallbacks(progressTick);
-                    } else {
-                        player.start();
-                        playing = true;
-                        main.post(progressTick);
-                    }
-                    refreshAllButtons();
-                    return;
-                } catch (IllegalStateException ignored) {
-                    stopPlayback();
-                }
+            if (bus.isCurrent(rec.uri)) {
+                bus.toggle(context, rec.uri);
+                playing = bus.isPlaying(rec.uri);
+                activeDurationMs = bus.durationMs();
+                refreshAllButtons();
+                main.removeCallbacks(progressTick);
+                if (bus.isCurrent(rec.uri)) main.post(progressTick);
+                return;
             }
 
-            stopPlayback();
-            try {
-                MediaPlayer mp = new MediaPlayer();
-                mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build());
-                mp.setDataSource(context, rec.uri);
-                mp.setOnPreparedListener(ready -> {
-                    activeDurationMs = Math.max(1, ready.getDuration());
-                    ready.start();
-                    playing = true;
-                    main.post(progressTick);
-                    refreshAllButtons();
-                });
-                mp.setOnCompletionListener(done -> {
-                    stopPlayback();
-                    refreshAllButtons();
-                });
-                mp.setOnErrorListener((m, w, e) -> {
-                    stopPlayback();
-                    refreshAllButtons();
-                    return true;
-                });
-                player = mp;
-                activeUri = rec.uri;
-                mp.prepareAsync();
-            } catch (Exception failure) {
-                ZenLog.w(Patch.CALL_RECORDING, TAG, "Cannot play call bubble recording", failure);
-                Toast.makeText(context, "Không phát được bản ghi", Toast.LENGTH_SHORT).show();
-                stopPlayback();
-            }
+            bus.play(context, rec.uri, -1f);
+            activeUri = rec.uri;
+            playing = true;
+            activeDurationMs = 0;
+            refreshAllButtons();
+            main.removeCallbacks(progressTick);
+            main.post(progressTick);
+        }
+
+        private void syncButtons() {
+            if (overlay == null) return;
+            ZenCallPlayback bus = ZenCallPlayback.get();
+            playing = activeUri != null && bus.isPlaying(activeUri);
+            refreshAllButtons();
         }
 
         private void stopPlayback() {
+            if (activeUri != null) {
+                ZenCallPlayback bus = ZenCallPlayback.get();
+                if (bus.isCurrent(activeUri)) bus.stop();
+            }
             playing = false;
             activeUri = null;
             activeDurationMs = 0;
             main.removeCallbacks(progressTick);
-            if (player != null) {
-                try { player.stop(); } catch (Exception ignored) { }
-                try { player.release(); } catch (Exception ignored) { }
-                player = null;
-            }
         }
 
         private void refreshAllButtons() {
@@ -369,16 +359,11 @@ public final class CallBubblePlayer {
         }
 
         float playbackProgress(Uri uri) {
-            if (uri == null || !uri.equals(activeUri) || player == null || activeDurationMs <= 0) return 0f;
-            try {
-                return Math.max(0f, Math.min(1f, player.getCurrentPosition() / (float) activeDurationMs));
-            } catch (IllegalStateException ignored) {
-                return 0f;
-            }
+            return ZenCallPlayback.get().progress(uri);
         }
 
         boolean isPlaying(Uri uri) {
-            return playing && uri != null && uri.equals(activeUri);
+            return ZenCallPlayback.get().isPlaying(uri);
         }
     }
 
