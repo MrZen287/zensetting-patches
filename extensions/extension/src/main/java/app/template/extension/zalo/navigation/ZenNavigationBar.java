@@ -780,6 +780,7 @@ public final class ZenNavigationBar {
                     glassParams.rightMargin = side;
                     glassParams.bottomMargin = dp(frame, 12);
                     frame.addView(dockGlass, tabIndex, glassParams);
+                    DockGlassStretch.install(dockGlass, tab);
                     if (tab instanceof ViewGroup tabGroup) {
                         int base = darkMode ? DARK_BOTTOM_NAV : LIGHT_BOTTOM_NAV;
                         dockIndicator = GlassTabIndicator.attach(dockGlass, tabGroup, pager, base, darkMode);

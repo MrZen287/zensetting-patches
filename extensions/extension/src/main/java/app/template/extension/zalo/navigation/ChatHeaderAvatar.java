@@ -106,7 +106,7 @@ public final class ChatHeaderAvatar {
         folder.setElevation(header.getElevation() + density);
         folder.setTranslationZ(24f * density);
         parent.addView(avatar, new FrameLayout.LayoutParams(size, size));
-        AvatarRollEffect.maybeSchedule(avatar);
+        AvatarCatDrop.maybeSchedule(avatar, header.getRootView());
         lastAvatar = new java.lang.ref.WeakReference<>(avatar);
         parent.addView(folder, new FrameLayout.LayoutParams(Math.round(140 * density), -2));
         int[] origin = new int[2], position = new int[2], hostPosition = new int[2];
