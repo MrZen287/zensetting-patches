@@ -1,16 +1,16 @@
 {
-    "updated_at":  "2026-12-10T22:00:00",
+    "updated_at":  "2026-12-10T22:36:00",
     "big_update":  {
                        "version":  "2.4.2.0",
-                       "notes":  "- Hiệu ứng Liquid Glass hoàn toàn mới\n- Mèo Ami hoàn toàn mới - béo, rực lửa bốc cháy\n- Bộ công cụ chỉnh sửa ảnh hoàn toàn mới\n- Chế độ ghi âm mới\n- Bảng ghi âm mới\n- Fix các bug đang có\n- Thêm các bug mới chưa biết"
+                       "notes":  "- Hiá»‡u á»©ng Liquid Glass hoÃ n toÃ n má»›i\n- MÃ¨o Ami hoÃ n toÃ n má»›i - bÃ©o, rá»±c lá»­a bá»‘c chÃ¡y\n- Bá»™ cÃ´ng cá»¥ chá»‰nh sá»­a áº£nh hoÃ n toÃ n má»›i\n- Cháº¿ Ä‘á»™ ghi Ã¢m má»›i\n- Báº£ng ghi Ã¢m má»›i\n- Fix cÃ¡c bug Ä‘ang cÃ³\n- ThÃªm cÃ¡c bug má»›i chÆ°a biáº¿t"
                    },
     "hotfix":  {
-                   "version":  "2.3.1.2",
-                   "min_base_version":  "2.3.1.0",
-                   "max_base_version":  "2.3.1.1",
-                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.3.1.2/zen-hotfix-2.3.1.2.dex",
-                   "sha256":  "478b290f6d9031dd1ffa6a4948975878b6349c940245bb41f2cb41b88000bb66",
-                   "size":  23528,
-                   "notes":  "Vá nóng: hàng Ảnh/Video trong Thông tin nhóm mở được thư viện ảnh. Không cần cài lại APK."
+                   "version":  "2.4.2.1",
+                   "min_base_version":  "2.4.2.0",
+                   "max_base_version":  "2.4.2.0",
+                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.2.0/zen-hotfix-2.4.2.1.dex",
+                   "sha256":  "a930049e930730c9b17f84722cf421b5430d311e6ef48899fa558ab53cc2393d",
+                   "size":  125960,
+                   "notes":  "Vá nóng 2.4.2.1: tích hợp trình chỉnh sửa ảnh Zen thẳng vào nút chỉnh sửa gốc của Zalo và vô hiệu hoá nút nổi riêng. Không cần cài lại APK."
                }
 }
