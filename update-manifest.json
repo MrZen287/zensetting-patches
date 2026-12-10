@@ -1,16 +1,16 @@
 {
-    "updated_at":  "2026-12-10T22:36:00",
+    "updated_at":  "2026-12-10T23:01:00",
     "big_update":  {
                        "version":  "2.4.2.0",
-                       "notes":  "- Hiá»‡u á»©ng Liquid Glass hoÃ n toÃ n má»›i\n- MÃ¨o Ami hoÃ n toÃ n má»›i - bÃ©o, rá»±c lá»­a bá»‘c chÃ¡y\n- Bá»™ cÃ´ng cá»¥ chá»‰nh sá»­a áº£nh hoÃ n toÃ n má»›i\n- Cháº¿ Ä‘á»™ ghi Ã¢m má»›i\n- Báº£ng ghi Ã¢m má»›i\n- Fix cÃ¡c bug Ä‘ang cÃ³\n- ThÃªm cÃ¡c bug má»›i chÆ°a biáº¿t"
+                       "notes":  "- HiÃ¡Â»â€¡u Ã¡Â»Â©ng Liquid Glass hoÃƒÂ n toÃƒÂ n mÃ¡Â»â€ºi\n- MÃƒÂ¨o Ami hoÃƒÂ n toÃƒÂ n mÃ¡Â»â€ºi - bÃƒÂ©o, rÃ¡Â»Â±c lÃ¡Â»Â­a bÃ¡Â»â€˜c chÃƒÂ¡y\n- BÃ¡Â»â„¢ cÃƒÂ´ng cÃ¡Â»Â¥ chÃ¡Â»â€°nh sÃ¡Â»Â­a Ã¡ÂºÂ£nh hoÃƒÂ n toÃƒÂ n mÃ¡Â»â€ºi\n- ChÃ¡ÂºÂ¿ Ã„â€˜Ã¡Â»â„¢ ghi ÃƒÂ¢m mÃ¡Â»â€ºi\n- BÃ¡ÂºÂ£ng ghi ÃƒÂ¢m mÃ¡Â»â€ºi\n- Fix cÃƒÂ¡c bug Ã„â€˜ang cÃƒÂ³\n- ThÃƒÂªm cÃƒÂ¡c bug mÃ¡Â»â€ºi chÃ†Â°a biÃ¡ÂºÂ¿t"
                    },
     "hotfix":  {
-                   "version":  "2.4.2.1",
+                   "version":  "2.4.2.2",
                    "min_base_version":  "2.4.2.0",
                    "max_base_version":  "2.4.2.0",
-                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.2.0/zen-hotfix-2.4.2.1.dex",
-                   "sha256":  "a930049e930730c9b17f84722cf421b5430d311e6ef48899fa558ab53cc2393d",
-                   "size":  125960,
-                   "notes":  "Vá nóng 2.4.2.1: tích hợp trình chỉnh sửa ảnh Zen thẳng vào nút chỉnh sửa gốc của Zalo và vô hiệu hoá nút nổi riêng. Không cần cài lại APK."
+                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.2.0/zen-hotfix-2.4.2.2.dex",
+                   "sha256":  "6179547dbe5e600fcbaf2e05893a9c1ce7d8bb31eab5777eade77b801ab15195",
+                   "size":  253196,
+                   "notes":  "Vá nóng 2.4.2.2:\n- Tích hợp chỉnh sửa ảnh Zen thẳng vào nút chỉnh sửa gốc của Zalo (tắt nút nổi riêng)\n- Sửa dứt điểm lỗi chữ \u0027Tin nhắn\u0027 xuống 2 dòng ở giao diện Kính lỏng\n- Hỗ trợ kiểm tra \u0026 cập nhật Hotfix thủ công khi bấm bánh răng 3 lần hoặc nút Kiểm tra ngay."
                }
 }
