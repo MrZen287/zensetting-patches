@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T15:14:59Z",
+  "updated_at": "2026-12-11T15:21:23Z",
   "big_update": {
     "version": "2.4.4.6",
     "tag": "v2.4.4.6",
@@ -9,5 +9,14 @@
     "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/Zen-Zalo-26.12.01-2.4.4.6-clone-arm64.apk",
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/patches-2.4.4.6.mpp",
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.6"
+  },
+  "hotfix": {
+    "version": "2.4.4.7",
+    "min_base_version": "2.4.4.6",
+    "max_base_version": "2.4.4.6",
+    "sha256": "89e18cd2f11902c1ed4aa1f2a42f07b7f255a09b9177a7840ffac178278baab8",
+    "size": 3400,
+    "notes": "Sau khi cập nhật, nút tìm kiếm mặc định nằm ở thanh dưới. Để chuyển về vị trí cũ, vào Cài đặt Zen → Giao diện → tắt “Đưa nút tìm kiếm xuống dưới”, rồi khởi động lại Zalo khi được nhắc.",
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/zen-hotfix-2.4.4.7.dex"
   }
 }
