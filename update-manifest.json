@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T07:28:06Z",
+  "updated_at": "2026-12-11T14:51:22Z",
   "big_update": {
-    "version": "2.4.4.0",
-    "tag": "v2.4.4.0",
+    "version": "2.4.4.4",
+    "tag": "v2.4.4.4",
     "notes": "Chế độ Liquid Glass hoàn toàn mới - Full Glass\nBổ sung mở khóa sinh trắc học cho tin nhắn đã ẩn & khóa từng cuộc hội thoại (ZenLock)\nBổ sung chế độ Hotfix Update\nFix hết các lỗi đã được phản ánh & bổ sung thêm các lỗi chưa được phát hiện",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/Zen-Zalo-26.12.01-2.4.4.0-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/Zen-Zalo-26.12.01-2.4.4.0-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/patches-2.4.4.0.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.0"
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/Zen-Zalo-26.12.01-2.4.4.4-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/Zen-Zalo-26.12.01-2.4.4.4-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/patches-2.4.4.4.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.4"
   },
   "hotfix": {
     "version": "2.4.4.1",
