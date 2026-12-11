@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T17:28:34Z",
+  "updated_at": "2026-12-11T17:43:08Z",
   "big_update": {
-    "version": "2.4.4.14",
-    "tag": "v2.4.4.14",
-    "notes": "- Thanh tab. Nút Tất cả đứng yên trên thanh tab và có thể được chọn khi vuốt ngang trong danh sách Tin nhắn.\n- Màn ngoài. Dock bán trong suốt cho phép thấy nội dung phía sau, giống màn trong.\n\nThông báo\n- Bỏ thông báo nổi khi Zalo xử lý sự kiện giải tán nhóm. Bản này ghi nhận thao tác xóa từ trong nhóm đã giải tán để tránh xử lý lại cùng sự kiện. Chưa xác nhận hết trường hợp hàng hội thoại quay lại sau khi xóa.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.14/Zen-Zalo-26.12.01-2.4.4.14-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.14/Zen-Zalo-26.12.01-2.4.4.14-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.14/patches-2.4.4.14.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.14"
+    "version": "2.4.4.15",
+    "tag": "v2.4.4.15",
+    "notes": "- Cột phải tính lại bố cục theo chiều rộng trong khi kéo tay nắm trên Fold.\n- Bỏ chuyển động dịch ngang ở cuối thao tác thu gọn cột trái.\n- Chế độ Fold trên máy thanh dùng chế độ xoay cảm biến mặc định của Android. Trên thiết bị hỗ trợ ba hướng, app xoay dọc và ngang hai bên.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.15/Zen-Zalo-26.12.01-2.4.4.15-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.15/Zen-Zalo-26.12.01-2.4.4.15-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.15/patches-2.4.4.15.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.15"
   },
   "hotfix": null
 }
