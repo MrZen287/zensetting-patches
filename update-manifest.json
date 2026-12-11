@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T15:40:15Z",
+  "updated_at": "2026-12-11T15:46:48Z",
   "big_update": {
     "version": "2.4.4.8",
     "tag": "v2.4.4.8",
@@ -11,12 +11,12 @@
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.8"
   },
   "hotfix": {
-    "version": "2.4.4.9",
+    "version": "2.4.4.10",
     "min_base_version": "2.4.4.8",
     "max_base_version": "2.4.4.8",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/zen-hotfix-2.4.4.9.dex",
-    "sha256": "5b54b84798165d23175706b3c84ea6faca54c4602bccb64487830468f9ba37ca",
-    "size": 1536,
-    "notes": "Hotfix thử nghiệm đưa nút tìm kiếm xuống thanh dưới. Để về vị trí cũ, vào Cài đặt Zen → Giao diện → tắt “Đưa nút tìm kiếm xuống dưới”, rồi khởi động lại Zalo khi được nhắc."
+    "sha256": "b1b62c6b63dbabb0cc6aa457e0f56055bfc71083906a70cb4f4be89c24a81bc4",
+    "size": 38688,
+    "notes": "Xếp bốn nút cài và tải APK thành hai hàng. Có nút tải APK Clone riêng vào Download/ZenZalo.",
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/zen-hotfix-2.4.4.10.dex"
   }
 }
