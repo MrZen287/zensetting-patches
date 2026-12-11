@@ -1,22 +1,22 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T15:21:23Z",
+  "updated_at": "2026-12-11T15:40:15Z",
   "big_update": {
-    "version": "2.4.4.6",
-    "tag": "v2.4.4.6",
-    "notes": "Tab Khác chỉ chứa hội thoại đã chuyển vào và không cộng số chưa đọc vào Tất cả.\nThêm nút Tải APK vào Download để cài thủ công.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/Zen-Zalo-26.12.01-2.4.4.6-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/Zen-Zalo-26.12.01-2.4.4.6-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/patches-2.4.4.6.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.6"
+    "version": "2.4.4.8",
+    "tag": "v2.4.4.8",
+    "notes": "Tab Khác chỉ chứa hội thoại đã chuyển vào và không cộng số chưa đọc vào Tất cả.\nThêm nút Tải APK vào Download để cài thủ công.\nThanh tab bỏ Ưu tiên, bỏ qua Khác khi vuốt và cho phép chuyển hội thoại vào Khác từ menu phân loại.\nNút tìm kiếm mặc định ở trên. Có thể chuyển xuống dưới trong Cài đặt Zen → Giao diện.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/Zen-Zalo-26.12.01-2.4.4.8-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/Zen-Zalo-26.12.01-2.4.4.8-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/patches-2.4.4.8.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.8"
   },
   "hotfix": {
-    "version": "2.4.4.7",
-    "min_base_version": "2.4.4.6",
-    "max_base_version": "2.4.4.6",
-    "sha256": "89e18cd2f11902c1ed4aa1f2a42f07b7f255a09b9177a7840ffac178278baab8",
-    "size": 3400,
-    "notes": "Sau khi cập nhật, nút tìm kiếm mặc định nằm ở thanh dưới. Để chuyển về vị trí cũ, vào Cài đặt Zen → Giao diện → tắt “Đưa nút tìm kiếm xuống dưới”, rồi khởi động lại Zalo khi được nhắc.",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/zen-hotfix-2.4.4.7.dex"
+    "version": "2.4.4.9",
+    "min_base_version": "2.4.4.8",
+    "max_base_version": "2.4.4.8",
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/zen-hotfix-2.4.4.9.dex",
+    "sha256": "5b54b84798165d23175706b3c84ea6faca54c4602bccb64487830468f9ba37ca",
+    "size": 1536,
+    "notes": "Hotfix thử nghiệm đưa nút tìm kiếm xuống thanh dưới. Để về vị trí cũ, vào Cài đặt Zen → Giao diện → tắt “Đưa nút tìm kiếm xuống dưới”, rồi khởi động lại Zalo khi được nhắc."
   }
 }
