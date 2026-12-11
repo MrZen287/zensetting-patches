@@ -1,22 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T15:46:48Z",
+  "updated_at": "2026-12-11T16:24:40Z",
   "big_update": {
-    "version": "2.4.4.8",
-    "tag": "v2.4.4.8",
-    "notes": "Tab Khác chỉ chứa hội thoại đã chuyển vào và không cộng số chưa đọc vào Tất cả.\nThêm nút Tải APK vào Download để cài thủ công.\nThanh tab bỏ Ưu tiên, bỏ qua Khác khi vuốt và cho phép chuyển hội thoại vào Khác từ menu phân loại.\nNút tìm kiếm mặc định ở trên. Có thể chuyển xuống dưới trong Cài đặt Zen → Giao diện.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/Zen-Zalo-26.12.01-2.4.4.8-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/Zen-Zalo-26.12.01-2.4.4.8-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/patches-2.4.4.8.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.8"
+    "version": "2.4.4.11",
+    "tag": "v2.4.4.11",
+    "notes": "Tab Khác chỉ chứa hội thoại đã chuyển vào và không cộng số chưa đọc vào Tất cả.\nThêm nút Tải APK vào Download để cài thủ công.\nThanh tab bỏ Ưu tiên, bỏ qua Khác khi vuốt và cho phép chuyển hội thoại vào Khác từ menu phân loại.\nNút tìm kiếm mặc định ở trên. Có thể chuyển xuống dưới trong Cài đặt Zen → Giao diện.\n\nThông báo\nSửa thao tác Đóng sau thông báo giải tán nhóm trên máy gập.\n\nChỉnh ảnh và cập nhật\nSửa nút Sửa ảnh đang xem. Kiểm tra hotfix trước khi yêu cầu khởi động lại.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.11/Zen-Zalo-26.12.01-2.4.4.11-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.11/Zen-Zalo-26.12.01-2.4.4.11-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.11/patches-2.4.4.11.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.11"
   },
-  "hotfix": {
-    "version": "2.4.4.10",
-    "min_base_version": "2.4.4.8",
-    "max_base_version": "2.4.4.8",
-    "sha256": "b1b62c6b63dbabb0cc6aa457e0f56055bfc71083906a70cb4f4be89c24a81bc4",
-    "size": 38688,
-    "notes": "Xếp bốn nút cài và tải APK thành hai hàng. Có nút tải APK Clone riêng vào Download/ZenZalo.",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.8/zen-hotfix-2.4.4.10.dex"
-  }
+  "hotfix": null
 }
