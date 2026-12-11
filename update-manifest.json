@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T05:55:06Z",
+  "updated_at": "2026-12-11T05:59:03Z",
   "big_update": {
     "version": "2.4.3.0",
     "tag": "v2.4.3.0",
@@ -11,12 +11,12 @@
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.3.0"
   },
   "hotfix": {
-    "version": "2.4.3.1",
+    "version": "2.4.3.2",
     "min_base_version": "2.4.3.0",
     "max_base_version": "2.4.3.0",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/zen-hotfix-2.4.3.1.dex",
-    "sha256": "0a9574ace4db7fc9642e99a09cba5eb2083bdcbc9588236e16eb0e580d488b62",
-    "size": 172272,
-    "notes": "Thiết kế lại popup chuyển sang Liquid Glass kiểu iOS 26 Glass Card: gộp gọn cảnh báo Beta + chọn hình nền trực quan + gợi ý nền tối vào 1 hộp thoại duy nhất."
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/zen-hotfix-2.4.3.2.dex",
+    "sha256": "24035dd453bb06af7cc8b7a00ca833a2f7e1e13fbc57cf15ea072384b73e4fa5",
+    "size": 191092,
+    "notes": "Thiết kế lại popup chuyển sang Liquid Glass kiểu iOS 26 Glass Card và đồng bộ kiểm tra bảo vệ gói Zen cho ZenLock."
   }
 }
