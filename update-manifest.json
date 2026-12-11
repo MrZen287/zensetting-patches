@@ -1,16 +1,14 @@
 {
-    "updated_at":  "2026-12-10T23:04:00",
-    "big_update":  {
-                       "version":  "2.4.2.2",
-                       "notes":  "- Hiệu ứng Liquid Glass hoàn toàn mới\n- Mèo Ami hoàn toàn mới - béo, rực lửa bốc cháy\n- Bộ công cụ chỉnh sửa ảnh hoàn toàn mới (tích hợp thẳng vào nút chỉnh sửa gốc của Zalo)\n- Chế độ ghi âm mới\n- Bảng ghi âm mới\n- Hỗ trợ kiểm tra \u0026 cập nhật Hotfix OTA thủ công\n- Sửa dứt điểm lỗi chữ \u0027Tin nhắn\u0027 xuống 2 dòng ở giao diện Kính lỏng\n- Fix các bug đang có\n- Thêm các bug mới chưa biết"
-                   },
-    "hotfix":  {
-                   "version":  "2.4.2.2",
-                   "min_base_version":  "2.4.2.0",
-                   "max_base_version":  "2.4.2.0",
-                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.2.0/zen-hotfix-2.4.2.2.dex",
-                   "sha256":  "6179547dbe5e600fcbaf2e05893a9c1ce7d8bb31eab5777eade77b801ab15195",
-                   "size":  253196,
-                   "notes":  "VÃ¡ nÃ³ng 2.4.2.2:\n- TÃ­ch há»£p chá»‰nh sá»­a áº£nh Zen tháº³ng vÃ o nÃºt chá»‰nh sá»­a gá»‘c cá»§a Zalo (táº¯t nÃºt ná»•i riÃªng)\n- Sá»­a dá»©t Ä‘iá»ƒm lá»—i chá»¯ \u0027Tin nháº¯n\u0027 xuá»‘ng 2 dÃ²ng á»Ÿ giao diá»‡n KÃ­nh lá»ng\n- Há»— trá»£ kiá»ƒm tra \u0026 cáº­p nháº­t Hotfix thá»§ cÃ´ng khi báº¥m bÃ¡nh rÄƒng 3 láº§n hoáº·c nÃºt Kiá»ƒm tra ngay."
-               }
+  "schema_version": 1,
+  "updated_at": "2026-12-11T05:04:23Z",
+  "big_update": {
+    "version": "2.4.3.0",
+    "tag": "v2.4.3.0",
+    "notes": "Chế độ Liquid Glass hoàn toàn mới - Full Glass\nBổ sung mở khóa sinh trắc học cho tin nhắn đã ẩn & khóa từng cuộc hội thoại (ZenLock)\nBổ sung chế độ Hotfix Update\nFix hết các lỗi đã được phản ánh & bổ sung thêm các lỗi chưa được phát hiện",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/Zen-Zalo-26.12.01-2.4.3.0-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/Zen-Zalo-26.12.01-2.4.3.0-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/patches-2.4.3.0.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.3.0"
+  },
+  "hotfix": null
 }
