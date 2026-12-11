@@ -1,22 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T06:30:00Z",
+  "updated_at": "2026-12-11T06:51:49Z",
   "big_update": {
-    "version": "2.4.3.0",
-    "tag": "v2.4.3.0",
-    "notes": "Chế độ Liquid Glass hoàn toàn mới - Full Glass\nBổ sung mở khóa sinh trắc học cho tin nhắn đã ẩn & khóa từng cuộc hội thoại (ZenLock)\nBổ sung chế độ Hotfix Update\nFix hết các lỗi đã được phản ánh & bổ sung thêm các lỗi chưa được phát hiện",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/Zen-Zalo-26.12.01-2.4.3.0-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/Zen-Zalo-26.12.01-2.4.3.0-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/patches-2.4.3.0.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.3.0"
+    "version": "2.4.4.0",
+    "tag": "v2.4.4.0",
+    "notes": "Sửa dứt điểm lỗi bản Clone cập nhật Hotfix bị mất hết mod, quay về giao diện mặc định và văng Zalo khi bấm tab Cá nhân (fix ART ClassLoader + App Image guard)\nGiữ nguyên trạng thái Liquid Glass khi cập nhật Hotfix (không tự tắt về mặc định)\nTích hợp sẵn toàn bộ bản vá nóng 2.4.3.1–2.4.3.5: Liquid Glass thanh Kết bạn (Người lạ), sửa tràn chữ BST Cloud của tôi, sửa vỡ 2 dòng chữ Tin nhắn, popup Liquid Glass iOS 26 và hiển thị đúng phiên bản Hotfix",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/Zen-Zalo-26.12.01-2.4.4.0-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/Zen-Zalo-26.12.01-2.4.4.0-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/patches-2.4.4.0.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.0"
   },
-  "hotfix": {
-    "version": "2.4.3.5",
-    "min_base_version": "2.4.3.0",
-    "max_base_version": "2.4.3.0",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/zen-hotfix-2.4.3.5.dex",
-    "sha256": "17da18b13a09f9283c0eeccc08a19ae0b2e8d3cdd23b683605cbf0328e4f0f89",
-    "size": 247032,
-    "notes": "Đồng bộ thanh Kết bạn (Người lạ) sang Liquid Glass; sửa chữ BST ở thanh tab Cloud của tôi không còn tràn mép viên thuốc; hiển thị đúng số phiên bản Hotfix trong Cài đặt Zen và sửa lỗi chữ \"Tin nhắn\" bị gãy 2 dòng."
-  }
+  "hotfix": null
 }
