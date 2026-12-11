@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T06:51:49Z",
+  "updated_at": "2026-12-11T07:28:06Z",
   "big_update": {
     "version": "2.4.4.0",
     "tag": "v2.4.4.0",
@@ -10,5 +10,13 @@
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/patches-2.4.4.0.mpp",
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.0"
   },
-  "hotfix": null
+  "hotfix": {
+    "version": "2.4.4.1",
+    "min_base_version": "2.4.4.0",
+    "max_base_version": "2.4.4.0",
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/zen-hotfix-2.4.4.1.dex",
+    "sha256": "e6a7bd4ba481ebd266e4332830af5872695a4a4968c75de1ecf73c27f0cbeaea",
+    "size": 138048,
+    "notes": "Đổi nền các mục trong Chuyển sang tab phân loại sang màu đặc."
+  }
 }
