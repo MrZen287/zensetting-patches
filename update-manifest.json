@@ -1,22 +1,13 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T15:10:14Z",
+  "updated_at": "2026-12-11T15:14:59Z",
   "big_update": {
-    "version": "2.4.4.4",
-    "tag": "v2.4.4.4",
-    "notes": "Chế độ Liquid Glass hoàn toàn mới - Full Glass\nBổ sung mở khóa sinh trắc học cho tin nhắn đã ẩn & khóa từng cuộc hội thoại (ZenLock)\nBổ sung chế độ Hotfix Update\nFix hết các lỗi đã được phản ánh & bổ sung thêm các lỗi chưa được phát hiện",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/Zen-Zalo-26.12.01-2.4.4.4-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/Zen-Zalo-26.12.01-2.4.4.4-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/patches-2.4.4.4.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.4"
-  },
-  "hotfix": {
-    "version": "2.4.4.5",
-    "min_base_version": "2.4.4.4",
-    "max_base_version": "2.4.4.4",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/zen-hotfix-2.4.4.5.dex",
-    "sha256": "16145ceef87b1f441341fc964e0fb0bce4fcd78ea0c9d1fb33719af5aa08c003",
-    "size": 194764,
-    "notes": "Tab Khác chỉ chứa hội thoại được chuyển vào. Thêm nút Tải APK vào Download trong màn cập nhật."
+    "version": "2.4.4.6",
+    "tag": "v2.4.4.6",
+    "notes": "Tab Khác chỉ chứa hội thoại đã chuyển vào và không cộng số chưa đọc vào Tất cả.\nThêm nút Tải APK vào Download để cài thủ công.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/Zen-Zalo-26.12.01-2.4.4.6-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/Zen-Zalo-26.12.01-2.4.4.6-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.6/patches-2.4.4.6.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.6"
   }
 }
