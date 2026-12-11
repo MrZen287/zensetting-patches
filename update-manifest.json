@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T16:45:05Z",
+  "updated_at": "2026-12-11T17:28:34Z",
   "big_update": {
-    "version": "2.4.4.12",
-    "tag": "v2.4.4.12",
-    "notes": "- Hội thoại. Hội thoại trong tab Khác được lọc khỏi Tất cả, kể cả khi dùng bộ lọc Zalo. Sửa điều kiện hiển thị Zen Lock khi mở menu hội thoại lần đầu. Giữ vị trí avatar và tên khi quay về từ màn hình tìm kiếm.\n- Thanos. Thêm hiệu ứng khi xóa một ảnh trong cụm và giảm độ rung.\n- Chỉnh ảnh. Bỏ mẫu đồng hồ trùng và hai bộ chỉnh Ánh sáng, Đen trắng. Khi mở mục chọn tem, logo và chữ dọc xuất hiện ngay trên ảnh xem trước.\n- Cập nhật. Tách hai hàng bản chính và Clone. Sau khi lưu APK, mở thư mục Download/ZenZalo nếu trình quản lý tệp hỗ trợ, hoặc mở màn hình Tải xuống.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.12/Zen-Zalo-26.12.01-2.4.4.12-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.12/Zen-Zalo-26.12.01-2.4.4.12-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.12/patches-2.4.4.12.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.12"
+    "version": "2.4.4.14",
+    "tag": "v2.4.4.14",
+    "notes": "- Thanh tab. Nút Tất cả đứng yên trên thanh tab và có thể được chọn khi vuốt ngang trong danh sách Tin nhắn.\n- Màn ngoài. Dock bán trong suốt cho phép thấy nội dung phía sau, giống màn trong.\n\nThông báo\n- Bỏ thông báo nổi khi Zalo xử lý sự kiện giải tán nhóm. Bản này ghi nhận thao tác xóa từ trong nhóm đã giải tán để tránh xử lý lại cùng sự kiện. Chưa xác nhận hết trường hợp hàng hội thoại quay lại sau khi xóa.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.14/Zen-Zalo-26.12.01-2.4.4.14-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.14/Zen-Zalo-26.12.01-2.4.4.14-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.14/patches-2.4.4.14.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.14"
   },
   "hotfix": null
 }
