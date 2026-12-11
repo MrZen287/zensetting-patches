@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T14:51:22Z",
+  "updated_at": "2026-12-11T15:10:14Z",
   "big_update": {
     "version": "2.4.4.4",
     "tag": "v2.4.4.4",
@@ -11,12 +11,12 @@
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.4"
   },
   "hotfix": {
-    "version": "2.4.4.1",
-    "min_base_version": "2.4.4.0",
-    "max_base_version": "2.4.4.0",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.0/zen-hotfix-2.4.4.1.dex",
-    "sha256": "e6a7bd4ba481ebd266e4332830af5872695a4a4968c75de1ecf73c27f0cbeaea",
-    "size": 138048,
-    "notes": "Đổi nền các mục trong Chuyển sang tab phân loại sang màu đặc."
+    "version": "2.4.4.5",
+    "min_base_version": "2.4.4.4",
+    "max_base_version": "2.4.4.4",
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.4/zen-hotfix-2.4.4.5.dex",
+    "sha256": "16145ceef87b1f441341fc964e0fb0bce4fcd78ea0c9d1fb33719af5aa08c003",
+    "size": 194764,
+    "notes": "Tab Khác chỉ chứa hội thoại được chuyển vào. Thêm nút Tải APK vào Download trong màn cập nhật."
   }
 }
