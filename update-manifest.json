@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T06:25:00Z",
+  "updated_at": "2026-12-11T06:30:00Z",
   "big_update": {
     "version": "2.4.3.0",
     "tag": "v2.4.3.0",
@@ -11,12 +11,12 @@
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.3.0"
   },
   "hotfix": {
-    "version": "2.4.3.4",
+    "version": "2.4.3.5",
     "min_base_version": "2.4.3.0",
     "max_base_version": "2.4.3.0",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/zen-hotfix-2.4.3.4.dex",
-    "sha256": "c4633ce4a87f22fbeb63b582f37a57a8f9b670e6110a21ce0e93e826ff916514",
-    "size": 243328,
-    "notes": "Hiển thị đúng số phiên bản Hotfix trong Cài đặt Zen; sửa lỗi chữ \"Tin nhắn\" trong thanh soạn Liquid Glass bị gãy 2 dòng; thiết kế lại popup bật Liquid Glass kiểu iOS 26 Glass Card và đồng bộ bảo vệ gói Zen cho ZenLock."
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.3.0/zen-hotfix-2.4.3.5.dex",
+    "sha256": "17da18b13a09f9283c0eeccc08a19ae0b2e8d3cdd23b683605cbf0328e4f0f89",
+    "size": 247032,
+    "notes": "Đồng bộ thanh Kết bạn (Người lạ) sang Liquid Glass; sửa chữ BST ở thanh tab Cloud của tôi không còn tràn mép viên thuốc; hiển thị đúng số phiên bản Hotfix trong Cài đặt Zen và sửa lỗi chữ \"Tin nhắn\" bị gãy 2 dòng."
   }
 }
