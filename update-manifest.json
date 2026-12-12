@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T00:40:46Z",
+  "updated_at": "2026-12-12T00:57:10Z",
   "big_update": {
     "version": "2.4.4.16",
     "tag": "v2.4.4.16",
@@ -10,5 +10,13 @@
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/patches-2.4.4.16-signed.mpp",
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.16"
   },
-  "hotfix": null
+  "hotfix": {
+    "max_base_version": "2.4.4.16",
+    "version": "2.4.4.17",
+    "min_base_version": "2.4.4.16",
+    "size": 1536,
+    "sha256": "36e1d2e6518c6aee74d0e099ed58d517a7830c1cf2c940ccf6b5a7a1077b29aa",
+    "notes": "Đưa nút Tìm kiếm xuống dock sau khi khởi động lại. Muốn chuyển về trên, vào Cài đặt Zen → Giao diện và tắt Đưa nút tìm kiếm xuống dưới.",
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/zen-hotfix-2.4.4.17.dex"
+  }
 }
