@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T01:10:43Z",
+  "updated_at": "2026-12-12T01:19:10Z",
   "big_update": {
-    "version": "2.4.4.19",
-    "tag": "v2.4.4.19",
+    "version": "2.4.4.20",
+    "tag": "v2.4.4.20",
     "notes": "",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.19/Zen-Zalo-26.12.01-2.4.4.19-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.19/Zen-Zalo-26.12.01-2.4.4.19-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.19/patches-2.4.4.19.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.19"
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.20/Zen-Zalo-26.12.01-2.4.4.20-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.20/Zen-Zalo-26.12.01-2.4.4.20-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.20/patches-2.4.4.20.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.20"
   },
   "hotfix": null
 }
