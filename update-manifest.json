@@ -1,14 +1,14 @@
 {
-    "schema_version":  1,
-    "updated_at":  "2026-12-12T12:45:16Z",
-    "big_update":  {
-                       "version":  "2.5.0.1",
-                       "tag":  "v2.5.0.1",
-                       "notes":  "- **Ghi âm và ghi chú**: màn Danh sách ghi âm giờ gộp cả ghi chú tin nhắn quan trọng. Mỗi hội thoại có hai tab **Ghi âm** và **Ghi chú**; tab Ghi âm lọc nhanh Tất cả / Cuộc gọi / Tin nhắn thoại.\n- **Phân loại**: nút Phân loại xem ghi chú của mọi hội thoại, lọc theo 5 màu nhãn, bật **Chỉ media** để xem ảnh, video, tệp và tin nhắn thoại đã đánh dấu. Có Sao chép và Bỏ đánh dấu trên từng ghi chú.\n- Ô tìm kiếm tìm theo tên hội thoại, người gửi và nội dung ghi chú.\n- Sửa lỗi thoát chat nhúng trên màn Fold bị nhảy sang màn hình chính.\n- Gỡ tùy chọn **Nền đen màn hình gọi**.",
-                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.1/Zen-Zalo-26.12.01-2.5.0.1-arm64.apk",
-                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.1/Zen-Zalo-26.12.01-2.5.0.1-clone-arm64.apk",
-                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.1/patches-2.5.0.1.mpp",
-                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.1"
-                   },
-    "hotfix":  null
+  "schema_version": 1,
+  "updated_at": "2026-12-12T17:02:35Z",
+  "big_update": {
+    "version": "2.5.0.2",
+    "tag": "v2.5.0.2",
+    "notes": "- Zendock trên màn hình gập chuyển sang dạng dọc, với bộ biểu tượng mới và menu Mèo Ami.\n- Gradient xanh trải từ thanh trạng thái xuống thanh tab và các thanh lọc. Vuốt danh sách lên để ẩn thanh tab, vuốt xuống để hiện lại.\n- Sửa lỗi che hội thoại ở đáy danh sách và lỗi lưới sticker bị cắt trong khung chat.\n- Cập nhật Ghi âm và Ghi chú với xác thực sinh trắc học, 8 màu đánh dấu, lọc theo màu và xuất nhiều mục.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.2/Zen-Zalo-26.12.01-2.5.0.2-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.2/Zen-Zalo-26.12.01-2.5.0.2-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.2/patches-2.5.0.2.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.2"
+  },
+  "hotfix": null
 }
