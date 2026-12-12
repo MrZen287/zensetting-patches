@@ -7,7 +7,7 @@
     "notes": "- Tab Khác luôn nằm cuối thanh tab.\n- Thông báo nhóm giải tán. Sửa lỗi bỏ qua thao tác Xóa trò chuyện khi ghi nhận nhóm đã xóa. Chưa xác nhận lại trên thiết bị.",
     "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/Zen-Zalo-26.12.01-2.4.4.16-arm64.apk",
     "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/Zen-Zalo-26.12.01-2.4.4.16-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/patches-2.4.4.16.mpp",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/patches-2.4.4.16-signed.mpp",
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.16"
   },
   "hotfix": null
