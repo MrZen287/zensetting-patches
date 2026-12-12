@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T01:19:10Z",
+  "updated_at": "2026-12-12T08:24:01Z",
   "big_update": {
-    "version": "2.4.4.20",
-    "tag": "v2.4.4.20",
-    "notes": "",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.20/Zen-Zalo-26.12.01-2.4.4.20-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.20/Zen-Zalo-26.12.01-2.4.4.20-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.20/patches-2.4.4.20.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.20"
+    "version": "2.5.0.0",
+    "tag": "v2.5.0.0",
+    "notes": "# Zen 2.5.0.0 Chính thức\n\nMỗi công tắc có hướng dẫn sử dụng ngay bên dưới. Tìm mục Alpha Test chữ đỏ đậm và bánh răng đỏ trong Cài đặt Zen. Các tính năng thử nghiệm mặc định tắt. Khi tắt công tắc chung, các mục con vẫn hiển thị mờ và giữ lựa chọn.\n\n1. **Tin nhắn quan trọng** — Nhấn giữ tin để đánh dấu. Vào Xem tin đã đánh dấu để tìm và lọc theo loại. Danh sách lưu cục bộ theo tài khoản. Nội dung đã lưu có thể còn sau khi tin gốc biến mất.\n2. **Thông tin ảnh** — Chạm ⓘ cạnh bút sửa ảnh để xem độ phân giải, dung lượng và EXIF nếu có tệp gốc. Khi có GPS, có thể mở bản đồ hoặc lưu bản JPEG từ ảnh hiển thị, bỏ toàn bộ EXIF.\n3. **Thời gian tự xóa** — Có cảnh báo riêng. Trong menu chuyển tab, chọn Tự xóa và đặt từ 1 phút đến 30 ngày. Chỉ áp dụng cho hội thoại đã bật tự xóa. Máy chủ có thể áp dụng thời hạn khác.\n4. **Tải tin nhắn thoại** — Nhấn ↓ cạnh tin thoại để lưu tệp đã có trên máy vào Download/Zen. Giữ tốc độ phát của Zalo.\n5. **Nhãn màu** — Trong menu chuyển tab, chọn nhiều nhãn cho cùng một hội thoại. Nhãn độc lập với tab chính.\n6. **Ngoại lệ OA** — Nhận diện theo tên các nhóm ngân hàng, điện, nước, viễn thông và dịch vụ công. Có thể có trường hợp nhận diện sai.\n7. **Video** — Yêu cầu bộ nén dùng 1080p, 60 fps, 8 Mbps. Chất lượng nhận phụ thuộc video gốc, thiết bị và máy chủ.\n8. **Cuộc gọi video** — Hai công tắc riêng cho điều chỉnh đường loa trên Android 12 trở lên và làm mịn hình camera trên đường xử lý tương thích.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.0/Zen-Zalo-26.12.01-2.5.0.0-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.0/Zen-Zalo-26.12.01-2.5.0.0-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.0/patches-2.5.0.0.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.0"
   },
   "hotfix": null
 }
