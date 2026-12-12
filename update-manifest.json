@@ -1,22 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T00:57:10Z",
+  "updated_at": "2026-12-12T01:02:44Z",
   "big_update": {
-    "version": "2.4.4.16",
-    "tag": "v2.4.4.16",
-    "notes": "- Tab Khác luôn nằm cuối thanh tab.\n- Thông báo nhóm giải tán. Sửa lỗi bỏ qua thao tác Xóa trò chuyện khi ghi nhận nhóm đã xóa. Chưa xác nhận lại trên thiết bị.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/Zen-Zalo-26.12.01-2.4.4.16-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/Zen-Zalo-26.12.01-2.4.4.16-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/patches-2.4.4.16-signed.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.16"
+    "version": "2.4.4.18",
+    "tag": "v2.4.4.18",
+    "notes": "- Tìm kiếm. Nút Tìm kiếm mặc định nằm dưới dock. Muốn đưa lên trên, vào Cài đặt Zen → Giao diện và tắt Đưa nút tìm kiếm xuống dưới. Lựa chọn đã lưu tiếp tục được áp dụng.\n- Khóa xoay. Chế độ Fold trên máy thanh tuân theo cài đặt khóa xoay của Android.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.18/Zen-Zalo-26.12.01-2.4.4.18-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.18/Zen-Zalo-26.12.01-2.4.4.18-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.18/patches-2.4.4.18.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.18"
   },
-  "hotfix": {
-    "max_base_version": "2.4.4.16",
-    "version": "2.4.4.17",
-    "min_base_version": "2.4.4.16",
-    "size": 1536,
-    "sha256": "36e1d2e6518c6aee74d0e099ed58d517a7830c1cf2c940ccf6b5a7a1077b29aa",
-    "notes": "Đưa nút Tìm kiếm xuống dock sau khi khởi động lại. Muốn chuyển về trên, vào Cài đặt Zen → Giao diện và tắt Đưa nút tìm kiếm xuống dưới.",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/zen-hotfix-2.4.4.17.dex"
-  }
+  "hotfix": null
 }
