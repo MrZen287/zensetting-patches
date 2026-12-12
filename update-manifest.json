@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T17:43:08Z",
+  "updated_at": "2026-12-12T00:40:46Z",
   "big_update": {
-    "version": "2.4.4.15",
-    "tag": "v2.4.4.15",
-    "notes": "- Cột phải tính lại bố cục theo chiều rộng trong khi kéo tay nắm trên Fold.\n- Bỏ chuyển động dịch ngang ở cuối thao tác thu gọn cột trái.\n- Chế độ Fold trên máy thanh dùng chế độ xoay cảm biến mặc định của Android. Trên thiết bị hỗ trợ ba hướng, app xoay dọc và ngang hai bên.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.15/Zen-Zalo-26.12.01-2.4.4.15-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.15/Zen-Zalo-26.12.01-2.4.4.15-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.15/patches-2.4.4.15.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.15"
+    "version": "2.4.4.16",
+    "tag": "v2.4.4.16",
+    "notes": "- Tab Khác luôn nằm cuối thanh tab.\n- Thông báo nhóm giải tán. Sửa lỗi bỏ qua thao tác Xóa trò chuyện khi ghi nhận nhóm đã xóa. Chưa xác nhận lại trên thiết bị.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/Zen-Zalo-26.12.01-2.4.4.16-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/Zen-Zalo-26.12.01-2.4.4.16-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.4.4.16/patches-2.4.4.16.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.4.4.16"
   },
   "hotfix": null
 }
