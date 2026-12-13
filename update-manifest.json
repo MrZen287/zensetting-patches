@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-13T02:25:36Z",
+  "updated_at": "2026-12-13T08:32:28Z",
   "big_update": {
-    "version": "2.5.0.3",
-    "tag": "v2.5.0.3",
-    "notes": "- Thêm công tắc Zendock trong Cài đặt Zen → Chế độ cho Fold. Tắt để dùng lại dock ngang và nút Mèo nổi, vẫn giữ giao diện hai cột.\n- Sửa lỗi thiếu mục Thanh tab và ghi chú trong Cài đặt Zen → Giao diện khi chưa mở Cài đặt Zalo.\n- Sửa lỗi gói Clone 2.5.0.2 trùng với bản chính. Nếu đang dùng Zalo Clone, hãy tải đúng tệp clone-arm64 của bản này.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.3/Zen-Zalo-26.12.01-2.5.0.3-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.3/Zen-Zalo-26.12.01-2.5.0.3-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.3/patches-2.5.0.3.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.3"
+    "version": "2.5.0.4",
+    "tag": "v2.5.0.4",
+    "notes": "✨ Ra mắt ZenLock hoàn toàn mới\n\n- Khoá tin nhắn trong từng cuộc hội thoại.\n- Khoá quyền xem bản ghi âm.\n- Khoá ghi chú cá nhân.\n- Chọn thời gian chờ trước khi khoá lại sau 30, 60 hoặc 120 giây.\n\n✨ Chế độ ghi chú tin nhắn hoàn toàn mới\n\n- Nhấn giữ tin nhắn, chọn màu muốn đánh dấu là xong.\n- Xem lại tại phễu lọc hoặc vào menu Mèo béo → Ghi âm và Ghi chú.\n\nChế độ hiển thị cho Fold hoàn toàn mới – nhiều bug hơn 😸\n\n- Căn giữa ba dòng hội thoại theo tâm avatar trên cả màn trong và màn ngoài.\n- Thêm quầng sáng nhiều màu và hiệu ứng gợn sóng khi có tin mới.\n\nThống kê tin nhắn và cuộc gọi đến/đi\n\n- Xem biểu đồ và bảng chi tiết theo ngày. Chọn Tất cả, Tin nhắn hoặc Cuộc gọi để xem riêng từng nhóm.\n\nCác tính năng đã có sẵn và chạy ổn định\n\n| **Tin nhắn và liên hệ** | **Cuộc gọi và tiện ích** |\n|---|---|\n| Phân loại hội thoại theo tab | Ghi âm cuộc gọi thoại |\n| Gắn nhiều nhãn màu | Ghi cuộc gọi video |\n| Lọc tin chưa đọc | Lưu tin nhắn thoại |\n| Lọc tin nhắc đến bạn | Xuất bản ghi và ghi chú |\n| Ẩn danh bạ | Chỉnh sửa ảnh và thêm tem |\n| Ẩn tài khoản OA | Giao diện Liquid Glass |\n| Chọn tới 200 tin nhắn | Gửi tới 100 ảnh cùng lúc |",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.4/Zen-Zalo-26.12.01-2.5.0.4-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.4/Zen-Zalo-26.12.01-2.5.0.4-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.4/patches-2.5.0.4.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.4"
   },
   "hotfix": null
 }
