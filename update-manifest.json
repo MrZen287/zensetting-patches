@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-12T17:02:35Z",
+  "updated_at": "2026-12-13T02:25:36Z",
   "big_update": {
-    "version": "2.5.0.2",
-    "tag": "v2.5.0.2",
-    "notes": "- Zendock trên màn hình gập chuyển sang dạng dọc, với bộ biểu tượng mới và menu Mèo Ami.\n- Gradient xanh trải từ thanh trạng thái xuống thanh tab và các thanh lọc. Vuốt danh sách lên để ẩn thanh tab, vuốt xuống để hiện lại.\n- Sửa lỗi che hội thoại ở đáy danh sách và lỗi lưới sticker bị cắt trong khung chat.\n- Cập nhật Ghi âm và Ghi chú với xác thực sinh trắc học, 8 màu đánh dấu, lọc theo màu và xuất nhiều mục.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.2/Zen-Zalo-26.12.01-2.5.0.2-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.2/Zen-Zalo-26.12.01-2.5.0.2-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.2/patches-2.5.0.2.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.2"
+    "version": "2.5.0.3",
+    "tag": "v2.5.0.3",
+    "notes": "- Thêm công tắc Zendock trong Cài đặt Zen → Chế độ cho Fold. Tắt để dùng lại dock ngang và nút Mèo nổi, vẫn giữ giao diện hai cột.\n- Sửa lỗi thiếu mục Thanh tab và ghi chú trong Cài đặt Zen → Giao diện khi chưa mở Cài đặt Zalo.\n- Sửa lỗi gói Clone 2.5.0.2 trùng với bản chính. Nếu đang dùng Zalo Clone, hãy tải đúng tệp clone-arm64 của bản này.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.3/Zen-Zalo-26.12.01-2.5.0.3-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.3/Zen-Zalo-26.12.01-2.5.0.3-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.3/patches-2.5.0.3.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.3"
   },
   "hotfix": null
 }
