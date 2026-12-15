@@ -1,14 +1,14 @@
 {
-  "schema_version": 1,
-  "updated_at": "2026-12-14T14:58:39Z",
-  "big_update": {
-    "version": "2.5.0.8",
-    "tag": "v2.5.0.8",
-    "notes": "### Bản cập nhật 2.5.0.8\n\n- Bổ sung tính năng **hẹn giờ gửi tin nhắn (Beta)**. Soạn tin, nhấn giữ nút gửi, chọn thời gian rồi nhấn gửi lần nữa để đặt lịch.\n- Sửa lỗi ứng dụng bị văng khi ghi âm cuộc gọi.\n\n**Lưu ý khi hẹn giờ**\n\n- Cần cấp quyền **Báo thức và lời nhắc** cho Zalo trong Cài đặt Android để gửi đúng giờ.\n- Tính năng có thể hoạt động không ổn định trên máy nội địa. Tin nhắn có thể được gửi trễ.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.8/Zen-Zalo-26.12.01-2.5.0.8-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.8/Zen-Zalo-26.12.01-2.5.0.8-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.8/patches-2.5.0.8.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.8"
-  },
-  "hotfix": null
+    "schema_version":  1,
+    "updated_at":  "2026-12-15T01:27:55Z",
+    "big_update":  {
+                       "version":  "2.5.0.9",
+                       "tag":  "v2.5.0.9",
+                       "notes":  "### Bản cập nhật 2.5.0.9\n\n- Sửa lỗi thanh tab phân loại hội thoại che mất phần đầu mục tin nhắn đầu tiên trên một số thiết bị (tự đo khoảng chồng thực tế giữa thanh tab và danh sách để bù khoảng đệm chính xác, không ảnh hưởng máy vốn hiển thị bình thường).\n- Bao gồm toàn bộ tính năng và bản sửa lỗi từ 2.5.0.8 (hẹn giờ gửi tin nhắn Beta, sửa văng khi ghi âm cuộc gọi).",
+                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.9/Zen-Zalo-26.12.01-2.5.0.9-arm64.apk",
+                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.9/Zen-Zalo-26.12.01-2.5.0.9-clone-arm64.apk",
+                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.9/patches-2.5.0.9.mpp",
+                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.9"
+                   },
+    "hotfix":  null
 }
