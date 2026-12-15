@@ -1,9 +1,9 @@
 {
-    "created_at":  "2026-12-15T04:43:21Z",
-    "description":  "Zen Settings patches for Zalo 26.12.01 (v2.5.0.10)",
-    "download_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.10/patches-2.5.0.10.mpp",
+    "created_at":  "2026-12-15T06:56:22Z",
+    "description":  "Zen Settings patches for Zalo 26.12.01 (v2.5.0.11)",
+    "download_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/patches-2.5.0.11.mpp",
     "signature_download_url":  "",
-    "version":  "2.5.0.10",
+    "version":  "2.5.0.11",
     "patches":  [
                     {
                         "name":  "Bảng chọn cảm xúc",
