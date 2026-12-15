@@ -1,14 +1,14 @@
 {
-    "schema_version":  1,
-    "updated_at":  "2026-12-15T06:56:22Z",
-    "big_update":  {
-                       "version":  "2.5.0.11",
-                       "tag":  "v2.5.0.11",
-                       "notes":  "### Bản cập nhật 2.5.0.11\n\n- Nhóm chat: lật 3D avatar nhóm sang avatar thành viên đang gõ kèm dấu ... ở danh sách Tin nhắn \u0026 trong nhóm, đồng thời hiện rõ tên người đang gõ dưới tiêu đề nhóm.\n- Ẩn trạng thái đang nhập: chặn trực tiếp từ SendTypingUseCase (gõ chữ, ghi âm, nhập giọng nói).\n- Quyền riêng tư \u0026 chống thu hồi: bổ sung chặn báo đã xem cảm xúc (Seen Reaction) và chặn xóa tin thu hồi theo lô khi ngoại tuyến.",
-                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/Zen-Zalo-26.12.01-2.5.0.11-arm64.apk",
-                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/Zen-Zalo-26.12.01-2.5.0.11-clone-arm64.apk",
-                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/patches-2.5.0.11.mpp",
-                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.11"
-                   },
-    "hotfix":  null
+  "schema_version": 1,
+  "updated_at": "2026-12-15T14:38:27Z",
+  "big_update": {
+    "version": "2.5.0.12",
+    "tag": "v2.5.0.12",
+    "notes": "### Bản cập nhật 2.5.0.12\n\n- **Fold** — Khi thu hẹp cột trái, tên bắt đầu trượt khi chạm mép phải. Kính lúp và tên khuất dần sau avatar. Kéo rộng để hiện lại.\n- **Cập nhật** — Chọn **Bỏ qua 5 ngày** để tạm dừng kiểm tra tự động. Bạn vẫn có thể kiểm tra thủ công trong cài đặt Zen.\n- **Tiêu đề chat** — Chat cá nhân hiển thị tên, tối đa hai nhãn tab kèm màu ghi chú và trạng thái truy cập hoặc đang soạn tin trên ba dòng. Cải thiện bố cục tiêu đề nhóm.\n- **Thanh tab** — Chạm Tất cả để trở về danh sách chung. Chạm lại để mở Quick Tab. Cố định viền khi cuộn và chỉnh quầng màu theo avatar.\n- **Thống kê** — Sửa cách đọc cuộc gọi thoại và video, hạn chế đếm trùng. Tổng cuộc gọi đến bao gồm cuộc gọi nhỡ.\n- **Mèo Ami** — Bấm bánh răng ba lần để xem mèo trượt chân và bám lại trước khi rơi. Thanh thống kê giữ icon và số liệu ở trạng thái tĩnh.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/Zen-Zalo-26.12.01-2.5.0.12-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/Zen-Zalo-26.12.01-2.5.0.12-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/patches-2.5.0.12.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.12"
+  },
+  "hotfix": null
 }
