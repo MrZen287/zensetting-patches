@@ -1,14 +1,14 @@
 {
     "schema_version":  1,
-    "updated_at":  "2026-12-15T04:43:21Z",
+    "updated_at":  "2026-12-15T06:56:22Z",
     "big_update":  {
-                       "version":  "2.5.0.10",
-                       "tag":  "v2.5.0.10",
-                       "notes":  "### Bản cập nhật 2.5.0.10\n\n- Tin nhắn hẹn giờ: chuyển thanh thời gian đã gửi \u0026 chờ gửi xuống gọn dưới đáy bong bóng (màu dịu nhẹ, không che nội dung, tự chừa khoảng trống cho tin liền kề).\n- Bánh răng 2.0 \u0026 hiệu ứng đèn thần 3 nhịp: khi có tin chờ gửi đổi sang icon đồng hồ; khi vuốt xem chat (sau khi bàn phím hạ) tin chờ thu kiểu đèn thần vào thanh ngang số tin chờ → thanh ngang thu gọn vào đồng hồ → đồng hồ mới ẩn; bấm lại để mở thanh ngang và phóng ngược toàn bộ tin chờ.\n- Cải thiện theo dõi cuộn thanh nổi, hiệu ứng nhiệt bánh răng và đồng bộ thanh tab.",
-                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.10/Zen-Zalo-26.12.01-2.5.0.10-arm64.apk",
-                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.10/Zen-Zalo-26.12.01-2.5.0.10-clone-arm64.apk",
-                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.10/patches-2.5.0.10.mpp",
-                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.10"
+                       "version":  "2.5.0.11",
+                       "tag":  "v2.5.0.11",
+                       "notes":  "### Bản cập nhật 2.5.0.11\n\n- Nhóm chat: lật 3D avatar nhóm sang avatar thành viên đang gõ kèm dấu ... ở danh sách Tin nhắn \u0026 trong nhóm, đồng thời hiện rõ tên người đang gõ dưới tiêu đề nhóm.\n- Ẩn trạng thái đang nhập: chặn trực tiếp từ SendTypingUseCase (gõ chữ, ghi âm, nhập giọng nói).\n- Quyền riêng tư \u0026 chống thu hồi: bổ sung chặn báo đã xem cảm xúc (Seen Reaction) và chặn xóa tin thu hồi theo lô khi ngoại tuyến.",
+                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/Zen-Zalo-26.12.01-2.5.0.11-arm64.apk",
+                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/Zen-Zalo-26.12.01-2.5.0.11-clone-arm64.apk",
+                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.11/patches-2.5.0.11.mpp",
+                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.11"
                    },
     "hotfix":  null
 }
