@@ -1,9 +1,9 @@
 {
-  "created_at": "2026-12-15T14:38:27Z",
-  "description": "Zen Settings patches for Zalo 26.12.01 (v2.5.0.12)",
-  "download_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/patches-2.5.0.12.mpp",
+  "created_at": "2026-12-17T11:40:02Z",
+  "description": "Zen Settings patches for Zalo 26.12.01 (v2.6.0.0)",
+  "download_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.0/patches-2.6.0.0.mpp",
   "signature_download_url": "",
-  "version": "2.5.0.12",
+  "version": "2.6.0.0",
   "patches": [
     {
       "name": "Bảng chọn cảm xúc",
@@ -47,7 +47,7 @@
     },
     {
       "name": "Dọn rác & tối ưu giao diện",
-      "description": "Gộp dọn rác giao diện (chấm đỏ Khám phá, Sinh nhật, Video ngắn, gợi ý KB, Stories, ZVideo, zCloud, autoplay, đánh giá app) cùng ẩn zBusiness/zStyle, Business Box và Media Box.",
+      "description": "Gộp dọn rác giao diện (chấm đỏ Khám phá, Sinh nhật, Video ngắn, gợi ý KB, ZVideo, zCloud, autoplay, đánh giá app) cùng ẩn zBusiness/zStyle, Business Box và Media Box.",
       "default": true
     },
     {
@@ -102,7 +102,7 @@
     },
     {
       "name": "Tab hội thoại tùy chọn",
-      "description": "Tạo tối đa 8 tab hội thoại tùy chỉnh, có nhãn màu và số tin chưa đọc. Nhấn giữ để đổi tên, sắp xếp hoặc xóa tab. Chạm lại tab đang chọn để đổi màu. Phễu lọc ở cạnh Tất cả trên Blur nhẹ và Liquid Glass. Vuốt vùng tin nhắn để chuyển tab. Bật trong Zen Setting → Hội thoại.",
+      "description": "Tạo tối đa 8 tab hội thoại tùy chỉnh, có nhãn màu và số tin chưa đọc. Tab Khác không báo tin mới và chỉ mở khi chạm. Vuốt vùng tin nhắn để chuyển các tab còn lại. Bật trong Zen Setting → Hội thoại.",
       "default": true
     },
     {
@@ -223,6 +223,11 @@
     {
       "name": "Ẩn tài khoản OA",
       "description": "Tùy chỉnh hiển thị hội thoại OA trong tab Tin nhắn.",
+      "default": true
+    },
+    {
+      "name": "Zen Backup & Restore",
+      "description": "Sao lưu dữ liệu Zalo và cài đặt Zen ra một tệp mã hóa, khôi phục trên máy mới; tích hợp vào Sao lưu & khôi phục và bảng đăng xuất.",
       "default": true
     }
   ]

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-15T14:38:27Z",
+  "updated_at": "2026-12-17T11:40:02Z",
   "big_update": {
-    "version": "2.5.0.12",
-    "tag": "v2.5.0.12",
-    "notes": "### Bản cập nhật 2.5.0.12\n\n- **Fold** — Khi thu hẹp cột trái, tên bắt đầu trượt khi chạm mép phải. Kính lúp và tên khuất dần sau avatar. Kéo rộng để hiện lại.\n- **Cập nhật** — Chọn **Bỏ qua 5 ngày** để tạm dừng kiểm tra tự động. Bạn vẫn có thể kiểm tra thủ công trong cài đặt Zen.\n- **Tiêu đề chat** — Chat cá nhân hiển thị tên, tối đa hai nhãn tab kèm màu ghi chú và trạng thái truy cập hoặc đang soạn tin trên ba dòng. Cải thiện bố cục tiêu đề nhóm.\n- **Thanh tab** — Chạm Tất cả để trở về danh sách chung. Chạm lại để mở Quick Tab. Cố định viền khi cuộn và chỉnh quầng màu theo avatar.\n- **Thống kê** — Sửa cách đọc cuộc gọi thoại và video, hạn chế đếm trùng. Tổng cuộc gọi đến bao gồm cuộc gọi nhỡ.\n- **Mèo Ami** — Bấm bánh răng ba lần để xem mèo trượt chân và bám lại trước khi rơi. Thanh thống kê giữ icon và số liệu ở trạng thái tĩnh.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/Zen-Zalo-26.12.01-2.5.0.12-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/Zen-Zalo-26.12.01-2.5.0.12-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.5.0.12/patches-2.5.0.12.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.5.0.12"
+    "version": "2.6.0.0",
+    "tag": "v2.6.0.0",
+    "notes": "### Bản cập nhật 2.6.0.0\n\n- **Zen Backup & Restore** — Sao lưu trọn bộ dữ liệu Zalo và Zen sang máy mới. **Chuyển sang máy mới** qua mã QR, mã hóa AES-256.\n- **Hẹn giờ gửi ảnh và tài liệu** — Chọn ảnh rồi nhấn giữ nút gửi để hẹn giờ. Ảnh và video hiện dạng ô xem trước trong bảng hẹn giờ.\n- **Liquid Glass mới** — Viết lại hiệu ứng kính lỏng, màu sáng/tối theo giao diện Zalo. Chỉnh được độ trong của danh sách tin nhắn trên hình nền. Sửa nền nháy.\n- **Claude Fold** — Thêm kiểu giao diện Fold thứ hai bên cạnh Zen Fold.\n- **Bảng chọn ảnh** — Lưới 4 cột ô vuông trên cả màn ngoài và màn trong.\n- **Thanh soạn tin** — Mặt cười thỉnh thoảng chớp mắt hoặc nháy mắt.\n- **Fold** — Sửa dòng chữ giạt sang phải rồi trả về khi vuốt giữa các tab. Icon tiêu đề vẽ nét mảnh như bộ icon Zalo.",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.0/Zen-Zalo-26.12.01-2.6.0.0-arm64.apk",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.0/Zen-Zalo-26.12.01-2.6.0.0-clone-arm64.apk",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.0/patches-2.6.0.0.mpp",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.0"
   },
   "hotfix": null
 }
