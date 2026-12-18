@@ -1,9 +1,9 @@
 {
-  "created_at": "2026-12-17T16:50:25Z",
-  "description": "Zen Settings patches for Zalo 26.12.01 (v2.6.0.4)",
-  "download_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.4/patches-2.6.0.4.mpp",
+  "created_at": "2026-12-18T03:11:28Z",
+  "description": "Zen Settings patches for Zalo 26.12.01 (v2.6.0.5)",
+  "download_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.5/patches-2.6.0.5.mpp",
   "signature_download_url": "",
-  "version": "2.6.0.4",
+  "version": "2.6.0.5",
   "patches": [
     {
       "name": "Ẩn tab điều hướng",
@@ -228,6 +228,11 @@
     {
       "name": "Zen Backup & Restore",
       "description": "Sao lưu dữ liệu Zalo và cài đặt Zen ra một tệp mã hóa, khôi phục trên máy mới; tích hợp vào Sao lưu & khôi phục và bảng đăng xuất.",
+      "default": true
+    },
+    {
+      "name": "Giữ loa ngoài khi có đồng hồ Bluetooth",
+      "description": "Cuộc gọi không tự chuyển sang loa đồng hồ thông minh. Loa đã chọn được giữ khi đồng hồ kết nối lại, và cuộc gọi video tự mở loa ngoài.",
       "default": true
     }
   ]
