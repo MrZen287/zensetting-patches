@@ -1,9 +1,9 @@
 {
-    "created_at":  "2026-12-20T06:08:38Z",
-    "description":  "Zalo Zen 2.6.0.17 (cho Zalo 26.12.01 · 53 bản vá)\n\n• Giao diện mới: Zen Atelier 3 màu nhấn, Kính lỏng mượt hơn cho cả máy thanh lẫn Fold, Cài đặt Zen 6 mục có tìm kiếm, 72 viền avatar và Mèo Ami kéo thả tự do bánh răng.\n• Sửa ảnh \u0026 Chat: Bút vẽ đậm nhạt theo tay, hút màu phóng to, chép từng đoạn tin nhắn, hẹn giờ gửi nhanh, đặt tên \u0026 ghim ghi chú.\n• Cuộc gọi \u0026 Riêng tư: Nghe ghi âm ngay trên bong bóng chat, báo tên người gọi lên đồng hồ, video 1080p 60fps, tự xóa EXIF khi gửi ảnh, xem/giữ Story, ẩn lẻ từng OA, gom thông báo theo chat và vá nóng .zfix không cần tải lại APK.",
-    "download_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/patches-2.6.0.17.mpp",
+    "created_at":  "2026-12-20T12:29:00Z",
+    "description":  "Zalo Zen 2.6.0.20 (cho Zalo 26.12.01 · 53 bản vá)\n\n• Sửa giật \u0026 Thanh thông tin chat: Gộp bản vá nóng 2.6.0.18–2.6.0.19 (hiện đủ icon chat Fold, căn tâm icon màn ngoài), sửa dứt điểm kính lúp Tìm kiếm góc trái nhảy ngang và chống rung khúc xạ thanh soạn tin Kính lỏng.\n• Photo Studio V4 \u0026 Tiện ích: Thanh trượt nét dọc Procreate, hút màu 3.5×, 4 công cụ mới (Con dấu, Chữ ký, Dấu chìm, Khung ảnh nổi), thanh kéo giãn ô soạn tin nhắn đến gần thanh tiêu đề, Bánh răng 1.0/2.0 tự về chỗ cũ sau khi thoát đa nhiệm, và nút Kiểm tra cập nhật nổi bật trong Cài đặt Zen.",
+    "download_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/patches-2.6.0.20.mpp",
     "signature_download_url":  "",
-    "version":  "2.6.0.17",
+    "version":  "2.6.0.20",
     "patches":  [
                     {
                         "name":  "Bảng chọn cảm xúc",
