@@ -1,6 +1,8 @@
 # ZenSetting Patches (Releases Only)
 
-Kho phát hành chính thức cho **Zen Zalo (Morphe)**. Mã nguồn được giữ riêng tư.
+Kho phát hành chính thức cho **Zen Zalo (Morphe)**. Mã nguồn được giữ riêng tư tại kho riêng tư nội bộ.
 
-- **Người dùng Morphe Manager:** Dùng tệp `.mpp` trong mục [Releases](https://github.com/MrZen287/zensetting-patches/releases) hoặc URL patches-bundle.json.
-- **Người dùng cập nhật trong app / cài mới:** Tải tệp `.apk` trong mục Releases tương ứng.
+- **Bản chính thức mới nhất:** [`v2.6.0.17`](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.17) (cho Zalo `26.12.01` ARM64 · `53` bản vá).
+- **Người dùng Morphe Manager:** [Thêm nguồn Zen vào Morphe](https://morphe.software/add-source?github=MrZen287/zensetting-patches) hoặc tải `patches-2.6.0.17.mpp` trong mục [Releases](https://github.com/MrZen287/zensetting-patches/releases).
+- **Người dùng cài mới / cập nhật trực tiếp:** Tải APK Bản chính hoặc APK Bản Clone trong [v2.6.0.17](https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.17) (app cũng tự báo cập nhật qua OTA).
+- **Danh sách bản vá:** [patches-bundle.json](patches-bundle.json) · [patches-list.json](patches-list.json)
