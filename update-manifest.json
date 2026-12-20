@@ -1,24 +1,24 @@
 {
-  "schema_version": 1,
-  "updated_at": "2026-12-20T13:24:04Z",
-  "big_update": {
-    "version": "2.6.0.20",
-    "tag": "v2.6.0.20",
-    "notes": "# Zalo Zen 2.6.0.20 (cho Zalo 26.12.01)\n\nBản này gộp trọn các bản vá nóng 2.6.0.18–2.6.0.19 vừa phát hành cùng loạt nâng cấp mới cho Trình sửa ảnh V4, ô soạn tin kéo giãn và sửa hết các lỗi giật vặt trên cả điện thoại thanh lẫn Galaxy Z Fold.\n\n✨ Bộ viền avatar\n\nChạm hoặc nhấn giữ ảnh đại diện ở thanh Tin nhắn để đổi nhanh giữa 72 mẫu viền, họa tiết dây leo/ánh sáng ôm tên cùng đầy đủ tùy chọn Zen Atelier và Kính lỏng (Liquid Glass).\n\n# Sửa giật Header & Khôi phục icon thanh thông tin chat\n\n- Gộp thẳng bản vá 2.6.0.18–2.6.0.19 vào APK: hiện lại đầy đủ nút Tìm kiếm, Gọi thoại, Gọi video, Thêm thành viên trên thanh thông tin chat màn hình trong Fold và căn lại đúng tâm icon trên màn ngoài.\n- Sửa dứt điểm lỗi kính lúp Tìm kiếm ở góc trên bên trái (`action_bar_search_btn`) bị nhảy giật ngang vài nhịp mỗi giây khi mở các tab không thu gọn trong chế độ Zen Atelier và Kính lỏng.\n- Chặn dao động lệch 0.5px làm rung ảnh nền khúc xạ ở thanh soạn tin nhắn Kính lỏng khi đứng yên.\n\n# Trình sửa ảnh Zen Photo Studio V4\n\n- Thanh công cụ trên cùng tách gọn thành hai cụm kính hai góc để mở trên màn ngoài Z Fold không bị tràn nút.\n- Thêm thanh trượt chỉnh cỡ cọ dọc ngay cạnh trái kiểu Procreate: vuốt dọc là thấy vòng tròn cỡ nét và số `pt` ngay giữa ảnh, đi kèm nút hút màu phóng đại 3.5× và bảng 18 màu Studio.\n- Màn ngoài/điện thoại thanh gom gọn toàn bộ nút Vẽ & Che mờ vào một thanh ngang duy nhất dưới đáy; màn trong Fold dùng cụm công cụ từ tính hít tự do 4 cạnh (tự xếp 2 cột dọc hoặc 1 hàng ngang theo cạnh hít), nhấn giữ nút để kéo đổi vị trí theo thói quen cá nhân.\n- Bổ sung 4 công cụ mới: Con dấu nhanh (`ĐÃ DUYỆT`, `CẦN SỬA`, `KHẨN CẤP`), Chữ ký tay 1 chạm lưu sẵn, Dấu chìm chéo `-24°` bảo vệ ảnh/CCCD và Khung ảnh nổi CleanShot / Polaroid.\n- Vá triệt để lỗi văng app khi kéo tách bảng chọn màu trên Android 16 One UI.\n\n# Ô soạn tin kéo giãn & Bánh răng tự về chỗ cũ\n\n- Khi gõ tin nhắn dài từ dòng thứ 5 trở lên, xuất hiện thanh nắm mảnh ngay mép trên ô soạn tin để kéo giãn chiều cao từ 4 dòng đến gần chạm thanh tiêu đề chat; máy tự nhớ mức đã kéo cho các lần sau.\n- Cả Bánh răng Tin nhắn và Bánh răng 2.0 nay tự hiện lại và quay về đúng điểm neo ban đầu mỗi khi bạn vuốt tắt Zalo từ Đa nhiệm rồi mở lại (trong phiên vẫn giữ nguyên vị trí khi gập/mở Fold hoặc xoay máy).\n\n# Nút Kiểm tra cập nhật dễ thấy hơn & Ghi âm cuộc gọi\n\n- Trong **Cài đặt Zen → Cập nhật, Gỡ lỗi & Hỗ trợ**, đổi sang nút **Kiểm tra cập nhật** có icon làm mới + chip **Kiểm tra** nổi bật bên phải và thêm nút bấm lớn **Kiểm tra cập nhật ngay** ngay trong thẻ trạng thái để ai mới dùng cũng nhận ra ngay.\n- Tinh chỉnh thanh phát lại ghi âm cuộc gọi ngay trên bong bóng chat và hiệu ứng tan biến mượt hơn.\n\n*(Nếu máy đang chạy `2.6.0.17` đã vá nóng `.zfix` `2.6.0.18`/`2.6.0.19`, bạn chỉ cần tải APK `2.6.0.20` đúng bản Chính hoặc Clone cài đè trực tiếp, không cần xóa app.)*",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/Zen-Zalo-26.12.01-2.6.0.20-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/Zen-Zalo-26.12.01-2.6.0.20-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/patches-2.6.0.20.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.20"
-  },
-  "hotfix": {
-    "version": "2.6.0.21",
-    "min_base_version": "2.6.0.20",
-    "max_base_version": "2.6.0.20",
-    "reload_mode": "live",
-    "format": "zfix",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/zen-hotfix-2.6.0.21.zfix",
-    "sha256": "37b38bda8c28f7b673f3c5d3cbf2bfc463f7c710652bd7360815ca884f787c03",
-    "size": 21170,
-    "notes": "- [Zen Atelier] Khôi phục icon Mặt cười (nháy mắt) bên trái ô nhập tin nhắn và căn lại lề chữ để không đè lên biểu tượng.\n- [Tin nhắn] Làm dịu màu huy hiệu số tin chưa đọc, chấm tròn và ký hiệu @ của các Nhóm đang tắt thông báo sang tông Xám Đá dịu mắt (Sáng & Tối)."
-  }
+    "schema_version":  1,
+    "updated_at":  "2026-12-20T15:20:39Z",
+    "big_update":  {
+                       "version":  "2.6.0.20",
+                       "tag":  "v2.6.0.20",
+                       "notes":  "# Zalo Zen 2.6.0.20 (cho Zalo 26.12.01)\n\nBản này gộp trọn các bản vá nóng 2.6.0.18–2.6.0.19 vừa phát hành cùng loạt nâng cấp mới cho Trình sửa ảnh V4, ô soạn tin kéo giãn và sửa hết các lỗi giật vặt trên cả điện thoại thanh lẫn Galaxy Z Fold.\n\n✨ Bộ viền avatar\n\nChạm hoặc nhấn giữ ảnh đại diện ở thanh Tin nhắn để đổi nhanh giữa 72 mẫu viền, họa tiết dây leo/ánh sáng ôm tên cùng đầy đủ tùy chọn Zen Atelier và Kính lỏng (Liquid Glass).\n\n# Sửa giật Header \u0026 Khôi phục icon thanh thông tin chat\n\n- Gộp thẳng bản vá 2.6.0.18–2.6.0.19 vào APK: hiện lại đầy đủ nút Tìm kiếm, Gọi thoại, Gọi video, Thêm thành viên trên thanh thông tin chat màn hình trong Fold và căn lại đúng tâm icon trên màn ngoài.\n- Sửa dứt điểm lỗi kính lúp Tìm kiếm ở góc trên bên trái (`action_bar_search_btn`) bị nhảy giật ngang vài nhịp mỗi giây khi mở các tab không thu gọn trong chế độ Zen Atelier và Kính lỏng.\n- Chặn dao động lệch 0.5px làm rung ảnh nền khúc xạ ở thanh soạn tin nhắn Kính lỏng khi đứng yên.\n\n# Trình sửa ảnh Zen Photo Studio V4\n\n- Thanh công cụ trên cùng tách gọn thành hai cụm kính hai góc để mở trên màn ngoài Z Fold không bị tràn nút.\n- Thêm thanh trượt chỉnh cỡ cọ dọc ngay cạnh trái kiểu Procreate: vuốt dọc là thấy vòng tròn cỡ nét và số `pt` ngay giữa ảnh, đi kèm nút hút màu phóng đại 3.5× và bảng 18 màu Studio.\n- Màn ngoài/điện thoại thanh gom gọn toàn bộ nút Vẽ \u0026 Che mờ vào một thanh ngang duy nhất dưới đáy; màn trong Fold dùng cụm công cụ từ tính hít tự do 4 cạnh (tự xếp 2 cột dọc hoặc 1 hàng ngang theo cạnh hít), nhấn giữ nút để kéo đổi vị trí theo thói quen cá nhân.\n- Bổ sung 4 công cụ mới: Con dấu nhanh (`ĐÃ DUYỆT`, `CẦN SỬA`, `KHẨN CẤP`), Chữ ký tay 1 chạm lưu sẵn, Dấu chìm chéo `-24°` bảo vệ ảnh/CCCD và Khung ảnh nổi CleanShot / Polaroid.\n- Vá triệt để lỗi văng app khi kéo tách bảng chọn màu trên Android 16 One UI.\n\n# Ô soạn tin kéo giãn \u0026 Bánh răng tự về chỗ cũ\n\n- Khi gõ tin nhắn dài từ dòng thứ 5 trở lên, xuất hiện thanh nắm mảnh ngay mép trên ô soạn tin để kéo giãn chiều cao từ 4 dòng đến gần chạm thanh tiêu đề chat; máy tự nhớ mức đã kéo cho các lần sau.\n- Cả Bánh răng Tin nhắn và Bánh răng 2.0 nay tự hiện lại và quay về đúng điểm neo ban đầu mỗi khi bạn vuốt tắt Zalo từ Đa nhiệm rồi mở lại (trong phiên vẫn giữ nguyên vị trí khi gập/mở Fold hoặc xoay máy).\n\n# Nút Kiểm tra cập nhật dễ thấy hơn \u0026 Ghi âm cuộc gọi\n\n- Trong **Cài đặt Zen → Cập nhật, Gỡ lỗi \u0026 Hỗ trợ**, đổi sang nút **Kiểm tra cập nhật** có icon làm mới + chip **Kiểm tra** nổi bật bên phải và thêm nút bấm lớn **Kiểm tra cập nhật ngay** ngay trong thẻ trạng thái để ai mới dùng cũng nhận ra ngay.\n- Tinh chỉnh thanh phát lại ghi âm cuộc gọi ngay trên bong bóng chat và hiệu ứng tan biến mượt hơn.\n\n*(Nếu máy đang chạy `2.6.0.17` đã vá nóng `.zfix` `2.6.0.18`/`2.6.0.19`, bạn chỉ cần tải APK `2.6.0.20` đúng bản Chính hoặc Clone cài đè trực tiếp, không cần xóa app.)*",
+                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/Zen-Zalo-26.12.01-2.6.0.20-arm64.apk",
+                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/Zen-Zalo-26.12.01-2.6.0.20-clone-arm64.apk",
+                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/patches-2.6.0.20.mpp",
+                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.20"
+                   },
+    "hotfix":  {
+                   "version":  "2.6.0.22",
+                   "min_base_version":  "2.6.0.20",
+                   "max_base_version":  "2.6.0.20",
+                   "reload_mode":  "live",
+                   "format":  "zfix",
+                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/zen-hotfix-2.6.0.22.zfix",
+                   "sha256":  "fbbfd452113cc7bff44d3e40b7f10b8e292ba33c6159c6b7ecee9ab9ae2f8d2f",
+                   "size":  39073,
+                   "notes":  "- [Liquid Glass] Hiện đầy đủ bảng chọn Emoji / Sticker / GIF và Ghi âm thoại khi bấm icon mặt cười hoặc mic trong khung chat.\n- [Liquid Glass] Căn khít khung thông báo Cộng đồng chỉ đọc, bỏ vòng kính tròn rỗng thừa bên phải và giữ nguyên icon thông báo gốc.\n- [Liquid Glass] Đưa thanh lọc Danh bạ (Tất cả | Bạn bè | OA) xuống ngay dưới thanh Tìm kiếm trên màn ngoài, không còn đè lên giờ \u0026 pin.\n- [Gộp 2.6.0.21] Khôi phục icon Mặt cười trên thanh soạn Zen Atelier và làm dịu màu huy hiệu tin chưa đọc / @ cho nhóm tắt thông báo."
+               }
 }
