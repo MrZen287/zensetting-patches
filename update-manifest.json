@@ -1,6 +1,6 @@
 {
     "schema_version":  1,
-    "updated_at":  "2026-12-20T09:42:33Z",
+    "updated_at":  "2026-12-20T09:55:36Z",
     "big_update":  {
                        "version":  "2.6.0.17",
                        "tag":  "v2.6.0.17",
@@ -11,15 +11,15 @@
                        "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.17"
                    },
     "hotfix":  {
-                   "version":  "2.6.0.18",
+                   "version":  "2.6.0.19",
                    "min_base_version":  "2.6.0.17",
                    "max_base_version":  "2.6.0.17",
                    "reload_mode":  "live",
                    "format":  "zfix",
-                   "zfix_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/zen-hotfix-2.6.0.18.zfix",
-                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/zen-hotfix-2.6.0.18.zfix",
-                   "sha256":  "dcac207f0a4612aa3c229414f7f865966315f3c4a9bc0fd039b78cc69e4a9f06",
-                   "size":  22465,
+                   "zfix_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/zen-hotfix-2.6.0.19.zfix",
+                   "dex_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/zen-hotfix-2.6.0.19.zfix",
+                   "sha256":  "a28fc924ead94d1606da08ab0503c200f8c8c7ce27d92368cd89fee420366b11",
+                   "size":  22454,
                    "notes":  "- [Sửa lỗi] Khôi phục trọn bộ icon hành động (Tìm kiếm, Gọi thoại, Gọi video, Thêm thành viên) trên thanh thông tin chat màn hình trong Fold.\n- [Giao diện] Căn tâm chuẩn quang học các icon thanh thông tin và nút Menu trên màn hình ngoài (Cover).\n- [Hiệu năng] Chấm dứt dứt điểm hiện tượng giật ảnh khúc xạ liên tục ở thanh soạn thảo và nút bánh răng mèo khi đứng yên."
                }
 }
