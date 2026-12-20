@@ -1,14 +1,14 @@
 {
-  "schema_version": 1,
-  "updated_at": "2026-12-19T06:20:46Z",
-  "big_update": {
-    "version": "2.6.0.9",
-    "tag": "v2.6.0.9",
-    "notes": "✨ Bộ viền avatar\n\nChạm vào ảnh đại diện của bạn trên tab Tin nhắn để thử 56 mẫu viền. Chọn Tết, Giáng Sinh, 12 con giáp, Tinh Vân hoặc Bộ gốc. Bạn có thể bật chuyển động, dùng viền cho các hội thoại và chọn mẫu ngẫu nhiên cho từng cuộc trò chuyện.\n\nĐộ trong ô hội thoại\n\nVào Kính lỏng để bật riêng thanh chỉnh độ trong. Ở chế độ thường, thanh trượt chỉ thay đổi nền các ô trong Tin nhắn và Danh bạ. Khi bật cả Kính lỏng và Bong bóng Glass, bạn cũng có thể chỉnh nền bong bóng tin nhắn trong cửa sổ chat nổi.\n\nCác thay đổi khác\n\n• Sửa lỗi viền avatar bị cắt trong chat và ngừng chuyển động khi quay lại ứng dụng.\n• Lọc hội thoại ẩn bằng PIN khi chuyển tab.\n• Sao lưu tab, phân loại hội thoại và ghi chú trong mục Cài đặt Zen.\n• Căn lại giao diện Cá nhân trên màn hình Fold.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.9/Zen-Zalo-26.12.01-2.6.0.9-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.9/Zen-Zalo-26.12.01-2.6.0.9-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.9/patches-2.6.0.9.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.9"
-  },
-  "hotfix": null
+    "schema_version":  1,
+    "updated_at":  "2026-12-20T06:08:38Z",
+    "big_update":  {
+                       "version":  "2.6.0.17",
+                       "tag":  "v2.6.0.17",
+                       "notes":  "# Zalo Zen 2.6.0.17 (cho Zalo 26.12.01)\n\nBản này gom toàn bộ phần sửa lỗi và tính năng mới làm thêm từ sau 2.6.0.9 cho cả điện thoại thường lẫn máy gập Fold.\n\n✨ Bộ viền avatar\n\nChạm vào ảnh đại diện ở thanh Tin nhắn để đổi giữa 72 mẫu viền (tăng thêm so với 56 mẫu trước), có thêm viền dây leo và ánh sáng ôm quanh tên. Bạn vẫn bật/tắt hiệu ứng rơi theo mùa như cũ.\n\n# Giao diện mới và Cài đặt dễ tìm hơn\n\n- Thêm giao diện Zen Atelier trong Cài đặt Zen: nền sáng giấy hoặc tối trầm, chọn 3 màu nhấn Sapphire, Ngọc Bích hoặc Đất Nung, ảnh đại diện bo góc mềm và thanh dưới gọn hơn.\n- Cài đặt Zen sắp lại còn 6 mục, có sẵn thanh tìm kiếm ở trên để gõ tên tính năng rồi gạt công tắc luôn.\n- Kính lỏng (Liquid Glass) chạy nhẹ máy hơn, tự đổi sáng/tối theo máy và sửa lỗi mất chữ trên thanh tiêu đề khi mở chat hay gập mở Fold.\n\n# Mèo Ami và bánh răng kéo tự do\n\n- Mèo Ami ở bánh răng danh sách, Bánh răng 2.0 trong chat và góc ảnh đại diện có thêm nhiều biểu cảm mới nhìn tự nhiên hơn.\n- Giờ bạn kéo thả bánh răng đi đâu trên màn hình cũng được (máy tự nhớ vị trí), kéo về gần chỗ cũ sẽ tự hút lại, hoặc thả xuống thùng rác nếu muốn tạm ẩn trong một lần mở app.\n- Lần đầu cài app sẽ có mũi tên chỉ nhanh hai nút bánh răng để người mới khỏi mất công mò.\n\n# Trình sửa ảnh làm lại gọn hơn\n\n- Vẽ bằng bút máy có nét đậm nhạt theo tay lướt; bảng chọn màu và cỡ nét mặc định gộp sẵn trong thanh vẽ, cần thì nắm thanh ngang trên đầu kéo tách ra thành bảng nổi.\n- Kính lúp hút màu phóng to rõ từng điểm ảnh, giữ lại 3 màu vừa chấm.\n- Nút Dấu giờ đưa thẳng lên thanh trên cùng để bấm đóng dấu nhanh; phần cắt ảnh có nút Hủy, Đặt lại và Áp dụng riêng; đang zoom hay cắt mà gập mở Fold không bị mất khung.\n\n# Nghe ghi âm ngay trong chat \u0026 Đồng hồ\n\n- Cuộc gọi nào có ghi âm sẽ hiện sẵn thanh nghe lại ngay trên bong bóng trong đoạn chat, khỏi cần thoát ra thư viện tìm (muốn tắt thì vào Cài đặt Zen → Cuộc gọi → Ghi âm cuộc gọi).\n- Chỉnh lại phần báo tên người gọi qua đồng hồ Samsung Watch, Huawei và giữ loa ngoài khi kết nối Bluetooth cho ổn định hơn.\n\n# Tiện ích chat, ảnh và riêng tư\n\n- Nhấn giữ tin nhắn để bôi đen chép riêng một đoạn (lấy mã OTP, số tài khoản, số điện thoại) thay vì phải chép cả đoạn dài.\n- Tự xóa vị trí GPS và thông tin EXIF/MotionPhoto trước khi gửi ảnh gốc/HD; thêm tùy chọn giữ chất lượng Camera và nén video 1080p 60fps.\n- Xem Story ẩn danh và giữ Story đứng yên để đọc kịp chữ.\n- Đặt tên riêng cho 8 màu đánh dấu tin nhắn, thêm ghi chú nhỏ hoặc ghim lên đầu; hẹn giờ gửi tin có sẵn các mốc bấm nhanh (+15 phút, +30 phút, +1 giờ, tối nay 20:00, sáng mai 08:00).\n- Nhấn giữ vào OA để ẩn hoặc chặn riêng từng tài khoản; gom thông báo theo từng cuộc trò chuyện; chặn thêm quảng cáo và theo dõi ngầm.\n\n# Vá nóng không cần tải lại cả APK\n\n- Từ bản này Zen có thêm vá nóng (.zfix): khi có sửa lỗi nhẹ, app chỉ tải vài chục KB rồi áp dụng luôn trong 1 giây, không phải ngồi chờ tải lại cả file APK gần 90 MB.\n- Bảng báo cập nhật mới cũng gọn hơn và tự nhận bạn đang chạy Bản chính hay Clone để chọn đúng file tải.",
+                       "apk_main_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/Zen-Zalo-26.12.01-2.6.0.17-arm64.apk",
+                       "apk_clone_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/Zen-Zalo-26.12.01-2.6.0.17-clone-arm64.apk",
+                       "mpp_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.17/patches-2.6.0.17.mpp",
+                       "release_url":  "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.6.0.17"
+                   },
+    "hotfix":  null
 }
