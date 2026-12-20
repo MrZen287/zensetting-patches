@@ -1,9 +1,9 @@
 {
-    "created_at":  "2026-12-20T12:29:00Z",
-    "description":  "Zalo Zen 2.6.0.20 (cho Zalo 26.12.01 · 53 bản vá)\n\n• Sửa giật \u0026 Thanh thông tin chat: Gộp bản vá nóng 2.6.0.18–2.6.0.19 (hiện đủ icon chat Fold, căn tâm icon màn ngoài), sửa dứt điểm kính lúp Tìm kiếm góc trái nhảy ngang và chống rung khúc xạ thanh soạn tin Kính lỏng.\n• Photo Studio V4 \u0026 Tiện ích: Thanh trượt nét dọc Procreate, hút màu 3.5×, 4 công cụ mới (Con dấu, Chữ ký, Dấu chìm, Khung ảnh nổi), thanh kéo giãn ô soạn tin nhắn đến gần thanh tiêu đề, Bánh răng 1.0/2.0 tự về chỗ cũ sau khi thoát đa nhiệm, và nút Kiểm tra cập nhật nổi bật trong Cài đặt Zen.",
-    "download_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.6.0.20/patches-2.6.0.20.mpp",
+    "created_at":  "2026-12-20T18:42:05Z",
+    "description":  "Zalo Zen 2.7.0.0 (cho Zalo 26.12.01 · 53 bản vá)\n\n• Zen Prism \u0026 Phòng Thiết Kế Giao Diện 5 Tab: 8 Thế giới màu + Phổ 360° chuẩn tương phản WCAG AAA, 5 kiểu thanh Dock, độ cong Avatar 14%..50%, 4 hình học bong bóng \u0026 4 hoạ tiết nền chat, chuyển nóng 0ms kèm mã chia sẻ ZENPRISM:v1.\n• Đa nhiệm Fold 2.7 \u0026 Xúc giác 120Hz: Tri-Zone Side Rail 58dp, Focus Stage, Floating Stage 20dp, Đảo cột Trái ↔ Phải, Fold Command Hub chuyển nhanh 5 hội thoại gần nhất, lò xo 120Hz \u0026 rung xúc giác 4 mức; gộp trọn Thanh soạn 2 tầng, khoá chữ Aa, bản vá Liquid Glass 2.6.0.21–2.6.0.22 \u0026 Cuộc gọi đồng hồ.",
+    "download_url":  "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.0.0/patches-2.7.0.0.mpp",
     "signature_download_url":  "",
-    "version":  "2.6.0.20",
+    "version":  "2.7.0.0",
     "patches":  [
                     {
                         "name":  "Bảng chọn cảm xúc",
