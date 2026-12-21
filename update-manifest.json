@@ -11,14 +11,14 @@
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.7.0.0"
   },
   "hotfix": {
-    "version": "2.7.0.4",
+    "version": "2.7.0.5",
     "min_base_version": "2.7.0.0",
     "max_base_version": "2.7.0.0",
     "reload_mode": "restart",
     "format": "zfix",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.0.0/zen-hotfix-2.7.0.4.zfix",
-    "sha256": "53bb50922c175cb40450138f4a6456aaf3e73d124f3ffc53f144afda8500650e",
-    "size": 159518,
-    "notes": "Sửa lỗi chữ chồng lên nhau cho Hà My xinh gái"
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.0.0/zen-hotfix-2.7.0.5.zfix",
+    "sha256": "256f8092e92ddc8cd4a2b4d9c144e464dccc8028b35371ff3432334574a6cd76",
+    "size": 163792,
+    "notes": "Vá lỗi giao diện cho Hà My Xinh Gái\nVá lỗi ghi âm rè cho **Trung Hoàng** nghiện chat sẽ"
   }
 }
