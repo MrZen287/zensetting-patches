@@ -11,14 +11,14 @@
     "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.7.0.0"
   },
   "hotfix": {
-    "version": "2.7.0.2",
+    "version": "2.7.0.3",
     "min_base_version": "2.7.0.0",
     "max_base_version": "2.7.0.0",
     "reload_mode": "restart",
     "format": "zfix",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.0.0/zen-hotfix-2.7.0.2.zfix",
-    "sha256": "8b7bb89844a56a4f826813ecf61c43b9eb6ef9ccb890e7e0e530fdb7c20890e5",
-    "size": 150858,
-    "notes": "Cải thiện độ tương phản, căn chữ, giao diện Zen và giữ bản sửa nút Gửi."
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.0.0/zen-hotfix-2.7.0.3.zfix",
+    "sha256": "0d33ff1641e5a97084ca31ef8f05dd41eb2e65d7c9cff47be57a9e711a6e71b6",
+    "size": 152178,
+    "notes": "Sửa lỗi bóng chat thiếu Liquid Glass khi có tin nhắn đến trước khi mở Zalo. Giữ các sửa lỗi giao diện và nút Gửi từ 2.7.0.2."
   }
 }
