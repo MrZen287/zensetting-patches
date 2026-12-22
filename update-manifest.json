@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-22T08:10:00Z",
+  "updated_at": "2026-12-22T08:19:10Z",
   "big_update": {
     "notes": "- Sửa tài khoản OA\n- Thêm tuỳ chọn bong bóng chat\n- Tinh chỉnh hệ thống\n\n### Chọn tệp cài đặt\n\nDành cho Android ARM64, nền Zalo 26.12.01. Chọn **arm64.apk** cho bản chính, **clone-arm64.apk** cho bản thứ hai hoặc **.mpp** nếu tự vá bằng Morphe.",
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.4/patches-2.8.0.4.mpp",
@@ -11,15 +11,15 @@
     "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.4/Zen-Zalo-26.12.01-2.8.0.4-arm64.apk"
   },
   "hotfix": {
-    "version": "2.8.0.6",
+    "version": "2.8.0.7",
     "min_base_version": "2.8.0.4",
     "max_base_version": "2.8.0.4",
     "reload_mode": "live",
     "format": "zfix",
-    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.4/zen-hotfix-2.8.0.6.zfix",
-    "sha256": "0cc742d20c8f8883dc475eb98107f2f42540c61886214caba9f989eb2184b5f1",
-    "size": 9354,
-    "notes": "- Sửa lỗi dòng đang nhắn tin hiện thoáng qua ở cuối cuộc trò chuyện. Chỉ báo gõ vẫn hiện trên ảnh đại diện.\n- Khi bật báo cuộc gọi cho đồng hồ Huawei, tên người gọi có thể hiện trên màn hình khóa điện thoại để đồng hồ nhận được tên.\n- Đăng được video dài hơn lên Nhật ký: Zen tự hạ mức nén theo độ dài video."
+    "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.4/zen-hotfix-2.8.0.7.zfix",
+    "sha256": "32b19e8384549b8c7374129f0ddc04079cb30fe380f619813057b76b4b23bada",
+    "size": 12232,
+    "notes": "- Khôi phục nút cuộn xuống cuối hội thoại ở giữa khung chat, ngang tâm và ẩn hiện cùng bánh răng 2.0.\n- Sửa lỗi dòng đang nhắn tin hiện thoáng qua ở cuối cuộc trò chuyện. Chỉ báo gõ vẫn hiện trên ảnh đại diện.\n- Khi bật báo cuộc gọi cho đồng hồ Huawei, tên người gọi có thể hiện trên màn hình khóa điện thoại để đồng hồ nhận được tên.\n- Đăng được video dài hơn lên Nhật ký: Zen tự hạ mức nén theo độ dài video."
   },
   "hotfixes": [
     {
