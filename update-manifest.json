@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-21T16:04:09Z",
+  "updated_at": "2026-12-22T01:14:26Z",
   "big_update": {
-    "version": "2.7.1.0",
-    "tag": "v2.7.1.0",
-    "notes": "# Cảm ơn em Hà My đã đầu tư bản update này\n\n**Zalo Zen 2.7.1.0**\n\n## Đồng bộ tab với Zalo PC\n\nBạn đã chia hội thoại trên Zalo PC thành các thẻ như **Công việc**, **Gia đình** hay **Khách hàng**? Giờ đây, mỗi thẻ có thể hiện thành một tab trên điện thoại. Chạm vào tab để xem các cuộc trò chuyện cùng thẻ.\n\n- Bật **Thanh tab và ghi chú** trong Cài đặt Zen, rồi khởi động lại Zalo.\n- Nhấn **+** trên thanh tab để quản lý tên và màu thẻ. Nếu vừa chỉnh thẻ trên máy tính, nhấn nút đồng bộ để cập nhật trên điện thoại.\n- Chọn nhiều hội thoại rồi nhấn **Thêm vào thẻ phân loại** để gắn một hoặc nhiều thẻ cùng lúc.\n- Vuốt lên hoặc xuống trên tab đầu tiên để chuyển giữa **Tất cả** và **Chưa phân loại**.\n\n## Tùy chỉnh thanh soạn tin\n\nThanh soạn mặc định có một tầng. Nhấn giữ mặt cười, chọn **2 tầng** nếu muốn có thêm chỗ cho ô nhập, rồi kéo các nút đến vị trí thuận tay và nhấn **Xong**. Khi mở **Aa**, bạn có thể sắp xếp riêng các nút quanh thanh định dạng.\n\n- Mở **Aa** để kéo chỉnh chiều cao ô nhập. Nút Gửi vẫn ở hàng dưới khi cuộn tin dài.\n- Chạm biểu tượng ổ khóa để xem giải thích và chọn dùng định dạng hiện tại cho tin nhắn mới trong mọi cuộc trò chuyện.\n\n## Sửa lỗi giao diện và âm thanh\n\n- Giảm hiện tượng ô nhập, nút đính kèm và Aa nhấp nháy khi xóa ký tự cuối. Sửa bóng thừa ở nút ảnh.\n- Làm mượt chuyển động khi đóng Aa và giảm hiện tượng bánh răng 2.0 nhảy vị trí khi mở bảng cảm xúc.\n- Điều chỉnh bộ lọc mic và cách trộn âm thanh để giảm tiếng rè khi ghi âm cuộc gọi.\n\n## Chọn tệp cài đặt\n\nDành cho Zalo 26.12.01 trên Android ARM64. Chọn **arm64.apk** cho bản chính, **clone-arm64.apk** cho bản thứ hai hoặc **.mpp** nếu tự vá bằng Morphe.",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.1.0/Zen-Zalo-26.12.01-2.7.1.0-arm64.apk",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.1.0/Zen-Zalo-26.12.01-2.7.1.0-clone-arm64.apk",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.7.1.0/patches-2.7.1.0.mpp",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.7.1.0"
+    "notes": "## Giới thiệu bộ giao diện hoàn toàn mới của Zalo Zen 2.8\n\nBạn có thể để ảnh đại diện và tên người trò chuyện trong một cụm nổi, tách các nút gọi sang một bên hoặc chọn thanh liền để có thêm chỗ đọc tin. Trên Fold, bạn có thể đặt riêng kiểu thanh trên cho màn hình ngoài và màn hình mở rộng.\n\n### Thử ngay trong Cá nhân hoá\n\n- **Thanh trên** · Chọn kiểu dáng, độ bo góc, chiều cao, độ trong suốt, viền và bóng. Hình xem trước cho thấy cả tin ghim, thông báo tin nhắn đến và hàng “Đã tắt thông báo” với nút “Bật lại”.\n- **Thanh soạn tin** · Chọn Cụm nổi, Thanh liền hoặc Tối giản. Bảng định dạng Aa và phần trích dẫn dùng chung kiểu với ô nhập. Khi mở Aa, bảng công cụ nằm phía trên để bạn tiếp tục gõ ở vị trí quen thuộc.\n- **Chế độ sáng** · Biểu tượng trên thanh trạng thái chuyển sang màu tối để dễ đọc hơn trên nền sáng.\n\n### Chọn tệp cài đặt\n\nDành cho Android ARM64, nền Zalo 26.12.01. Chọn **arm64.apk** cho bản chính, **clone-arm64.apk** cho bản thứ hai hoặc **.mpp** nếu tự vá bằng Morphe.\r\n",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.0/patches-2.8.0.0.mpp",
+    "version": "2.8.0.0",
+    "tag": "v2.8.0.0",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.0/Zen-Zalo-26.12.01-2.8.0.0-clone-arm64.apk",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.8.0.0",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.0/Zen-Zalo-26.12.01-2.8.0.0-arm64.apk"
   },
   "hotfix": {
     "version": "2.7.0.5",
