@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "12/24/2026 13:48:00",
+  "updated_at": "2026-12-25T10:51:23Z",
   "big_update": {
-    "notes": "Cải tiến Giao diện Nova\nBổ xung ghi âm cuộc gọi kiểu cũ\ncải tiến độ mượt\ncải tiếng các bug để khó sửa hơn\nCải lùi, cải bắp, cải xanh",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.13/patches-2.8.0.13.mpp",
-    "version": "2.8.0.13",
-    "tag": "v2.8.0.13",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.13/Zen-Zalo-26.12.01-2.8.0.13-clone-arm64.apk",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.8.0.13",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.13/Zen-Zalo-26.12.01-2.8.0.13-arm64.apk"
+    "notes": "- **Thú cưng 12 con giáp**: chọn chuột, trâu, hổ, mèo, rồng, rắn, ngựa, dê, khỉ, gà, chó hoặc heo. Nó đi dạo, nhảy múa, ngủ trong Tin nhắn và trong từng cuộc trò chuyện, còn nhảy lên cả bong bóng chat.\n\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.14/thu-cung-1-gioi-thieu.jpg)\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.14/thu-cung-2-bang-mau.jpg)\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.14/thu-cung-3-tuong-tac.jpg)\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.14/thu-cung-4-cach-bat.jpg)\n\n- **Cách bật**: mở nút bánh răng, tìm hàng Thú cưng. Bấm icon để bật tắt, bấm vào thanh để chọn con, 4 bảng màu và 3 cỡ.\n- **Chơi cùng nó**: chạm đầu để vuốt ve, chạm hai lần để nhảy múa, kéo để nhấc lên.\n- **Khoá trả lời**: đổi sang kiểu trượt để mở khoá.\n- **Nova**: thêm tab Ưu tiên và Khác, sửa nút gọi.\n- **Tuyết Hà My**: đổi được tên và ký tự.\n- **Menu giữ hội thoại**: thêm mũi tên mở rộng, vuốt không còn làm menu đóng.\n- **Cuộc gọi**: sửa lỗi gọi đi mà máy đổ chuông như có người gọi đến.\n- **Nhật ký**: tự ẩn khối gợi ý của Zalo Video.\n- **Xuất log Zen**: chọn được nơi lưu tệp.",
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.14/patches-2.8.0.14.mpp",
+    "version": "2.8.0.14",
+    "tag": "v2.8.0.14",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.14/Zen-Zalo-26.12.01-2.8.0.14-clone-arm64.apk",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.8.0.14",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.14/Zen-Zalo-26.12.01-2.8.0.14-arm64.apk"
   },
   "hotfix": null,
   "hotfixes": [
