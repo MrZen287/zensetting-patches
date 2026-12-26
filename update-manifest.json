@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-26T07:44:49Z",
+  "updated_at": "2026-12-26T08:50:40Z",
   "big_update": {
     "notes": "- **Thú cưng**: thêm nhóm Khác gồm Hạ Mỳ, Zẹn, Thanh Duck, Cục cứt và Tiểu Cường. Mỗi nhân vật có 4 bảng màu và một trò riêng khi chạm vào. Hạ Mỳ và Zẹn có thêm bộ trang phục thứ hai.\n\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.15/nhom-khac-1-gioi-thieu.jpg)\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.15/nhom-khac-2-bang-mau.jpg)\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.15/nhom-khac-3-tro-rieng.jpg)\n![](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.8.0.15/nhom-khac-4-bang-chon.jpg)\n\n- **Dịch tin nhắn bằng Google, 22 ngôn ngữ**: bật ở Cài đặt Zen → Soạn thảo & Tin nhắn, rồi giữ tin và chọn Dịch. Muốn tự dịch cả cuộc trò chuyện thì bấm bánh răng trong chat → Dịch tin nhắn. Mặc định tắt. Nội dung tin được dịch sẽ gửi sang Google.\n- **MicroG 8.0**: nhận bản mới, vẫn dùng được bản 7.\n- **Tự sao lưu**: chọn chu kỳ 1, 2, 6 hoặc 12 giờ.\n- **Nova**: chỉnh được màu nền sáng, thêm châm ngôn dưới ngày tháng.\n- **Nova, phần Hôm nay**: vách ngăn có tay kéo, Gần đây xếp tin mới nhất lên đầu.\n- **Tuyết Hà My**: thêm công tắc bật tắt chữ.\n- **Thẻ phân loại**: thêm mục Khác.\n- **Giữ tin nhắn**: popup còn một viền, nằm gần tin hơn.\n- **Chỉnh ảnh**: sửa nút bút bị đè ở màn ngoài.\n- **Thanh Aa**: sửa icon nháy hoặc mất khi gõ, xoá.\n- **Nova, danh sách**: thêm vạch kẻ mờ giữa các hội thoại, bỏ tab Ưu tiên, icon gọi thoại và gọi video đồng bộ với Tin nhắn.\n- **Hotfix mới**: từ bản này, nhiều cập nhật sau chỉ tải vài MB rồi mở lại Zalo, không cần cài lại APK.\n",
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.15/patches-2.8.0.15.mpp",
@@ -13,15 +13,15 @@
   "hotfix": null,
   "hotfixes": [
     {
-      "version": "2.8.0.17",
+      "version": "2.8.0.18",
       "min_base_version": "2.8.0.15",
       "max_base_version": "2.8.0.15",
       "reload_mode": "restart",
       "format": "zfix",
-      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.15/zen-hotfix-2.8.0.17.zfix",
-      "sha256": "676b6dceab3b9e440986ee22c466eed66686a8c11fc6acb9d697bdbed25fd9c6",
-      "size": 2718613,
-      "notes": "Nova · Cải tiến giao diện và thao tác\n- Vuốt trái để bỏ qua thẻ đang chờ, vuốt phải để trả lời nhanh. Thêm nút gọi thoại và video.\n- Tổng quan ghi nhớ độ mở từng ô, làm nổi bật tin chưa đọc và hiển thị thống kê khi đọc hết. Chạm Thời tiết để chọn thành phố và xem dữ liệu Open-Meteo.\n- Lọc người, nhóm và tin nhắn khi tìm kiếm. Giữ tên để xem nhanh thông tin. Có thể xóa lịch sử tìm kiếm.\n- Cải thiện thanh soạn tin, chế độ chỉ đọc và chuyển động. Giữ các tối ưu cuộn và vuốt tab của 2.8.0.16.\nZalo sẽ mở lại một lần để áp dụng bản cập nhật."
+      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.15/zen-hotfix-2.8.0.18.zfix",
+      "sha256": "d8deeb3e51468659252cc8bd6c5f180f53293d6412d3d0f81214bbf9120b8bd4",
+      "size": 2724132,
+      "notes": "Thú cưng · Cài, chọn và gỡ gói .zenpet riêng trên máy. Mở Thú cưng rồi chọn Cài gói thú cưng từ tệp. Giữ các cải tiến NOVA của .17. Zalo sẽ mở lại một lần."
     },
     {
       "version": "2.8.0.9",
