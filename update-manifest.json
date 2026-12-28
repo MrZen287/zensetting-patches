@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T06:19:26Z",
+  "updated_at": "2026-12-28T12:23:36Z",
   "big_update": {
     "notes": "## ✨ Cập nhật lên bản Zalo mới nhất - 26.12.02 r1\n\n## Cập nhật chức năng thả tim\n\n- Nâng giới hạn lên 5.555\n- Thêm thanh kéo số lượng tim/phút\n- Tắt bảng vẫn thả được\n\n## Cập nhật giao diện Nova tốt hơn, xịn hơn\n\n- Tối ưu hoá giao diện: giờ đây bạn không còn thấy giật lag nữa mà chỉ thấy bug\n- Sửa 16 lỗi đã được phản ánh\n- Bổ sung BST Linh thú trong Zalo\n\n**Nên update ngay**\n",
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/patches-2.8.0.24.mpp",
@@ -12,6 +12,17 @@
   },
   "hotfix": null,
   "hotfixes": [
+    {
+      "version": "2.8.0.29",
+      "min_base_version": "2.8.0.24",
+      "max_base_version": "2.8.0.24",
+      "reload_mode": "restart",
+      "format": "zfix",
+      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/zen-hotfix-2.8.0.29.zfix",
+      "sha256": "c933e584dcb980d352cdd10d5fcd791e74cc54b3c5f97f0897036f110266a928",
+      "size": 2815526,
+      "notes": "- Cuộc gọi thoại 1–1 · Vào Cài đặt Zen → Cuộc gọi, Đồng hồ & Âm thanh → bật Giao diện cuộc gọi Zen rồi chọn Hình nền cuộc gọi. Có nền Hoàng hôn, Đêm xanh và ảnh từ máy. Ảnh có thể hiện trên màn hình khóa.\n- Ghi âm thủ công · Sau khi kết nối, chạm chữ Zalo để bắt đầu hoặc dừng. Chấm đỏ báo đang ghi khi dùng giao diện mới.\n- Nova · Khi trả lời trên thẻ Hôm nay, chạm kẹp giấy để chọn ảnh, video, âm thanh hoặc tệp khác. Có thể chọn nhiều tệp.\n- Fold · Trên màn trong, ảnh và tên người gọi nằm bên trái, các nút bên phải khi đủ chỗ. Nếu các nút chồng nhau, Zen giữ bố cục gốc.\n- Nova · Tối ưu tìm kiếm, cuộn ghi chú và đính kèm nhiều tệp. Sửa lỗi hiệu ứng chữ cũ ghi đè nội dung mới.\n- Nova · Chạm mặt cười lần hai để thu bảng emoji. Vuốt trong thẻ để xem tin cũ. Điều chỉnh nút gửi và thanh kéo Gần đây.\n- Zalo sẽ mở lại một lần."
+    },
     {
       "version": "2.8.0.26",
       "min_base_version": "2.8.0.24",
