@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T15:04:45Z",
+  "updated_at": "2026-12-29T15:52:51Z",
   "big_update": {
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.1/patches-2.9.0.1.mpp",
     "version": "2.9.0.1",
@@ -12,6 +12,17 @@
   },
   "hotfix": null,
   "hotfixes": [
+    {
+      "version": "2.9.0.3",
+      "min_base_version": "2.9.0.1",
+      "max_base_version": "2.9.0.1",
+      "reload_mode": "restart",
+      "format": "zfix",
+      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.1/zen-hotfix-2.9.0.3.zfix",
+      "sha256": "a229f9033bedb1f23567380b2cf92ac4f163888b02ecb6539dad1ecbfee6e029",
+      "size": 2919752,
+      "notes": "- Nova giảm hoạt động nền khi rời ứng dụng và cập nhật lại danh sách khi mở Zalo.\n- Tạm dừng tìm kiếm và thời tiết khi ẩn, giữ nội dung đang tìm khi quay lại.\n- Tách dữ liệu Nova khi chuyển tài khoản, sửa lỗi kéo tab bị gián đoạn.\n- Dành cho Zalo Zen 2.9.0.1 và Clone. Zalo mở lại một lần để áp dụng."
+    },
     {
       "version": "2.8.0.30",
       "min_base_version": "2.8.0.24",
