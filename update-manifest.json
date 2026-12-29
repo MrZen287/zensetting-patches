@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28T12:23:36Z",
+  "updated_at": "2026-12-29T00:21:22Z",
   "big_update": {
     "notes": "## ✨ Cập nhật lên bản Zalo mới nhất - 26.12.02 r1\n\n## Cập nhật chức năng thả tim\n\n- Nâng giới hạn lên 5.555\n- Thêm thanh kéo số lượng tim/phút\n- Tắt bảng vẫn thả được\n\n## Cập nhật giao diện Nova tốt hơn, xịn hơn\n\n- Tối ưu hoá giao diện: giờ đây bạn không còn thấy giật lag nữa mà chỉ thấy bug\n- Sửa 16 lỗi đã được phản ánh\n- Bổ sung BST Linh thú trong Zalo\n\n**Nên update ngay**\n",
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/patches-2.8.0.24.mpp",
@@ -12,6 +12,17 @@
   },
   "hotfix": null,
   "hotfixes": [
+    {
+      "version": "2.8.0.30",
+      "min_base_version": "2.8.0.24",
+      "max_base_version": "2.8.0.24",
+      "reload_mode": "restart",
+      "format": "zfix",
+      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/zen-hotfix-2.8.0.30.zfix",
+      "sha256": "0612c2d635afbab23b05f4d5d8569e23db916d8c3ced37a8538a5abd87a4d58d",
+      "size": 2824391,
+      "notes": "- Nova · Giữ ảnh đại diện để gọi, gọi video, trả lời hoặc ghim nhanh.\n- Nova · Vuốt trái hai nấc: Bỏ qua, kéo xa hơn là Để sau.\n- Nova · Rung mới cho vuốt, kéo, gửi tin và khi dọn hết việc; chọn Êm, Rõ hoặc Cơ khí.\n- Nova · Chat riêng trên thẻ không còn lặp tên, lời chào gọn một dòng.\n- Nova · Hiện số việc đã xong trong ngày.\n- Zalo sẽ tự mở lại một lần khi cập nhật."
+    },
     {
       "version": "2.8.0.29",
       "min_base_version": "2.8.0.24",
