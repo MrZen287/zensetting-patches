@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "2.9.0.0",
+  "version": "2.9.0.1",
   "patches": [
     {
       "name": "Chặn quảng cáo",
@@ -195,7 +195,7 @@
         {
           "key": "zenNavigationBar",
           "title": "Thanh điều hướng Zen",
-          "description": "Mở Cài đặt Zen từ bánh răng mèo. Xem thống kê tin nhắn và cuộc gọi đến/đi theo ngày. Hỗ trợ tùy chỉnh avatar và vị trí tìm kiếm.",
+          "description": "Mở Cài đặt Zen từ bánh răng Zen. Xem thống kê tin nhắn và cuộc gọi đến/đi theo ngày. Hỗ trợ tùy chỉnh avatar và vị trí tìm kiếm.",
           "required": true,
           "type": "kotlin.Boolean",
           "default": true,
