@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-29T00:21:22Z",
+  "updated_at": "2026-12-29T09:33:43Z",
   "big_update": {
-    "notes": "## ✨ Cập nhật lên bản Zalo mới nhất - 26.12.02 r1\n\n## Cập nhật chức năng thả tim\n\n- Nâng giới hạn lên 5.555\n- Thêm thanh kéo số lượng tim/phút\n- Tắt bảng vẫn thả được\n\n## Cập nhật giao diện Nova tốt hơn, xịn hơn\n\n- Tối ưu hoá giao diện: giờ đây bạn không còn thấy giật lag nữa mà chỉ thấy bug\n- Sửa 16 lỗi đã được phản ánh\n- Bổ sung BST Linh thú trong Zalo\n\n**Nên update ngay**\n",
-    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/patches-2.8.0.24.mpp",
-    "version": "2.8.0.24",
-    "tag": "v2.8.0.24",
-    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/Zen-Zalo-26.12.02.r1-2.8.0.24-clone-arm64.apk",
-    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.8.0.24",
-    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.8.0.24/Zen-Zalo-26.12.02.r1-2.8.0.24-arm64.apk"
+    "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.0/patches-2.9.0.0.mpp",
+    "version": "2.9.0.0",
+    "tag": "v2.9.0.0",
+    "apk_clone_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.0/Zen-Zalo-26.12.02.r1-2.9.0.0-clone-arm64.apk",
+    "release_url": "https://github.com/MrZen287/zensetting-patches/releases/tag/v2.9.0.0",
+    "apk_main_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.0/Zen-Zalo-26.12.02.r1-2.9.0.0-arm64.apk",
+    "notes": "**Zalo Zen 2.9.0.0**\n\n## ✨ Nova chính thức - hoàn toàn mới\n\n- [Mới] Loom beta\n\n![Fix lỗi không backup lại được bản sao lưu](https://raw.githubusercontent.com/MrZen287/zensetting-patches/main/release-media/2.9.0.0/fix-backup.png)\n\n- **Tối ưu hoá**: Giảm tốn pin\n- **Thả tim**: Nâng giới hạn lên 5555\n- [Fix] Vô số lỗi khác\n- **Thêm**: Vô số bug khác\n\n### Lưu ý khi vá bằng Morphe\n\n- Các bản vá cũ đã gom lại thành 8 nhóm, bạn cần chọn lại bản vá một lần.\n\nDành cho Zalo 26.12.02.r1 ARM64. Chọn APK chính hoặc tệp có chữ Clone để cập nhật đúng bản đang dùng.\n"
   },
   "hotfix": null,
   "hotfixes": [
