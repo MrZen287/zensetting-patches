@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T09:06:49Z",
+  "updated_at": "2026-12-30T12:02:47Z",
   "big_update": {
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.5/patches-2.9.0.5.mpp",
     "version": "2.9.0.5",
@@ -12,6 +12,17 @@
   },
   "hotfix": null,
   "hotfixes": [
+    {
+      "version": "2.9.0.6",
+      "min_base_version": "2.9.0.5",
+      "max_base_version": "2.9.0.5",
+      "reload_mode": "restart",
+      "format": "zfix",
+      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.5/zen-hotfix-2.9.0.6.zfix",
+      "sha256": "b09961bba670c7e5e5cd7e4bc0d8f7af4c8cfb94d511790f679fa725a7f42cda",
+      "size": 2930950,
+      "notes": "- Tối ưu vuốt chuyển tab Loom, hiệu ứng kính và cập nhật danh sách hội thoại Nova.\n- Nova hiển thị 3 tin khi thu gọn và tối đa 6 tin khi mở thẻ. Sửa vùng chạm khi chia đôi màn hình.\n- Sửa lỗi khóa hội thoại, chuyển tài khoản, dịch tin nhắn, chỉnh ảnh, xuất tệp và thao tác với thú cưng.\n- Zen sẽ khởi động lại để áp dụng bản sửa."
+    },
     {
       "version": "2.9.0.3",
       "min_base_version": "2.9.0.1",
