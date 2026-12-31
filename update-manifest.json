@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-30T12:02:47Z",
+  "updated_at": "2026-12-31T03:43:55Z",
   "big_update": {
     "mpp_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.5/patches-2.9.0.5.mpp",
     "version": "2.9.0.5",
@@ -12,6 +12,17 @@
   },
   "hotfix": null,
   "hotfixes": [
+    {
+      "version": "2.9.0.8",
+      "min_base_version": "2.9.0.5",
+      "max_base_version": "2.9.0.5",
+      "reload_mode": "restart",
+      "format": "zfix",
+      "dex_url": "https://github.com/MrZen287/zensetting-patches/releases/download/v2.9.0.5/zen-hotfix-2.9.0.8.zfix",
+      "sha256": "7263e625fd8e5fc7ec9d4f0191b628b0d37de726d0a25d7371065bd9114caa8e",
+      "size": 2931024,
+      "notes": "Sửa lỗi Khôi phục báo thiếu Zen Backup & Restore sau khi cập nhật hotfix. Mở lại Zalo, vào Cài đặt Zen → Zen Backup & Restore → Khôi phục rồi chọn tệp .zenmove. Bản cập nhật không tự khôi phục hoặc xóa dữ liệu."
+    },
     {
       "version": "2.9.0.6",
       "min_base_version": "2.9.0.5",
